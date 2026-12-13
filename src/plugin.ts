@@ -5,14 +5,15 @@
  * Click a date to open that day's daily note.
  */
 import type { JournalEntry, JournalFilter, MediaAttachment, CalendarDaySummary, WeatherSnapshot, ExifField } from './types';
+import { journalAttachments } from './journal-timeline-filters';
 import type { GalleryPhotoItem } from './journal-gallery';
 import type { JournalIndexSettings, JournalIndexChange } from './journal-index';
 import type { LanguageSettings } from './i18n';
 import type { WorkspaceLeaf, App, EventRef, CachedMetadata, TAbstractFile, MarkdownView } from 'obsidian';
 
-import { Plugin, ItemView, TFile, Notice, Modal, Menu, setIcon, Platform, normalizePath, requireApiVersion, View, FileView } from 'obsidian';
+import { Plugin, ItemView, TFile, Notice, Modal, Menu, setIcon, Platform, normalizePath, requireApiVersion, getFrontMatterInfo, parseYaml, View, FileView } from 'obsidian';
 const { PLUGIN_ID, LEGACY_PLUGIN_IDS } = require('./plugin-identity');
-import { JournalIndex, asBoolean, startJournalIndexLoad, waitForJournalIndexStartup } from './journal-index';
+import { JournalIndex, asBoolean, isJournalFavorite, hasJournalPhoto, startJournalIndexLoad, waitForJournalIndexStartup } from './journal-index';
 const { subscribeJournalMetadataRefresh } = require('./journal-metadata-refresh');
 import { MoodStore } from './mood-store';
 const { MoodPickerModal, MoodRecoveryModal } = require('./mood-picker-modal');
@@ -207,6 +208,12 @@ function _mergeCacheByKey(diskValue, localValue) {
 
 type MobileAction = (transition: { leaf: WorkspaceLeaf }) => void;
 
+function legacyFrontmatterInfo(content: string) {
+  const block = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(content);
+  if (!block || block.index !== 0) return { exists: false, contentStart: 0, frontmatter: '' };
+  return { exists: true, contentStart: block[0].length, frontmatter: block[1] };
+}
+
 class DaylinePlugin extends Plugin {
   declare _mobileDaylineLastMode?: 'calendar' | 'timeline';
   declare _weatherManualDeleted: Set<string>;
@@ -232,8 +239,8 @@ class DaylinePlugin extends Plugin {
     exifReverseGeocode?: boolean;
     weatherTimezone?: string;
   };
-  declare randomMemoryModal: RandomMemoryModal | null;
-  declare lightboxModal: MediaLightboxModal | null;
+  declare journalModal: RandomMemoryModal | MediaLightboxModal | null;
+  declare journalModalRequest: number;
 
   async onload() {
     this._unloading = false;
@@ -363,6 +370,7 @@ class DaylinePlugin extends Plugin {
     this.viewVisibilityController = new ViewVisibilityController({
       workspace: this.app.workspace,
       initialState: this.settings,
+      canReveal: () => requireApiVersion('1.7.2'),
       openers: {
         calendar: () => this._openCalendarView(),
         timeline: () => this._openTimelineView(),
@@ -532,8 +540,9 @@ class DaylinePlugin extends Plugin {
   /** Remove all note overlays and clear state on unload. */
   onunload() {
     this._unloading = true;
-    this.randomMemoryModal?.close();
-    this.lightboxModal?.close();
+    this.journalModalRequest = (this.journalModalRequest ?? 0) + 1;
+    this.journalModal?.close();
+    this.journalModal = null;
     window.clearTimeout(this._weatherSaveTimer);
     window.clearTimeout(this._weatherCleanupTimer);
     window.clearTimeout(this._geocoderSaveTimer);
@@ -958,31 +967,39 @@ class DaylinePlugin extends Plugin {
     }
   }
 
+  private showJournalModal(create: (release: () => void) => MediaLightboxModal | RandomMemoryModal) {
+    this.journalModal?.close();
+    const modal = create(() => {
+      if (this.journalModal === modal) this.journalModal = null;
+    });
+    this.journalModal = modal;
+    try { modal.open(); }
+    catch (error) {
+      if (this.journalModal === modal) this.journalModal = null;
+      modal.close();
+      throw error;
+    }
+  }
+
   async openRandomMemory() {
+    if (this._unloading) return;
+    const request = this.journalModalRequest = (this.journalModalRequest ?? 0) + 1;
     try {
       await this.ensureJournalIndexReady();
-      if (this.randomMemoryModal || this._unloading) return;
+      if (request !== this.journalModalRequest || this._unloading || this.journalModal instanceof RandomMemoryModal) return;
       const today = _daylineDate(this.settings);
       const deck = new RandomMemoryDeck(collectRandomMemoryCandidates(this.journalIndex.getEntries(), today));
-      this.randomMemoryModal = new RandomMemoryModal(this.app, this, deck, today, () => { this.randomMemoryModal = null; });
-      this.randomMemoryModal.open();
+      this.showJournalModal(release => new RandomMemoryModal(this.app, this, deck, today, release));
     } catch {
-      this.randomMemoryModal = null;
-      new Notice(t(this.settings, 'journalActionFailed'));
+      if (request === this.journalModalRequest && !this._unloading) new Notice(t(this.settings, 'journalActionFailed'));
     }
   }
 
   openPhotoLightbox(photos: GalleryPhotoItem[], position = 0) {
-    if (!photos.length) return;
-    this.lightboxModal?.close();
-    this.lightboxModal = new MediaLightboxModal(this.app, this, photos, position, () => {
-      this.lightboxModal = null;
-    });
-    try { this.lightboxModal.open(); }
-    catch {
-      this.lightboxModal = null;
-      new Notice(t(this.settings, 'journalActionFailed'));
-    }
+    if (!photos.length || this._unloading) return;
+    this.journalModalRequest = (this.journalModalRequest ?? 0) + 1;
+    try { this.showJournalModal(release => new MediaLightboxModal(this.app, this, photos, position, release)); }
+    catch { new Notice(t(this.settings, 'journalActionFailed')); }
   }
 
   openJournalPhotoLightbox(entry: JournalEntry) {
@@ -1020,7 +1037,7 @@ class DaylinePlugin extends Plugin {
 
   async _revealLeaf(leaf: WorkspaceLeaf) {
     const workspace = this.app.workspace;
-    if (requireApiVersion('1.7.2')) await workspace.revealLeaf?.(leaf);
+    if (requireApiVersion('1.7.2') && typeof workspace.revealLeaf === 'function') await workspace.revealLeaf(leaf);
     else workspace.setActiveLeaf(leaf);
   }
 
@@ -1463,32 +1480,74 @@ class DaylinePlugin extends Plugin {
     await this.journalIndex.refreshFile(file.path, this.settings);
   }
 
-  async toggleJournalFavorite(path: string) {
-    let favorite = false;
-    await this.updateJournalFrontmatter(path, (frontmatter) => {
-      const keys = Object.keys(frontmatter).filter((key) => ['favorite', 'starred', 'pinned'].includes(key.toLowerCase()));
-      favorite = !keys.some((key) => asBoolean(frontmatter[key]));
-      if (favorite) {
-        // The index reads the first case-insensitive match.
-        for (const key of keys) if (key.toLowerCase() === 'favorite') delete frontmatter[key];
-        frontmatter.favorite = true;
-      } else {
-        for (const key of keys) {
-          if (key.toLowerCase() === 'favorite' || asBoolean(frontmatter[key])) delete frontmatter[key];
-        }
+  private async writeJournalAction(path: string, origin: JournalEntry, update: (data: Record<string, unknown>) => void, photo?: MediaAttachment) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile) || file.extension !== 'md' || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
+      throw new Error('Journal unavailable');
+    }
+    const mtime = file.stat.mtime;
+    const content = await this.app.vault.read(file);
+    const info = requireApiVersion('1.5.7') ? getFrontMatterInfo(content) : legacyFrontmatterInfo(content);
+    const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : {};
+    const data = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
+    const validate = (frontmatter: Record<string, unknown>) => {
+      const cache = this.app.metadataCache.getFileCache(file);
+      if (this._unloading || file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file
+        || !this.journalIndex.matchesJournal(origin, file, this.settings, frontmatter)
+        || !this.journalIndex.matchesJournal(origin, file, this.settings, cache?.frontmatter ?? {})) {
+        throw new Error('Journal changed');
       }
+      if (!photo) return;
+      // The cover itself is not evidence of an attachment. A cached embed
+      // must still occupy its original position in the latest Markdown.
+      const current = this.journalIndex.getEntry(path);
+      const includesPhoto = (entry?: JournalEntry) => entry && journalAttachments(entry).some(item => item.kind === 'image' && item.normalizedLink === photo.normalizedLink);
+      const embedded = cache?.embeds?.some(embed => {
+        if (normalizeMediaLink(embed.link) !== photo.normalizedLink || !embed.original) return false;
+        const offset = embed.position?.start.offset;
+        return offset === undefined ? content.slice(info.contentStart).includes(embed.original)
+          : offset >= info.contentStart && content.startsWith(embed.original, offset);
+      });
+      if (!includesPhoto(origin) || !includesPhoto(current) || (!embedded
+        && (!hasJournalPhoto(frontmatter, photo.normalizedLink) || !hasJournalPhoto(cache?.frontmatter ?? {}, photo.normalizedLink)))) {
+        throw new Error('Photo removed');
+      }
+      if (photo.external) return;
+      const target = this.app.metadataCache.getFirstLinkpathDest(photo.normalizedLink, path)
+        ?? this.app.vault.getAbstractFileByPath(photo.normalizedLink);
+      if (!(target instanceof TFile) || this.app.vault.getAbstractFileByPath(target.path) !== target) throw new Error('Photo unavailable');
+    };
+    if (mtime !== file.stat.mtime) throw new Error('Journal changed during read');
+    validate(data);
+    await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+      validate(frontmatter);
+      update(frontmatter);
+    });
+    await this.journalIndex.refreshFile(path, this.settings);
+  }
+
+  async toggleJournalFavorite(path: string, origin: JournalEntry) {
+    let favorite = false;
+    await this.writeJournalAction(path, origin, (frontmatter) => {
+      favorite = !isJournalFavorite(frontmatter);
+      for (const key of Object.keys(frontmatter)) {
+        const lower = key.toLowerCase();
+        if (lower === 'favorite' || ((lower === 'starred' || lower === 'pinned') && asBoolean(frontmatter[key]))) delete frontmatter[key];
+      }
+      if (favorite) frontmatter.favorite = true;
     });
     return favorite;
   }
 
-  async setJournalCover(path: string, attachmentLink: string) {
+  async setJournalCover(path: string, attachmentLink: string, origin: JournalEntry) {
     const raw = attachmentLink.trim();
     const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, '');
-    if (createMediaAttachment(link, path)?.kind !== 'image') throw new Error('Invalid journal cover');
-    await this.updateJournalFrontmatter(path, (frontmatter) => {
+    const photo = createMediaAttachment(link, path);
+    if (photo?.kind !== 'image') throw new Error('Invalid journal cover');
+    await this.writeJournalAction(path, origin, (frontmatter) => {
       for (const key of Object.keys(frontmatter)) if (key !== 'cover' && key.toLowerCase() === 'cover') delete frontmatter[key];
       frontmatter.cover = link;
-    });
+    }, photo);
   }
 
   async saveJournalTitle(path: string, title: string) {
@@ -1950,7 +2009,7 @@ class DaylinePlugin extends Plugin {
   }
 
   _collectHeicMediaFiles() {
-    const files = new Map();
+    const files = new Map<string, TAbstractFile>();
     // `collectHeicAttachments` also covers the frontmatter `cover` link, which
     // is not part of `entry.media`.
     for (const attachment of collectHeicAttachments(this.journalIndex?.getEntries?.() || []) as MediaAttachment[]) {
@@ -3471,7 +3530,7 @@ class CalendarView extends ItemView {
           if (path) return this.plugin.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
           new Notice(t(this.plugin.settings, 'sourceDailyUnavailable'));
         },
-        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path),
+        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path, entry),
         chooseCover: () => this.plugin.openJournalPhotoLightbox(entry),
         viewInTimeline: () => this.plugin.openTimelineForDate(date),
       });

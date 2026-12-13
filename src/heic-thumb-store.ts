@@ -19,6 +19,11 @@ export const HEIC_THUMB_INDEX_CACHE_TTL_MS = 60 * 1000;
 export const HEIC_THUMB_PRUNE_INTERVAL_MS = 10 * 60 * 1000;
 export const HEIC_THUMB_PARKED_URL_LIMIT = 256;
 
+interface ThumbnailSource {
+  path: string;
+  stat?: { size: number; mtime: number };
+}
+
 export interface HeicThumbEntry {
   /** Vault-relative source path; a stored hash collision degrades to a miss. */
   path: string;
@@ -161,6 +166,7 @@ export class HeicThumbStore {
   private writeQueue: Promise<void> = Promise.resolve();
   private pruning = false;
   private lastPruneAt = 0;
+  private disposed = false;
   private readonly parkedUrls = new Set<string>();
   private lastEntryCount: number | null = null;
   private lastMiss: HeicThumbMiss | null = null;
@@ -215,7 +221,7 @@ export class HeicThumbStore {
   }
 
   /** Whether a fresh thumbnail for this source file is already stored. */
-  async hasFresh(file: any): Promise<boolean> {
+  async hasFresh(file: ThumbnailSource | null | undefined): Promise<boolean> {
     if (!this.enabled || !file?.path) return false;
     try {
       const index = await this.ensureIndex();
@@ -227,13 +233,14 @@ export class HeicThumbStore {
   }
 
   /** Read a stored thumbnail as an object URL, or null on any miss. */
-  async read(file: any): Promise<HeicThumbReadResult | null> {
-    if (!this.enabled || !file?.path || !this.canUseAdapter()) {
+  async read(file: ThumbnailSource | null | undefined): Promise<HeicThumbReadResult | null> {
+    if (this.disposed || !this.enabled || !file?.path || !this.canUseAdapter()) {
       this.recordMiss('disabled', null);
       return null;
     }
     try {
       const index = await this.ensureIndex();
+      if (this.disposed) return null;
       const entry = index.entries[sourceKey(file.path)];
       if (!entry) {
         // An in-memory index with entries means the file is simply unknown;
@@ -249,6 +256,7 @@ export class HeicThumbStore {
         return null;
       }
       const data = await this.adapter.readBinary(`${this.dir}/${entry.file}`);
+      if (this.disposed) return null;
       if (!data || !data.byteLength) {
         this.recordMiss('file-missing', this.mtimeDelta(entry, file), entry);
         return null;
@@ -385,6 +393,7 @@ export class HeicThumbStore {
   }
 
   dispose(): void {
+    this.disposed = true;
     if (this.flushTimer !== null) {
       window.clearTimeout(this.flushTimer);
       this.flushTimer = null;
@@ -401,13 +410,13 @@ export class HeicThumbStore {
    * a rounded value, and a thumbnail that is merely old is far more useful than
    * no thumbnail at all. A same-size edit of a photo is not a real scenario.
    */
-  private entryMatches(entry: HeicThumbEntry, file: any): boolean {
+  private entryMatches(entry: HeicThumbEntry, file: ThumbnailSource): boolean {
     if (entry.path !== file.path) return false;
     const size = Number(file?.stat?.size);
     return Number.isFinite(size) && size === entry.size;
   }
 
-  private mtimeDelta(entry: HeicThumbEntry, file: any): number | null {
+  private mtimeDelta(entry: HeicThumbEntry, file: ThumbnailSource): number | null {
     const mtime = Number(file?.stat?.mtime);
     return Number.isFinite(mtime) ? mtime - entry.mtime : null;
   }

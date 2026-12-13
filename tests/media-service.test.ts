@@ -631,7 +631,9 @@ describe('full image routing', () => {
     });
     await expect(service.loadFullImage(createMediaAttachment('a.webp')!)).resolves.toBe('resource://full');
     await expect(service.loadFullImage(createMediaAttachment('a.mov')!)).resolves.toBeNull();
+    const pending = service.loadFullImage(createMediaAttachment('a.webp')!);
     service.dispose();
+    await expect(pending).resolves.toBeNull();
     await expect(service.loadFullImage(createMediaAttachment('a.webp')!)).resolves.toBeNull();
   });
 
@@ -644,4 +646,15 @@ describe('full image routing', () => {
     expect(getThumbnail).toHaveBeenCalledTimes(isMobile ? 0 : 1);
     expect(read).toHaveBeenCalledTimes(isMobile ? 1 : 0);
   });
+});
+
+it.each([true, false])('drops late full HEIC results on unload (mobile=%s)', async isMobile => {
+  const read = vi.fn(async () => ({ url: 'late' }));
+  const getThumbnail = vi.fn(async () => ({ dataUrl: 'late' }));
+  const service = new MediaService({ metadataCache: { getFirstLinkpathDest: () => ({ path: 'a.heic' }) } },
+    { getThumbnail }, { heicThumbStore: { read }, capabilities: { isMobile } as import('../src/platform-capabilities').PlatformCapabilities });
+  const pending = service.loadFullImage(createMediaAttachment('a.heic')!);
+  service.dispose();
+  await expect(pending).resolves.toBeNull();
+  expect(read).toHaveBeenCalledTimes(isMobile ? 1 : 0);
 });

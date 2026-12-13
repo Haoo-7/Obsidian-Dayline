@@ -11,7 +11,7 @@ import { buildRecentMoodTrend, calculateJournalStreakSummary } from './journal-s
 import { getTodayDate } from './date-utils';
 import { formatJournalDate, getDisplayLanguage, LOCALE_TAGS, moodLabel, resolveWeekStart, t } from './i18n';
 import { isGenericJournalTitle } from './excerpt';
-import { createMediaAttachment, mediaAttachmentsFromLinks } from './media-links';
+import { createMediaAttachment } from './media-links';
 import { displayedTimelineTitle, shouldShowTimelineMoodTrend, shouldShowTimelineTitles, timelineDayGroups } from './journal-timeline-display';
 import {
   buildJournalLocationOptions,
@@ -111,7 +111,7 @@ interface ThumbnailInputs {
 }
 
 export class JournalTimelineView extends ItemView {
-  declare entryCards: WeakSet<HTMLElement>;
+  declare entryCards: WeakMap<HTMLElement, JournalEntry>;
   declare filterButton: HTMLButtonElement;
   declare visibleEntryLimit: number;
   declare renderToken: number;
@@ -144,7 +144,7 @@ export class JournalTimelineView extends ItemView {
     this.failedThumbnails = new WeakSet();
     this.fallbackThumbnails = new WeakMap();
     this.thumbnailInputs = new WeakMap();
-    this.entryCards = new WeakSet();
+    this.entryCards = new WeakMap();
     this.mediaRevision = 0;
     this.renderedMediaRevision = 0;
     this.delegatedRelease = null;
@@ -795,6 +795,10 @@ export class JournalTimelineView extends ItemView {
         }
       }
     }
+    if (edit && draftEntry) {
+      const star = edit.card.querySelector<HTMLButtonElement>('.dayline-card-favorite');
+      if (star) this.syncFavorite(star, draftEntry);
+    }
     if (edit && refreshThumbnail) {
       // Only replace the thumbnail. The editor, focus and save error belong to the live draft.
       this.fallbackThumbnails.delete(edit.card);
@@ -893,6 +897,7 @@ export class JournalTimelineView extends ItemView {
       } else {
         card = this.renderEntry(list, entry, this.renderToken, dayGroups[index]);
       }
+      this.entryCards.set(card, entry);
       nextCards.set(entry.path, { card, fingerprint: step.fingerprint });
       positionNewNode(card);
     }
@@ -944,7 +949,7 @@ export class JournalTimelineView extends ItemView {
     const inputs = this._thumbnailInputs(entry);
     const scoreClass = entry.mood ? `mood-score-${entry.mood.score}` : 'mood-score-none';
     const card = list.createEl('article', { cls: `journal-timeline-entry ${scoreClass}${inputs ? ' has-thumbnail' : ''}` });
-    this.entryCards.add(card);
+    this.entryCards.set(card, entry);
     card.tabIndex = 0;
     card.dataset.path = entry.path;
     card.setAttribute('aria-label', `${entry.date}, ${formatJournalDate(entry.date, this.plugin.settings)}${entry.title ? `: ${entry.title}` : ''}`);
@@ -976,8 +981,8 @@ export class JournalTimelineView extends ItemView {
     });
     const top = body.createDiv({ cls: 'journal-timeline-entry-top' });
     top.createEl('time', { cls: 'journal-timeline-entry-iso', text: entry.date, attr: { datetime: entry.date } });
-    const favorite = card.createEl('button', { cls: 'dayline-card-favorite', attr: { type: 'button', 'aria-pressed': String(entry.favorite), 'aria-label': t(this.plugin.settings, entry.favorite ? 'unfavorite' : 'favorite') } });
-    setIcon(favorite, 'star');
+    const favorite = card.createEl('button', { cls: 'dayline-card-favorite', attr: { type: 'button' } });
+    this.syncFavorite(favorite, entry);
     if (entry.excerpt) body.createDiv({ cls: 'journal-timeline-excerpt', text: entry.excerpt });
     const time = timelineEntryTime(entry, this.plugin.settings);
     if (time) {
@@ -991,6 +996,12 @@ export class JournalTimelineView extends ItemView {
     return card;
   }
 
+  private syncFavorite(star: HTMLButtonElement, entry: JournalEntry): void {
+    star.setAttribute('aria-pressed', String(Boolean(entry.favorite)));
+    star.setAttribute('aria-label', t(this.plugin.settings, entry.favorite ? 'unfavorite' : 'favorite'));
+    setIcon(star, 'star');
+  }
+
   _thumbnailEntry(path: string): JournalEntry | undefined {
     return this.index.getEntry
       ? this.index.getEntry(path)
@@ -999,14 +1010,9 @@ export class JournalTimelineView extends ItemView {
 
   _thumbnailInputs(entry?: JournalEntry): ThumbnailInputs | undefined {
     if (!entry) return;
-    const media = displayableJournalMedia(entry);
-    const frontmatterCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
-    const validCover = frontmatterCover && frontmatterCover.kind !== 'unknown' ? frontmatterCover : undefined;
-    const links = media.length ? media
-      : mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path).filter(item => item.kind === 'image');
-    if (validCover && !links.some(item => item.normalizedLink === validCover.normalizedLink)) {
-      links.unshift(validCover);
-    }
+    const links = displayableJournalMedia(entry);
+    const cover = entry.cover && createMediaAttachment(entry.cover, entry.path);
+    const validCover = cover && cover.kind !== 'unknown' ? cover : undefined;
     if (links.length) return { links, validCover, key: JSON.stringify([validCover, links]) };
   }
 
@@ -1263,10 +1269,10 @@ export class JournalTimelineView extends ItemView {
     const click = (event: MouseEvent) => {
       const target = event.target as Element;
       const card = cardFor(target);
-      const entry = card?.dataset.path && this._thumbnailEntry(card.dataset.path);
+      const entry = card && this.entryCards.get(card);
       if (entry && target.closest('.dayline-card-favorite')) {
         event.stopPropagation();
-        void this.plugin.toggleJournalFavorite(entry.path).catch(() => new Notice(t(this.plugin.settings, 'journalActionFailed')));
+        void this.plugin.toggleJournalFavorite(entry.path, entry).catch(() => new Notice(t(this.plugin.settings, 'journalActionFailed')));
         return;
       }
       if (entry && target.closest('button.journal-timeline-thumbnail')) {
@@ -1280,7 +1286,7 @@ export class JournalTimelineView extends ItemView {
     const contextmenu = (event: MouseEvent) => {
       const target = event.target as Element;
       const card = cardFor(target);
-      const entry = card?.dataset.path && this._thumbnailEntry(card.dataset.path);
+      const entry = card && this.entryCards.get(card);
       if (this.plugin.capabilities?.isMobile || !entry || target.closest('input, textarea')) return;
       event.preventDefault();
       const menu = new Menu();
@@ -1300,7 +1306,7 @@ export class JournalTimelineView extends ItemView {
           }
         },
         mood: () => this.plugin.openMoodPicker(entry.path),
-        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path),
+        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path, entry),
         chooseCover: () => this.plugin.openJournalPhotoLightbox(entry),
       });
       menu.showAtMouseEvent(event);

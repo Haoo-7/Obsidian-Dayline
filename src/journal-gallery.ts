@@ -5,6 +5,7 @@ import type { JournalEntry, JournalFilter, MediaAttachment } from './types';
 export interface GalleryPhotoItem {
   id: string;
   entryPath: string;
+  origin: JournalEntry;
   date: string;
   title: string;
   attachment: MediaAttachment;
@@ -31,7 +32,7 @@ export function collectJournalPhotos(entry: JournalEntry): GalleryPhotoItem[] {
     if (attachment.kind !== 'image' || seen.has(attachment.normalizedLink)) return [];
     seen.add(attachment.normalizedLink);
     return [{
-      id: JSON.stringify([entry.path, attachment.normalizedLink]), entryPath: entry.path,
+      id: JSON.stringify([entry.path, attachment.normalizedLink]), entryPath: entry.path, origin: entry,
       date: entry.date, title: entry.title, attachment, isCover: cover === attachment.normalizedLink,
       isFavorite: Boolean(entry.favorite), moodScore: entry.mood?.score,
       year: entry.date.slice(0, 4), monthKey: entry.date.slice(0, 7),

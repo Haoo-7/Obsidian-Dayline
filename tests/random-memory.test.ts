@@ -30,3 +30,26 @@ describe('random memory', () => {
     expect(single.next()).toBe(single.next());
   });
 });
+
+it('draws lazily from 10,000 cold excerpts and never reads an image to qualify it', () => {
+  let reads = 0;
+  const entries = Array.from({ length: 10000 }, (_, i) => Object.defineProperty(
+    { ...note('2026-01-01'), path: i + '.md' }, 'excerpt', { get() { reads++; return 'body'; } }));
+  entries[9999].attachments = ['lake.jpg'];
+  const deck = new RandomMemoryDeck(collectRandomMemoryCandidates(entries, '2026-02-01'), () => 0.99999);
+  const cold = reads;
+  expect(deck.next()?.path).toBe('9999.md');
+  const image = reads;
+  expect(deck.next()?.path).toBe('9998.md');
+  console.log({ cold, image, text: reads });
+  expect([cold, image, reads]).toEqual([0, 0, 1]);
+});
+
+it('skips lazy blanks even at round boundaries and terminates on an all-blank vault', () => {
+  const blank = Object.defineProperty(note('2026-01-01'), 'excerpt', { get: () => ' ' });
+  const a = note('2026-01-02'), b = note('2026-01-03');
+  const deck = new RandomMemoryDeck([a, b, blank], () => 0);
+  const draws = Array.from({ length: 10 }, () => deck.next()?.path);
+  expect(draws.every((path, i) => (path === a.path || path === b.path) && path !== draws[i - 1])).toBe(true);
+  expect(new RandomMemoryDeck([blank]).next()).toBeUndefined();
+});

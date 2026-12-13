@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { usesPhoneLayout } from '../src/platform-capabilities';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -883,23 +884,31 @@ describe('mobile Dayline routing', () => {
     expect(shimSource).not.toContain('setDateFilter');
   });
 
-  it('reveals a Markdown leaf after opening a journal entry from calendar or timeline', () => {
+  it.each([[true, true], [false, true], [true, false]])('opens and focuses one existing journal tab (modern=%s, reveal=%s)', async (modern, available) => {
+    const plugin = createPlugin({ obsidian: { ...obsidianStub, requireApiVersion: () => modern }, './platform-capabilities': { usesPhoneLayout } });
+    plugin.capabilities = { isMobile: true, isTablet: true, isPhoneLayout: false };
+    const events: string[] = [];
+    const file = { path: 'Daily/2026-09-07.md' };
+    const leaf = { view: { getViewType: () => 'markdown' }, openFile: vi.fn(async () => { await Promise.resolve(); events.push('open'); }) };
+    const revealLeaf = vi.fn(async () => { await Promise.resolve(); events.push('reveal'); });
+    const setActiveLeaf = vi.fn(() => events.push('activate'));
+    const getLeaf = vi.fn();
+    plugin.app.workspace = { activeLeaf: leaf, getLeaf, getLeavesOfType: () => [leaf], revealLeaf: available ? revealLeaf : undefined, setActiveLeaf };
+    expect(await plugin.openJournalFile(file)).toBe(leaf);
+    expect(leaf.openFile.mock.calls).toEqual([[file]]);
+    expect(getLeaf).not.toHaveBeenCalled();
+    expect(events).toEqual(modern && available ? ['open', 'reveal', 'activate'] : ['open', 'activate']);
+    expect(revealLeaf.mock.calls).toEqual(modern && available ? [[leaf]] : []);
+    expect(setActiveLeaf.mock.calls).toEqual([[leaf, { focus: true }]]);
+  });
+
+  it('delegates calendar and timeline opens', () => {
     const pluginSource = readFileSync(join(process.cwd(), 'src/plugin.ts'), 'utf8');
     const timelineSource = readFileSync(join(process.cwd(), 'src/journal-timeline-view.ts'), 'utf8');
-    const pluginOpenStart = pluginSource.indexOf('async openJournalFile(file:');
-    const pluginOpenEnd = pluginSource.indexOf('async _openTimelineView()', pluginOpenStart);
-    const pluginOpenSource = pluginSource.slice(pluginOpenStart, pluginOpenEnd);
     const calendarOpenStart = pluginSource.indexOf('const openFileInLeaf = (f: TFile) => {');
     const calendarOpenEnd = pluginSource.indexOf('if (file instanceof TFile)', calendarOpenStart);
     const calendarOpenSource = pluginSource.slice(calendarOpenStart, calendarOpenEnd);
 
-    // Only the phone layout lacks a reusable Markdown tab; tablets and desktop
-    // must reuse the active or first Markdown leaf. Phones reuse a main-area
-    // leaf and never the Dayline drawer leaf.
-    expect(pluginOpenSource).toContain('resolveMobileJournalLeaf(workspace, journalLeaf)');
-    expect(pluginOpenSource).not.toContain('getLeaf(\'split\')');
-    expect(pluginOpenSource).toContain('await workspace.revealLeaf?.(leaf);');
-    expect(pluginOpenSource).toContain('workspace.setActiveLeaf?.(leaf, { focus: true });');
     expect(calendarOpenSource).toContain('this.plugin.openJournalFile(f)');
     // The calendar delegates its day-cell interactions to the grid, so a month
     // paint binds one set of handlers instead of four listeners per cell.

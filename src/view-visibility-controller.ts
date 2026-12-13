@@ -18,11 +18,13 @@ export const VIEW_TYPE_BY_KIND: Record<ViewKind, string> = {
 export interface ViewVisibilityWorkspace {
   getLeavesOfType(viewType: string): Array<unknown>;
   revealLeaf?(leaf: unknown): void | Promise<void>;
+  setActiveLeaf?(leaf: unknown): void;
   detachLeaf?(leaf: unknown): void | Promise<void>;
 }
 
 export interface ViewVisibilityControllerOptions {
   workspace: ViewVisibilityWorkspace;
+  canReveal?: () => boolean;
   initialState?: Partial<ViewVisibilityState>;
   openers: Record<ViewKind, () => void | Promise<void>>;
   onPersist?: (kind: ViewKind, visible: boolean) => void | Promise<void>;
@@ -42,6 +44,7 @@ export function normalizeViewVisibilitySettings(
 }
 
 export class ViewVisibilityController {
+  private readonly canReveal: () => boolean;
   private readonly workspace: ViewVisibilityWorkspace;
   private readonly openers: Record<ViewKind, () => void | Promise<void>>;
   private readonly onPersist?: (kind: ViewKind, visible: boolean) => void | Promise<void>;
@@ -51,6 +54,7 @@ export class ViewVisibilityController {
 
   constructor(options: ViewVisibilityControllerOptions) {
     this.workspace = options.workspace;
+    this.canReveal = options.canReveal ?? (() => true);
     this.openers = options.openers;
     this.onPersist = options.onPersist;
     this.preferences = normalizeViewVisibilitySettings(options.initialState);
@@ -123,7 +127,8 @@ export class ViewVisibilityController {
   private async openWithoutPersist(kind: ViewKind): Promise<void> {
     const existing = this.leaves(kind);
     if (existing.length > 0) {
-      await this.workspace.revealLeaf?.(existing[0]);
+      if (this.canReveal() && this.workspace.revealLeaf) await this.workspace.revealLeaf(existing[0]);
+      else this.workspace.setActiveLeaf?.(existing[0]);
       this.closing.add(kind);
       try {
         for (const duplicate of existing.slice(1)) {

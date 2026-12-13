@@ -197,3 +197,11 @@ describe('view visibility controller', () => {
     expect(leaves).toHaveLength(0);
   });
 });
+
+it('activates an existing pane once on hosts without revealLeaf', async () => {
+  const workspace = createWorkspace({ calendar: 1 });
+  const setActiveLeaf = vi.fn();
+  Object.assign(workspace, { revealLeaf: undefined, setActiveLeaf });
+  await createController(workspace).controller.open('calendar');
+  expect(setActiveLeaf.mock.calls).toEqual([[workspace.leaves[0]]]);
+});

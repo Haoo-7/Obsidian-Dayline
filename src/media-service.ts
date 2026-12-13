@@ -592,11 +592,14 @@ export class MediaService {
       if (!file) return null;
       if (!this.capabilities?.isMobile && this.route('heic') !== 'disabled') {
         const result = await this.heicCache?.getThumbnail?.(file);
+        if (this.disposed) return null;
         if (result?.dataUrl) return result.dataUrl;
       }
-      return (await this.heicThumbStore?.read?.(file))?.url ?? null;
+      const thumb = await this.heicThumbStore?.read?.(file);
+      return this.disposed ? null : thumb?.url ?? null;
     }
-    return this.resourceUrl(attachment);
+    const url = await this.resourceUrl(attachment);
+    return this.disposed ? null : url;
   }
 
   async loadCover(attachment: MediaAttachment): Promise<CoverResult | null> {

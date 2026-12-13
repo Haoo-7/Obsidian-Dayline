@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ViewVisibilityController } from '../src/view-visibility-controller';
 import { detectPlatformCapabilities, usesPhoneLayout } from '../src/platform-capabilities';
 import { calendarCellTouchRouting } from '../src/touch-targets';
 
@@ -68,14 +69,27 @@ describe('tablet vs phone layout routing', () => {
     expect(timelineSource).toContain("renderMobileDaylineModeControls(root");
   });
 
-  it('lets tablets open journal entries in the existing leaf without creating a tab', () => {
-    const openSource = sliceBetween(pluginSource, 'async openJournalFile(file:', 'async _openTimelineView()');
-    // getJournalOpenLeaf only creates a tab when the phone layout is active, and
-    // phones resolve a main-area leaf (never the Dayline drawer leaf) so dates
-    // cannot replace the calendar.
-    expect(openSource).toContain('resolveMobileJournalLeaf(workspace, journalLeaf)');
-    expect(openSource).not.toContain("getLeaf('split')");
-    expect(openSource).toContain('await workspace.revealLeaf?.(leaf);');
+  it.each([[true, true], [false, true], [true, false]])('reveals a tablet sidebar before removing duplicates (modern=%s, available=%s)', async (modern, available) => {
+    const events: string[] = [];
+    const leaves = [{}, {}];
+    const reveal = vi.fn(async () => { await Promise.resolve(); events.push('reveal'); });
+    const activate = vi.fn(() => { events.push('activate'); });
+    const open = vi.fn();
+    const controller = new ViewVisibilityController({
+      workspace: {
+        getLeavesOfType: () => leaves,
+        revealLeaf: available ? reveal : undefined,
+        setActiveLeaf: activate,
+        detachLeaf: () => { events.push('detach'); },
+      },
+      canReveal: () => modern,
+      openers: { timeline: open, calendar: open },
+    });
+    expect(await controller.open('timeline')).toBe(true);
+    expect(events).toEqual([modern && available ? 'reveal' : 'activate', 'detach']);
+    expect(reveal.mock.calls).toEqual(modern && available ? [[leaves[0]]] : []);
+    expect(activate.mock.calls).toEqual(modern && available ? [] : [[leaves[0]]]);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('shows in-cell calendar controls on tablets and the mood pip on phones', () => {

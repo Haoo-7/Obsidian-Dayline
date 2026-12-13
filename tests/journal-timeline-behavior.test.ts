@@ -22,7 +22,10 @@ vi.mock('obsidian', () => ({
 import { TFile } from 'obsidian';
 import { JournalTimelineView } from '../src/journal-timeline-view';
 import { createMediaAttachment } from '../src/media-links';
-import { filterJournalEntries } from '../src/journal-timeline-filters';
+import { collectJournalPhotos } from '../src/journal-gallery';
+import { collectRandomMemoryCandidates } from '../src/random-memory';
+import { t } from '../src/i18n';
+import { filterJournalEntries, journalEntryMatchesMediaFilter } from '../src/journal-timeline-filters';
 
 function pointerEvent(type, clientX = 0, clientY = 0, pointerId = 1, primary = true) {
   const event = new window.Event(type, { bubbles: true, cancelable: true });
@@ -90,6 +93,63 @@ describe('timeline rendered behavior', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([[undefined], [[]], [[createMediaAttachment('primary.png')]]])('shares photo eligibility for media row %#', row => {
+    const media = row;
+    const entry = { ...makeEntry(1), media, excerpt: '', attachments: ['fallback.jpg'] };
+    const { view } = makeView([entry]);
+    const open = vi.fn();
+    view.plugin.openJournalPhotoLightbox = item => open(collectJournalPhotos(item));
+    view.plugin.mediaService.loadFirstCover.mockResolvedValue({ url: 'preview' });
+    view.render();
+    view.contentEl.querySelector('button.journal-timeline-thumbnail').click();
+    expect(open.mock.calls[0][0].map(photo => photo.attachment.link)).toEqual([row?.length ? 'primary.png' : 'fallback.jpg']);
+    expect(journalEntryMatchesMediaFilter(entry, 'image')).toBe(true);
+    expect(collectRandomMemoryCandidates([entry], '2027-01-01')).toEqual([entry]);
+    view.onClose();
+  });
+
+  it('keeps the rendered identity when the index replaces a note before the next paint', () => {
+    const entries = [makeEntry(1)];
+    const original = entries[0];
+    const { view } = makeView(entries);
+    view.plugin.toggleJournalFavorite = vi.fn(async () => true);
+    view.render();
+    entries[0] = { ...original };
+    view.contentEl.querySelector('.dayline-card-favorite').click();
+    expect(view.plugin.toggleJournalFavorite.mock.calls[0][1]).toBe(original);
+    view.onClose();
+  });
+
+  it('syncs both star states without replacing or defocusing a failed title draft', async () => {
+    const entries = [{ ...makeEntry(1), favorite: false }];
+    const { view } = makeView(entries);
+    view.plugin.saveJournalTitle = vi.fn().mockRejectedValue(new Error('disk full'));
+    view.plugin.toggleJournalFavorite = vi.fn(async () => {
+      entries[0] = { ...entries[0], favorite: !entries[0].favorite };
+      view.render();
+      return entries[0].favorite;
+    });
+    view.render();
+    const card = view.contentEl.querySelector('article');
+    card.querySelector('h3').click();
+    const input = card.querySelector('input');
+    input.value = 'Pending';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await Promise.resolve();
+    const star = card.querySelector('.dayline-card-favorite');
+    for (const enabled of [true, false]) {
+      star.click();
+      await Promise.resolve();
+      expect(star.getAttribute('aria-pressed')).toBe(String(enabled));
+      expect(star.getAttribute('aria-label')).toBe(t(view.plugin.settings, enabled ? 'unfavorite' : 'favorite'));
+      expect(card.querySelector('input')).toBe(input);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('Pending');
+      expect(card.querySelector('[role=alert]').textContent).toContain('disk full');
+    }
+    view.onClose();
+  });
+
   it('keeps delegated star, context click and photo actions separate from note opening', async () => {
     const entry = { ...makeEntry(1), favorite: false, media: [createMediaAttachment('lake.jpg')] };
     const { view } = makeView([entry]);
@@ -105,7 +165,7 @@ describe('timeline rendered behavior', () => {
       el.dispatchEvent(pointerEvent('pointerdown'));
       el.click();
     }
-    expect(view.plugin.toggleJournalFavorite).toHaveBeenCalledWith(entry.path);
+    expect(view.plugin.toggleJournalFavorite).toHaveBeenCalledWith(entry.path, entry);
     expect(view.plugin.openJournalPhotoLightbox).toHaveBeenCalledWith(entry);
     expect(view.openEntry).not.toHaveBeenCalled();
     view.onClose();

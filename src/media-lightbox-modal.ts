@@ -7,8 +7,8 @@ import { formatMediaMetadataForDisplay, type MediaService } from './media-servic
 interface LightboxActions {
   settings: Parameters<typeof t>[0] & { showExif?: boolean; exifReverseGeocode?: boolean };
   mediaService: MediaService;
-  toggleJournalFavorite(path: string): Promise<boolean>;
-  setJournalCover(path: string, link: string): Promise<void>;
+  toggleJournalFavorite(path: string, origin: GalleryPhotoItem['origin']): Promise<boolean>;
+  setJournalCover(path: string, link: string, origin: GalleryPhotoItem['origin']): Promise<void>;
   openJournalPath(path: string): Promise<unknown>;
 }
 
@@ -124,11 +124,11 @@ export class MediaLightboxModal extends Modal {
       }
     };
     cover.onclick = () => { void mutate(async () => {
-      await this.plugin.setJournalCover(photo.entryPath, photo.attachment.link);
+      await this.plugin.setJournalCover(photo.entryPath, photo.attachment.link, photo.origin);
       for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isCover = item.id === photo.id;
     }); };
     favorite.onclick = () => { void mutate(async () => {
-      const value = await this.plugin.toggleJournalFavorite(photo.entryPath);
+      const value = await this.plugin.toggleJournalFavorite(photo.entryPath, photo.origin);
       for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isFavorite = value;
     }); };
     open.onclick = () => { this.close(); void this.plugin.openJournalPath(photo.entryPath).catch(() => new Notice(t(settings, 'journalActionFailed'))); };

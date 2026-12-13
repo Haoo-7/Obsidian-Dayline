@@ -14,6 +14,7 @@ import type {
 } from './types';
 import {
   dedupeMediaLinks,
+  normalizeMediaLink,
   mediaAttachmentsFromLinks,
   mediaLinksFromValue,
 } from './media-links';
@@ -263,6 +264,18 @@ export function asBoolean(value: unknown): boolean {
   return false;
 }
 
+export function isJournalFavorite(frontmatter: Record<string, unknown>): boolean {
+  return Object.keys(frontmatter).some(key => {
+    const lower = key.toLowerCase();
+    return (lower === 'favorite' || lower === 'starred' || lower === 'pinned') && asBoolean(frontmatter[key]);
+  });
+}
+
+export function hasJournalPhoto(frontmatter: Record<string, unknown>, target: string): boolean {
+  return ['media', 'photos'].some(field => mediaLinksFromValue(readField(frontmatter, field))
+    .some(link => normalizeMediaLink(link) === target));
+}
+
 function parseNumber(value: unknown): number | undefined {
   const result = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''));
   return Number.isFinite(result) ? result : undefined;
@@ -404,6 +417,7 @@ function sortedLowerBound(entries: JournalEntry[], target: JournalEntry): number
 export class JournalIndex {
   private readonly app: any;
   private readonly getMood: (path: string) => MoodRecord | null | undefined;
+  private readonly entryFiles = new WeakMap<JournalEntry, object>();
   private readonly entries = new Map<string, JournalEntry>();
   private readonly diagnostics = new Map<string, JournalDiagnostic>();
   private readonly listeners = new Set<Listener>();
@@ -465,6 +479,19 @@ export class JournalIndex {
       ) as JournalEntry[];
     }
     return this.sortedEntries;
+  }
+
+  /** A path may now point at a different TFile, even after a full rebuild. */
+  matchesJournal(origin: JournalEntry, file: { path: string; name: string }, settings: JournalIndexSettings,
+    frontmatter?: Record<string, unknown>): boolean {
+    const current = this.getEntry(file.path);
+    if (!origin || !current || origin.path !== file.path || origin.date !== current.date
+      || this.entryFiles.get(origin) !== file || this.entryFiles.get(current) !== file) return false;
+    const source = sourceForPath(file.path, this.resolveSources(settings));
+    if (!source || source.id !== origin.sourceId || source.id !== current.sourceId) return false;
+    if (!frontmatter) return true;
+    return resolveJournalDate(file.name, frontmatter, source.dateField,
+      source.dailyNoteConfig && parseDailyNotePath(source.dailyNoteConfig, file.path)).date === current.date;
   }
 
   /** A single entry by vault path, without scanning the sorted list. */
@@ -758,7 +785,11 @@ export class JournalIndex {
     const replaced = previous && this.entries.has(newKey) ? newKey : undefined;
     this.entries.delete(oldKey);
     const entry = previous ? { ...previous, path: newKey } : undefined;
-    if (entry) this.entries.set(newKey, entry);
+    if (entry) {
+      const file = previous && this.entryFiles.get(previous);
+      if (file) this.entryFiles.set(entry, file);
+      this.entries.set(newKey, entry);
+    }
     this.patchSorted(previous, entry, replaced);
     this.diagnostics.delete(oldKey);
     if (previous) this.emit({ type: 'file', previous, entry });
@@ -960,9 +991,7 @@ export class JournalIndex {
       ...mediaLinksFromValue(readField(frontmatter, 'photos', keys)),
     ]);
     const cover = mediaLinksFromValue(readField(frontmatter, 'cover', keys))[0];
-    const favorite = asBoolean(readField(frontmatter, 'favorite', keys))
-      || asBoolean(readField(frontmatter, 'starred', keys))
-      || asBoolean(readField(frontmatter, 'pinned', keys));
+    const favorite = isJournalFavorite(frontmatter);
     const uuid = firstString(readField(frontmatter, 'uuid', keys));
     const creationDate = firstString(readField(frontmatter, 'creationDate', keys));
     const modifiedDate = firstString(readField(frontmatter, 'modifiedDate', keys));
@@ -1046,6 +1075,7 @@ export class JournalIndex {
         set: (value: string) => { searchValue = value; },
       },
     });
+    this.entryFiles.set(entry, file as object);
     return entry;
   }
 

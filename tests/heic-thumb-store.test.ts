@@ -449,3 +449,20 @@ describe('shared HEIC thumbnail store', () => {
     await expect(harness.store.read(harness.sources.get(otherPath))).resolves.toMatchObject({ url: expect.stringMatching(/^blob:/) });
   });
 });
+
+it('does not create a late URL if disposal interrupts a successful binary read', async () => {
+  const { store, adapter, source } = createHarness();
+  const file = source('a.heic');
+  await store.write(file, { dataUrl: JPEG_DATA_URL, width: 1, height: 1 });
+  let finish!: (bytes: ArrayBuffer) => void;
+  const create = vi.spyOn(URL, 'createObjectURL');
+  const read = vi.spyOn(adapter, 'readBinary').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const pending = store.read(file);
+  await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+  store.dispose();
+  finish(new Uint8Array(JPEG_BYTES).buffer);
+  await expect(pending).resolves.toBeNull();
+  await expect(store.read(file)).resolves.toBeNull();
+  expect(create).not.toHaveBeenCalled();
+  create.mockRestore();
+});

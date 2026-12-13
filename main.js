@@ -36,124 +36,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-// src/date-utils.ts
-function parseDiaryDate(filename) {
-  const match = DATE_FILENAME.exec(filename);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const check = new Date(Date.UTC(year, month - 1, day));
-  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
-  return { year, month, day, date: `${match[1]}-${match[2]}-${match[3]}` };
-}
-function parseDateString(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?=$|T|[ _])/.exec(trimmed);
-  if (!match) return null;
-  const date = parseDiaryDate(`${match[1]}-${match[2]}-${match[3]}.md`);
-  return date?.date ?? null;
-}
-function parseDateFromFilename(filename) {
-  const basename = filename.split(/[\\/]/).pop() ?? filename;
-  const stem = basename.replace(/\.md$/i, "");
-  const match = DATE_PREFIX.exec(stem);
-  if (!match) return null;
-  return parseDiaryDate(`${match[1]}-${match[2]}-${match[3]}.md`)?.date ?? null;
-}
-function normalizeVaultPath(path) {
-  if (!path.includes("\\") && !path.includes("//") && !path.endsWith("/") && path.charCodeAt(0) !== 47 && !path.startsWith("./")) return path;
-  return path.replace(/\\/g, "/").replace(/^\.?\//, "").replace(/\/{2,}/g, "/").replace(/\/$/, "");
-}
-function isPathInFolder(path, folder) {
-  const normalizedPath2 = normalizeVaultPath(path);
-  const normalizedFolder = normalizeVaultPath(folder);
-  if (normalizedFolder.length === 0) return normalizedPath2.length > 0 && !normalizedPath2.includes("/");
-  return normalizedPath2 === normalizedFolder || normalizedPath2.startsWith(`${normalizedFolder}/`);
-}
-function joinVaultPath(folder, name) {
-  const normalizedFolder = typeof folder === "string" ? normalizeVaultPath(folder) : "";
-  return normalizedFolder.length > 0 ? `${normalizedFolder}/${name}` : name;
-}
-function parentVaultPath(path) {
-  const normalized = normalizeVaultPath(String(path ?? ""));
-  const index = normalized.lastIndexOf("/");
-  return index > 0 ? normalized.slice(0, index) : "";
-}
-function formatDate(date) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0")
-  ].join("-");
-}
-function formatDateParts(year, month, day) {
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-}
-function dateFormatterFor(timezone) {
-  let formatter = DATE_FORMATTERS.get(timezone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit"
-    });
-    DATE_FORMATTERS.set(timezone, formatter);
-  }
-  return formatter;
-}
-function clockFormatterFor(timezone) {
-  let formatter = CLOCK_FORMATTERS.get(timezone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-GB", {
-      timeZone: timezone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23"
-    });
-    CLOCK_FORMATTERS.set(timezone, formatter);
-  }
-  return formatter;
-}
-function formatDateInTimeZone(date, timezone = "auto") {
-  if (timezone && timezone !== "auto") {
-    try {
-      const parts = dateFormatterFor(timezone).formatToParts(date);
-      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-      if (values.year && values.month && values.day) return `${values.year}-${values.month}-${values.day}`;
-    } catch {
-    }
-  }
-  return formatDate(date);
-}
-function getTodayDate(timezone = "auto", now = /* @__PURE__ */ new Date()) {
-  return formatDateInTimeZone(now, timezone);
-}
-function getClockPartsInTimeZone(date, timezone = "auto") {
-  if (!timezone || timezone === "auto") {
-    return { hour: date.getHours(), minute: date.getMinutes() };
-  }
-  try {
-    const parts = clockFormatterFor(timezone).formatToParts(date);
-    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    return { hour: Number(values.hour), minute: Number(values.minute) };
-  } catch {
-    return { hour: date.getHours(), minute: date.getMinutes() };
-  }
-}
-var DATE_FILENAME, DATE_PREFIX, DATE_FORMATTERS, CLOCK_FORMATTERS;
-var init_date_utils = __esm({
-  "src/date-utils.ts"() {
-    "use strict";
-    DATE_FILENAME = /^(\d{4})-(\d{2})-(\d{2})\.md$/;
-    DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})(?=$|[ _-])/;
-    DATE_FORMATTERS = /* @__PURE__ */ new Map();
-    CLOCK_FORMATTERS = /* @__PURE__ */ new Map();
-  }
-});
-
 // src/media-links.ts
 function decode(value) {
   try {
@@ -315,6 +197,124 @@ var init_media_links = __esm({
     NORMALIZED_LINK_CACHE_LIMIT = 8192;
     NORMALIZED_LINK_RING = new Array(NORMALIZED_LINK_CACHE_LIMIT);
     normalizedLinkCursor = 0;
+  }
+});
+
+// src/date-utils.ts
+function parseDiaryDate(filename) {
+  const match = DATE_FILENAME.exec(filename);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return { year, month, day, date: `${match[1]}-${match[2]}-${match[3]}` };
+}
+function parseDateString(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?=$|T|[ _])/.exec(trimmed);
+  if (!match) return null;
+  const date = parseDiaryDate(`${match[1]}-${match[2]}-${match[3]}.md`);
+  return date?.date ?? null;
+}
+function parseDateFromFilename(filename) {
+  const basename = filename.split(/[\\/]/).pop() ?? filename;
+  const stem = basename.replace(/\.md$/i, "");
+  const match = DATE_PREFIX.exec(stem);
+  if (!match) return null;
+  return parseDiaryDate(`${match[1]}-${match[2]}-${match[3]}.md`)?.date ?? null;
+}
+function normalizeVaultPath(path) {
+  if (!path.includes("\\") && !path.includes("//") && !path.endsWith("/") && path.charCodeAt(0) !== 47 && !path.startsWith("./")) return path;
+  return path.replace(/\\/g, "/").replace(/^\.?\//, "").replace(/\/{2,}/g, "/").replace(/\/$/, "");
+}
+function isPathInFolder(path, folder) {
+  const normalizedPath2 = normalizeVaultPath(path);
+  const normalizedFolder = normalizeVaultPath(folder);
+  if (normalizedFolder.length === 0) return normalizedPath2.length > 0 && !normalizedPath2.includes("/");
+  return normalizedPath2 === normalizedFolder || normalizedPath2.startsWith(`${normalizedFolder}/`);
+}
+function joinVaultPath(folder, name) {
+  const normalizedFolder = typeof folder === "string" ? normalizeVaultPath(folder) : "";
+  return normalizedFolder.length > 0 ? `${normalizedFolder}/${name}` : name;
+}
+function parentVaultPath(path) {
+  const normalized = normalizeVaultPath(String(path ?? ""));
+  const index = normalized.lastIndexOf("/");
+  return index > 0 ? normalized.slice(0, index) : "";
+}
+function formatDate(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+function formatDateParts(year, month, day) {
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+function dateFormatterFor(timezone) {
+  let formatter = DATE_FORMATTERS.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    });
+    DATE_FORMATTERS.set(timezone, formatter);
+  }
+  return formatter;
+}
+function clockFormatterFor(timezone) {
+  let formatter = CLOCK_FORMATTERS.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+    CLOCK_FORMATTERS.set(timezone, formatter);
+  }
+  return formatter;
+}
+function formatDateInTimeZone(date, timezone = "auto") {
+  if (timezone && timezone !== "auto") {
+    try {
+      const parts = dateFormatterFor(timezone).formatToParts(date);
+      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+      if (values.year && values.month && values.day) return `${values.year}-${values.month}-${values.day}`;
+    } catch {
+    }
+  }
+  return formatDate(date);
+}
+function getTodayDate(timezone = "auto", now = /* @__PURE__ */ new Date()) {
+  return formatDateInTimeZone(now, timezone);
+}
+function getClockPartsInTimeZone(date, timezone = "auto") {
+  if (!timezone || timezone === "auto") {
+    return { hour: date.getHours(), minute: date.getMinutes() };
+  }
+  try {
+    const parts = clockFormatterFor(timezone).formatToParts(date);
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return { hour: Number(values.hour), minute: Number(values.minute) };
+  } catch {
+    return { hour: date.getHours(), minute: date.getMinutes() };
+  }
+}
+var DATE_FILENAME, DATE_PREFIX, DATE_FORMATTERS, CLOCK_FORMATTERS;
+var init_date_utils = __esm({
+  "src/date-utils.ts"() {
+    "use strict";
+    DATE_FILENAME = /^(\d{4})-(\d{2})-(\d{2})\.md$/;
+    DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})(?=$|[ _-])/;
+    DATE_FORMATTERS = /* @__PURE__ */ new Map();
+    CLOCK_FORMATTERS = /* @__PURE__ */ new Map();
   }
 });
 
@@ -827,7 +827,7 @@ var init_i18n = __esm({
         setJournalCover: "\u8BBE\u4E3A\u5F53\u65E5\u5C01\u9762",
         unfavorite: "\u53D6\u6D88\u6536\u85CF",
         openOriginalJournal: "\u6253\u5F00\u539F\u65E5\u8BB0",
-        journalActionFailed: "\u65E0\u6CD5\u5B8C\u6210\u65E5\u8BB0\u64CD\u4F5C",
+        journalActionFailed: "\u65E0\u6CD5\u5B8C\u6210\u65E5\u8BB0\u64CD\u4F5C\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5",
         photoUnavailable: "\u65E0\u6CD5\u52A0\u8F7D\u7167\u7247",
         randomMemory: "\u968F\u673A\u56DE\u5FC6",
         noRandomMemories: "\u8FD8\u6CA1\u6709\u53EF\u56DE\u987E\u7684\u65E5\u8BB0",
@@ -1234,7 +1234,7 @@ var init_i18n = __esm({
         setJournalCover: "\u8A2D\u70BA\u7576\u65E5\u5C01\u9762",
         unfavorite: "\u53D6\u6D88\u6536\u85CF",
         openOriginalJournal: "\u958B\u555F\u539F\u65E5\u8A18",
-        journalActionFailed: "\u7121\u6CD5\u5B8C\u6210\u65E5\u8A18\u64CD\u4F5C",
+        journalActionFailed: "\u7121\u6CD5\u5B8C\u6210\u65E5\u8A18\u64CD\u4F5C\uFF0C\u8ACB\u91CD\u65B0\u6574\u7406\u5F8C\u518D\u8A66\u4E00\u6B21",
         photoUnavailable: "\u7121\u6CD5\u8F09\u5165\u76F8\u7247",
         randomMemory: "\u96A8\u6A5F\u56DE\u61B6",
         noRandomMemories: "\u9084\u6C92\u6709\u53EF\u56DE\u9867\u7684\u65E5\u8A18",
@@ -1641,7 +1641,7 @@ var init_i18n = __esm({
         setJournalCover: "Set as journal cover",
         unfavorite: "Remove from favorites",
         openOriginalJournal: "Open original journal",
-        journalActionFailed: "Could not complete the journal action",
+        journalActionFailed: "Could not complete the journal action. Refresh and try again.",
         photoUnavailable: "Could not load the photo",
         randomMemory: "Random journal memory",
         noRandomMemories: "No past journal entries to revisit yet",
@@ -2048,7 +2048,7 @@ var init_i18n = __esm({
         setJournalCover: "\u65E5\u8A18\u306E\u30AB\u30D0\u30FC\u306B\u8A2D\u5B9A",
         unfavorite: "\u304A\u6C17\u306B\u5165\u308A\u304B\u3089\u524A\u9664",
         openOriginalJournal: "\u5143\u306E\u65E5\u8A18\u3092\u958B\u304F",
-        journalActionFailed: "\u65E5\u8A18\u306E\u64CD\u4F5C\u3092\u5B8C\u4E86\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
+        journalActionFailed: "\u65E5\u8A18\u306E\u64CD\u4F5C\u3092\u5B8C\u4E86\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u66F4\u65B0\u3057\u3066\u304B\u3089\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
         photoUnavailable: "\u5199\u771F\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F",
         randomMemory: "\u30E9\u30F3\u30C0\u30E0\u306A\u601D\u3044\u51FA",
         noRandomMemories: "\u632F\u308A\u8FD4\u308B\u65E5\u8A18\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093",
@@ -2455,7 +2455,7 @@ var init_i18n = __esm({
         setJournalCover: "\uC77C\uAE30 \uD45C\uC9C0\uB85C \uC124\uC815",
         unfavorite: "\uC990\uACA8\uCC3E\uAE30 \uD574\uC81C",
         openOriginalJournal: "\uC6D0\uBCF8 \uC77C\uAE30 \uC5F4\uAE30",
-        journalActionFailed: "\uC77C\uAE30 \uC791\uC5C5\uC744 \uC644\uB8CC\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4",
+        journalActionFailed: "\uC77C\uAE30 \uC791\uC5C5\uC744 \uC644\uB8CC\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uC0C8\uB85C \uACE0\uCE5C \uD6C4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
         photoUnavailable: "\uC0AC\uC9C4\uC744 \uBD88\uB7EC\uC62C \uC218 \uC5C6\uC2B5\uB2C8\uB2E4",
         randomMemory: "\uBB34\uC791\uC704 \uCD94\uC5B5",
         noRandomMemories: "\uC544\uC9C1 \uB3CC\uC544\uBCFC \uC77C\uAE30\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4",
@@ -2862,7 +2862,7 @@ var init_i18n = __esm({
         setJournalCover: "D\xE9finir comme couverture",
         unfavorite: "Retirer des favoris",
         openOriginalJournal: "Ouvrir la note d\u2019origine",
-        journalActionFailed: "Impossible de terminer cette action",
+        journalActionFailed: "Impossible de terminer cette action. Actualisez et r\xE9essayez.",
         photoUnavailable: "Impossible de charger la photo",
         randomMemory: "Souvenir au hasard",
         noRandomMemories: "Aucune ancienne note \xE0 red\xE9couvrir",
@@ -3269,7 +3269,7 @@ var init_i18n = __esm({
         setJournalCover: "Als Titelbild festlegen",
         unfavorite: "Aus Favoriten entfernen",
         openOriginalJournal: "Originaleintrag \xF6ffnen",
-        journalActionFailed: "Aktion konnte nicht abgeschlossen werden",
+        journalActionFailed: "Aktion konnte nicht abgeschlossen werden. Bitte aktualisieren und erneut versuchen.",
         photoUnavailable: "Foto konnte nicht geladen werden",
         randomMemory: "Zuf\xE4llige Erinnerung",
         noRandomMemories: "Noch keine fr\xFCheren Eintr\xE4ge zum Wiederentdecken",
@@ -3676,7 +3676,7 @@ var init_i18n = __esm({
         setJournalCover: "Usar como portada",
         unfavorite: "Quitar de favoritos",
         openOriginalJournal: "Abrir la nota original",
-        journalActionFailed: "No se pudo completar la acci\xF3n",
+        journalActionFailed: "No se pudo completar la acci\xF3n. Actualiza y vuelve a intentarlo.",
         photoUnavailable: "No se pudo cargar la foto",
         randomMemory: "Recuerdo al azar",
         noRandomMemories: "A\xFAn no hay entradas anteriores para recordar",
@@ -4083,7 +4083,7 @@ var init_i18n = __esm({
         setJournalCover: "\u0421\u0434\u0435\u043B\u0430\u0442\u044C \u043E\u0431\u043B\u043E\u0436\u043A\u043E\u0439 \u0437\u0430\u043F\u0438\u0441\u0438",
         unfavorite: "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E",
         openOriginalJournal: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0441\u0445\u043E\u0434\u043D\u0443\u044E \u0437\u0430\u043F\u0438\u0441\u044C",
-        journalActionFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435",
+        journalActionFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435. \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
         photoUnavailable: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0444\u043E\u0442\u043E",
         randomMemory: "\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u043E\u0435 \u0432\u043E\u0441\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435",
         noRandomMemories: "\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u043F\u0440\u043E\u0448\u043B\u044B\u0445 \u0437\u0430\u043F\u0438\u0441\u0435\u0439 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430",
@@ -20563,11 +20563,14 @@ var init_media_service = __esm({
           if (!file) return null;
           if (!this.capabilities?.isMobile && this.route("heic") !== "disabled") {
             const result = await this.heicCache?.getThumbnail?.(file);
+            if (this.disposed) return null;
             if (result?.dataUrl) return result.dataUrl;
           }
-          return (await this.heicThumbStore?.read?.(file))?.url ?? null;
+          const thumb = await this.heicThumbStore?.read?.(file);
+          return this.disposed ? null : thumb?.url ?? null;
         }
-        return this.resourceUrl(attachment);
+        const url = await this.resourceUrl(attachment);
+        return this.disposed ? null : url;
       }
       async loadCover(attachment) {
         if (this.disposed || attachment.kind === "unknown" || attachment.external && attachment.kind !== "image") return null;
@@ -27297,131 +27300,7 @@ var init_mobile_diagnostics = __esm({
   }
 });
 
-// src/plugin.ts
-var import_obsidian10 = require("obsidian");
-
-// src/journal-index.ts
-init_date_utils();
-
-// src/excerpt.ts
-var FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
-var FENCED_BLOCK = /^\s*(```|~~~)[\s\S]*?^\s*\1\s*$/gm;
-var GENERIC_TITLES = /* @__PURE__ */ new Set(["daily note", "daily", "journal entry", "entry", "untitled", "freewrite"]);
-var HTML_COMMENT = /<!--[\s\S]*?-->/g;
-var OBSIDIAN_COMMENT = /%%[\s\S]*?%%/g;
-var DATAVIEW_DIV = /<div[^>]*class=["'][^"']*(?:dataview|metadata|callout)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi;
-var DATAVIEW_LINES = /^\s*(?:dataviewjs?|dv\.|INPUT\[|VIEW\[|BUTTON\[).*$/gim;
-var CHECKBOX_LINES = /^\s*[-*+]\s+\[[ xX]\].*$/gm;
-var HORIZONTAL_RULE = /^\s*(?:[-*_]\s*){3,}$/gm;
-var DATE_HEADING = /^\s*#{0,6}\s*[<❮].*\d{4}-\d{2}-\d{2}.*[>❯].*$/gm;
-var QUARTER_HEADING = /^\s*#{1,6}\s*.*\b\d{4}\s*\/\s*Q[1-4]\b.*$/gim;
-var META_HEADING = /^\s*#{1,6}\s*(?:dataview|meta\s*bind|tasks?|habits?|tips?|relevant\s+project)\b.*$/gim;
-var TAG_LINE = /^\s*(?:#[-\w\\]+\s*){2,}$/gm;
-var GENERIC_HEADING = /^\s*#{1,6}\s*(?:daily note|journal entry|freewrite)\s*$/gim;
-var SPECIAL_LINE = /dataview|dv\.|input\[|view\[|button\[|q[1-4]|meta|task|habit|tip|relevant|daily|journal|freewrite/i;
-var WIKI_EMBED = /!\[\[[^\]]*\]\]/g;
-var MARKDOWN_EMBED = /!\[[^\]]*\]\([^)]*\)/g;
-var MARKDOWN_LINK = /\[([^\]]+)\]\([^)]*\)/g;
-var WIKI_LINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
-var INLINE_CODE = /`[^`]*`/g;
-var HEADING_MARK = /^\s*#{1,6}\s+/gm;
-var LIST_MARK = /^\s*[-*+]\s+/gm;
-var QUOTE_MARK = /^\s*>\s?/gm;
-var CALLOUT_MARK = /^\s*\[![^\]]+\][-+]?\s*/gim;
-var HTML_TAG = /<[^>]+>/g;
-var EMPHASIS_MARK = /[*_~]+/g;
-var BARE_URL = /^\s*https?:\/\/\S+\s*$/gm;
-var FREEWRITE_SECTION = /(?:^|\n)#{1,6}\s*[^\n]*\bfreewrite\b[^\n]*(?:\n|$)([\s\S]*?)(?=\n#{1,6}\s+|$)/i;
-var PARAGRAPH_BREAK = /\n\s*\n/;
-var WHITESPACE_RUN = /\s+/g;
-var ISO_DATE_PARAGRAPH = /^\d{4}-\d{2}-\d{2}$/;
-function has(text, ...needles) {
-  for (const needle of needles) {
-    if (text.includes(needle)) return true;
-  }
-  return false;
-}
-var NEEDS_COLLAPSE = /[^\S ]|\s\s|^\s|\s$/;
-function stripFrontmatter(content) {
-  return content.replace(FRONTMATTER, "");
-}
-function freewriteSection(content) {
-  const match = FREEWRITE_SECTION.exec(content);
-  return match ? match[1] : content;
-}
-function cleanMarkdown(content) {
-  let text = content.startsWith("---") ? stripFrontmatter(content) : content;
-  if (has(text, "```", "~~~")) text = text.replace(FENCED_BLOCK, " ");
-  text = freewriteSection(text);
-  if (has(text, "<!--")) text = text.replace(HTML_COMMENT, " ");
-  if (has(text, "%%")) text = text.replace(OBSIDIAN_COMMENT, " ");
-  if (has(text, "<")) text = text.replace(DATAVIEW_DIV, " ");
-  const special = SPECIAL_LINE.test(text);
-  if (special) text = text.replace(DATAVIEW_LINES, " ");
-  if (has(text, "[ ]", "[x]", "[X]")) text = text.replace(CHECKBOX_LINES, " ");
-  text = text.replace(HORIZONTAL_RULE, " ");
-  if (has(text, "<", "\u276E")) text = text.replace(DATE_HEADING, " ");
-  if (special) {
-    text = text.replace(QUARTER_HEADING, " ");
-    text = text.replace(META_HEADING, " ");
-  }
-  if (/#[-\w\\]/.test(text)) text = text.replace(TAG_LINE, " ");
-  if (special) text = text.replace(GENERIC_HEADING, " ");
-  if (has(text, "![[")) text = text.replace(WIKI_EMBED, " ");
-  if (has(text, "![")) text = text.replace(MARKDOWN_EMBED, " ");
-  if (has(text, "](")) text = text.replace(MARKDOWN_LINK, "$1");
-  if (has(text, "[[")) text = text.replace(WIKI_LINK, (_match, target, label) => label || target);
-  if (has(text, "`")) text = text.replace(INLINE_CODE, " ");
-  if (has(text, "#")) text = text.replace(HEADING_MARK, "");
-  if (has(text, "-", "*", "+")) text = text.replace(LIST_MARK, "");
-  if (has(text, ">")) text = text.replace(QUOTE_MARK, "");
-  if (has(text, "[!")) text = text.replace(CALLOUT_MARK, " ");
-  if (has(text, "<")) text = text.replace(HTML_TAG, " ");
-  if (has(text, "*", "_", "~")) text = text.replace(EMPHASIS_MARK, "");
-  if (has(text, "http")) text = text.replace(BARE_URL, " ");
-  const paragraphs = [];
-  for (const paragraph of text.split(PARAGRAPH_BREAK)) {
-    const collapsed = NEEDS_COLLAPSE.test(paragraph) ? paragraph.replace(WHITESPACE_RUN, " ").trim() : paragraph;
-    if (collapsed && !ISO_DATE_PARAGRAPH.test(collapsed)) paragraphs.push(collapsed);
-  }
-  return paragraphs.join(" ").trim();
-}
-function extractExcerpt(content, maxLength = 160) {
-  const text = cleanMarkdown(content);
-  if (!text) return null;
-  if (text.length <= maxLength) return text;
-  const length = text.length;
-  let units = 0;
-  let points = 0;
-  while (points < maxLength && units < length) {
-    units += text.codePointAt(units) > 65535 ? 2 : 1;
-    points++;
-  }
-  if (units >= length) return text;
-  return `${text.slice(0, units).trimEnd()}...`;
-}
-function isGenericJournalTitle(title, date) {
-  const normalized = title.trim().replace(/\s+/g, " ").toLowerCase();
-  return GENERIC_TITLES.has(normalized) || Boolean(date && normalized === date.toLowerCase());
-}
-function renderExcerptTemplate(template, date, year, frontmatter, body) {
-  const values = /* @__PURE__ */ new Map([
-    ["year", String(year)],
-    ["date", date],
-    ["body", body || ""]
-  ]);
-  for (const [key, value] of Object.entries(frontmatter)) {
-    if (typeof value !== "string" && typeof value !== "number") continue;
-    values.set(key, String(value));
-  }
-  const result = template.replace(/\{([^{}]*)\}/g, (match, key) => {
-    const value = values.get(key);
-    return value === void 0 ? match : value;
-  });
-  return result.trim() || null;
-}
-
-// src/journal-index.ts
+// src/journal-timeline-filters.ts
 init_media_links();
 
 // src/journal-search.ts
@@ -27445,10 +27324,10 @@ function normalizeTag(value) {
   let tag = normalizeJournalText(value).replace(/^#+/u, "").trim();
   return tag;
 }
-var FRONTMATTER2 = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
-var FENCED_BLOCK2 = /^\s*(```|~~~)[\s\S]*?^\s*\1\s*$/gm;
+var FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+var FENCED_BLOCK = /^\s*(```|~~~)[\s\S]*?^\s*\1\s*$/gm;
 function tagScanText(body) {
-  return body.replace(FRONTMATTER2, " ").replace(FENCED_BLOCK2, " ");
+  return body.replace(FRONTMATTER, " ").replace(FENCED_BLOCK, " ");
 }
 function addTag(result, seen, value) {
   const values = typeof value === "string" ? value.split(/[,;\n]/u) : [value];
@@ -27525,7 +27404,6 @@ function normalizeJournalTag(value) {
 }
 
 // src/journal-timeline-filters.ts
-init_media_links();
 var MISSING_LOCATION_FILTER = "__missing__";
 function coordinatePart(value, label) {
   if (value === void 0 || !Number.isFinite(value)) return "";
@@ -27571,11 +27449,13 @@ function tagsFor(entry) {
   derived.normalizedTags = tags;
   return tags;
 }
+function journalAttachments(entry) {
+  return entry.media?.length ? entry.media : mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path);
+}
 function mediaFor(entry) {
   const derived = derivedFor(entry);
   if (derived.media) return derived.media;
-  const media = entry.media ?? mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path);
-  const displayable = media.filter(isDisplayableMedia);
+  const displayable = journalAttachments(entry).filter(isDisplayableMedia);
   if (entry.cover) {
     const cover = createMediaAttachment(entry.cover, entry.path);
     if (cover && isDisplayableMedia(cover) && !displayable.some((item) => item.normalizedLink === cover.normalizedLink)) {
@@ -27679,7 +27559,132 @@ function filterJournalEntries(entries, filter = {}) {
   return entries.filter((entry) => journalEntryMatchesCompiledFilter(entry, compiled));
 }
 
+// src/plugin.ts
+var import_obsidian10 = require("obsidian");
+
 // src/journal-index.ts
+init_date_utils();
+
+// src/excerpt.ts
+var FRONTMATTER2 = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+var FENCED_BLOCK2 = /^\s*(```|~~~)[\s\S]*?^\s*\1\s*$/gm;
+var GENERIC_TITLES = /* @__PURE__ */ new Set(["daily note", "daily", "journal entry", "entry", "untitled", "freewrite"]);
+var HTML_COMMENT = /<!--[\s\S]*?-->/g;
+var OBSIDIAN_COMMENT = /%%[\s\S]*?%%/g;
+var DATAVIEW_DIV = /<div[^>]*class=["'][^"']*(?:dataview|metadata|callout)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi;
+var DATAVIEW_LINES = /^\s*(?:dataviewjs?|dv\.|INPUT\[|VIEW\[|BUTTON\[).*$/gim;
+var CHECKBOX_LINES = /^\s*[-*+]\s+\[[ xX]\].*$/gm;
+var HORIZONTAL_RULE = /^\s*(?:[-*_]\s*){3,}$/gm;
+var DATE_HEADING = /^\s*#{0,6}\s*[<❮].*\d{4}-\d{2}-\d{2}.*[>❯].*$/gm;
+var QUARTER_HEADING = /^\s*#{1,6}\s*.*\b\d{4}\s*\/\s*Q[1-4]\b.*$/gim;
+var META_HEADING = /^\s*#{1,6}\s*(?:dataview|meta\s*bind|tasks?|habits?|tips?|relevant\s+project)\b.*$/gim;
+var TAG_LINE = /^\s*(?:#[-\w\\]+\s*){2,}$/gm;
+var GENERIC_HEADING = /^\s*#{1,6}\s*(?:daily note|journal entry|freewrite)\s*$/gim;
+var SPECIAL_LINE = /dataview|dv\.|input\[|view\[|button\[|q[1-4]|meta|task|habit|tip|relevant|daily|journal|freewrite/i;
+var WIKI_EMBED = /!\[\[[^\]]*\]\]/g;
+var MARKDOWN_EMBED = /!\[[^\]]*\]\([^)]*\)/g;
+var MARKDOWN_LINK = /\[([^\]]+)\]\([^)]*\)/g;
+var WIKI_LINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+var INLINE_CODE = /`[^`]*`/g;
+var HEADING_MARK = /^\s*#{1,6}\s+/gm;
+var LIST_MARK = /^\s*[-*+]\s+/gm;
+var QUOTE_MARK = /^\s*>\s?/gm;
+var CALLOUT_MARK = /^\s*\[![^\]]+\][-+]?\s*/gim;
+var HTML_TAG = /<[^>]+>/g;
+var EMPHASIS_MARK = /[*_~]+/g;
+var BARE_URL = /^\s*https?:\/\/\S+\s*$/gm;
+var FREEWRITE_SECTION = /(?:^|\n)#{1,6}\s*[^\n]*\bfreewrite\b[^\n]*(?:\n|$)([\s\S]*?)(?=\n#{1,6}\s+|$)/i;
+var PARAGRAPH_BREAK = /\n\s*\n/;
+var WHITESPACE_RUN = /\s+/g;
+var ISO_DATE_PARAGRAPH = /^\d{4}-\d{2}-\d{2}$/;
+function has(text, ...needles) {
+  for (const needle of needles) {
+    if (text.includes(needle)) return true;
+  }
+  return false;
+}
+var NEEDS_COLLAPSE = /[^\S ]|\s\s|^\s|\s$/;
+function stripFrontmatter(content) {
+  return content.replace(FRONTMATTER2, "");
+}
+function freewriteSection(content) {
+  const match = FREEWRITE_SECTION.exec(content);
+  return match ? match[1] : content;
+}
+function cleanMarkdown(content) {
+  let text = content.startsWith("---") ? stripFrontmatter(content) : content;
+  if (has(text, "```", "~~~")) text = text.replace(FENCED_BLOCK2, " ");
+  text = freewriteSection(text);
+  if (has(text, "<!--")) text = text.replace(HTML_COMMENT, " ");
+  if (has(text, "%%")) text = text.replace(OBSIDIAN_COMMENT, " ");
+  if (has(text, "<")) text = text.replace(DATAVIEW_DIV, " ");
+  const special = SPECIAL_LINE.test(text);
+  if (special) text = text.replace(DATAVIEW_LINES, " ");
+  if (has(text, "[ ]", "[x]", "[X]")) text = text.replace(CHECKBOX_LINES, " ");
+  text = text.replace(HORIZONTAL_RULE, " ");
+  if (has(text, "<", "\u276E")) text = text.replace(DATE_HEADING, " ");
+  if (special) {
+    text = text.replace(QUARTER_HEADING, " ");
+    text = text.replace(META_HEADING, " ");
+  }
+  if (/#[-\w\\]/.test(text)) text = text.replace(TAG_LINE, " ");
+  if (special) text = text.replace(GENERIC_HEADING, " ");
+  if (has(text, "![[")) text = text.replace(WIKI_EMBED, " ");
+  if (has(text, "![")) text = text.replace(MARKDOWN_EMBED, " ");
+  if (has(text, "](")) text = text.replace(MARKDOWN_LINK, "$1");
+  if (has(text, "[[")) text = text.replace(WIKI_LINK, (_match, target, label) => label || target);
+  if (has(text, "`")) text = text.replace(INLINE_CODE, " ");
+  if (has(text, "#")) text = text.replace(HEADING_MARK, "");
+  if (has(text, "-", "*", "+")) text = text.replace(LIST_MARK, "");
+  if (has(text, ">")) text = text.replace(QUOTE_MARK, "");
+  if (has(text, "[!")) text = text.replace(CALLOUT_MARK, " ");
+  if (has(text, "<")) text = text.replace(HTML_TAG, " ");
+  if (has(text, "*", "_", "~")) text = text.replace(EMPHASIS_MARK, "");
+  if (has(text, "http")) text = text.replace(BARE_URL, " ");
+  const paragraphs = [];
+  for (const paragraph of text.split(PARAGRAPH_BREAK)) {
+    const collapsed = NEEDS_COLLAPSE.test(paragraph) ? paragraph.replace(WHITESPACE_RUN, " ").trim() : paragraph;
+    if (collapsed && !ISO_DATE_PARAGRAPH.test(collapsed)) paragraphs.push(collapsed);
+  }
+  return paragraphs.join(" ").trim();
+}
+function extractExcerpt(content, maxLength = 160) {
+  const text = cleanMarkdown(content);
+  if (!text) return null;
+  if (text.length <= maxLength) return text;
+  const length = text.length;
+  let units = 0;
+  let points = 0;
+  while (points < maxLength && units < length) {
+    units += text.codePointAt(units) > 65535 ? 2 : 1;
+    points++;
+  }
+  if (units >= length) return text;
+  return `${text.slice(0, units).trimEnd()}...`;
+}
+function isGenericJournalTitle(title, date) {
+  const normalized = title.trim().replace(/\s+/g, " ").toLowerCase();
+  return GENERIC_TITLES.has(normalized) || Boolean(date && normalized === date.toLowerCase());
+}
+function renderExcerptTemplate(template, date, year, frontmatter, body) {
+  const values = /* @__PURE__ */ new Map([
+    ["year", String(year)],
+    ["date", date],
+    ["body", body || ""]
+  ]);
+  for (const [key, value] of Object.entries(frontmatter)) {
+    if (typeof value !== "string" && typeof value !== "number") continue;
+    values.set(key, String(value));
+  }
+  const result = template.replace(/\{([^{}]*)\}/g, (match, key) => {
+    const value = values.get(key);
+    return value === void 0 ? match : value;
+  });
+  return result.trim() || null;
+}
+
+// src/journal-index.ts
+init_media_links();
 init_mood();
 init_daily_note();
 var DEFAULT_JOURNAL_SOURCES = [
@@ -27815,6 +27820,15 @@ function asBoolean(value) {
   if (typeof value === "string") return TRUTHY_STRINGS.has(value.toLowerCase());
   return false;
 }
+function isJournalFavorite(frontmatter) {
+  return Object.keys(frontmatter).some((key) => {
+    const lower = key.toLowerCase();
+    return (lower === "favorite" || lower === "starred" || lower === "pinned") && asBoolean(frontmatter[key]);
+  });
+}
+function hasJournalPhoto(frontmatter, target) {
+  return ["media", "photos"].some((field) => mediaLinksFromValue(readField(frontmatter, field)).some((link) => normalizeMediaLink(link) === target));
+}
 function parseNumber(value) {
   const result = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
   return Number.isFinite(result) ? result : void 0;
@@ -27905,6 +27919,7 @@ var JournalIndex = class {
   constructor(app, getMood = () => void 0) {
     __publicField(this, "app");
     __publicField(this, "getMood");
+    __publicField(this, "entryFiles", /* @__PURE__ */ new WeakMap());
     __publicField(this, "entries", /* @__PURE__ */ new Map());
     __publicField(this, "diagnostics", /* @__PURE__ */ new Map());
     __publicField(this, "listeners", /* @__PURE__ */ new Set());
@@ -27959,6 +27974,20 @@ var JournalIndex = class {
       );
     }
     return this.sortedEntries;
+  }
+  /** A path may now point at a different TFile, even after a full rebuild. */
+  matchesJournal(origin, file, settings, frontmatter) {
+    const current = this.getEntry(file.path);
+    if (!origin || !current || origin.path !== file.path || origin.date !== current.date || this.entryFiles.get(origin) !== file || this.entryFiles.get(current) !== file) return false;
+    const source = sourceForPath(file.path, this.resolveSources(settings));
+    if (!source || source.id !== origin.sourceId || source.id !== current.sourceId) return false;
+    if (!frontmatter) return true;
+    return resolveJournalDate(
+      file.name,
+      frontmatter,
+      source.dateField,
+      source.dailyNoteConfig && parseDailyNotePath(source.dailyNoteConfig, file.path)
+    ).date === current.date;
   }
   /** A single entry by vault path, without scanning the sorted list. */
   getEntry(path) {
@@ -28205,7 +28234,11 @@ var JournalIndex = class {
     const replaced = previous && this.entries.has(newKey) ? newKey : void 0;
     this.entries.delete(oldKey);
     const entry = previous ? { ...previous, path: newKey } : void 0;
-    if (entry) this.entries.set(newKey, entry);
+    if (entry) {
+      const file = previous && this.entryFiles.get(previous);
+      if (file) this.entryFiles.set(entry, file);
+      this.entries.set(newKey, entry);
+    }
     this.patchSorted(previous, entry, replaced);
     this.diagnostics.delete(oldKey);
     if (previous) this.emit({ type: "file", previous, entry });
@@ -28368,7 +28401,7 @@ var JournalIndex = class {
       ...mediaLinksFromValue(readField(frontmatter, "photos", keys))
     ]);
     const cover = mediaLinksFromValue(readField(frontmatter, "cover", keys))[0];
-    const favorite = asBoolean(readField(frontmatter, "favorite", keys)) || asBoolean(readField(frontmatter, "starred", keys)) || asBoolean(readField(frontmatter, "pinned", keys));
+    const favorite = isJournalFavorite(frontmatter);
     const uuid = firstString(readField(frontmatter, "uuid", keys));
     const creationDate = firstString(readField(frontmatter, "creationDate", keys));
     const modifiedDate = firstString(readField(frontmatter, "modifiedDate", keys));
@@ -28448,6 +28481,7 @@ var JournalIndex = class {
         }
       }
     });
+    this.entryFiles.set(entry, file);
     return entry;
   }
   emit(change) {
@@ -29588,6 +29622,7 @@ function collectJournalPhotos(entry) {
     return [{
       id: JSON.stringify([entry.path, attachment.normalizedLink]),
       entryPath: entry.path,
+      origin: entry,
       date: entry.date,
       title: entry.title,
       attachment,
@@ -30320,7 +30355,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.failedThumbnails = /* @__PURE__ */ new WeakSet();
     this.fallbackThumbnails = /* @__PURE__ */ new WeakMap();
     this.thumbnailInputs = /* @__PURE__ */ new WeakMap();
-    this.entryCards = /* @__PURE__ */ new WeakSet();
+    this.entryCards = /* @__PURE__ */ new WeakMap();
     this.mediaRevision = 0;
     this.renderedMediaRevision = 0;
     this.delegatedRelease = null;
@@ -30932,6 +30967,10 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
         }
       }
     }
+    if (edit && draftEntry) {
+      const star = edit.card.querySelector(".dayline-card-favorite");
+      if (star) this.syncFavorite(star, draftEntry);
+    }
     if (edit && refreshThumbnail) {
       this.fallbackThumbnails.delete(edit.card);
       this.failedThumbnails.delete(edit.card);
@@ -31017,6 +31056,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       } else {
         card = this.renderEntry(list, entry, this.renderToken, dayGroups[index]);
       }
+      this.entryCards.set(card, entry);
       nextCards.set(entry.path, { card, fingerprint: step2.fingerprint });
       positionNewNode(card);
     }
@@ -31062,7 +31102,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     const inputs = this._thumbnailInputs(entry);
     const scoreClass = entry.mood ? `mood-score-${entry.mood.score}` : "mood-score-none";
     const card = list.createEl("article", { cls: `journal-timeline-entry ${scoreClass}${inputs ? " has-thumbnail" : ""}` });
-    this.entryCards.add(card);
+    this.entryCards.set(card, entry);
     card.tabIndex = 0;
     card.dataset.path = entry.path;
     card.setAttribute("aria-label", `${entry.date}, ${formatJournalDate(entry.date, this.plugin.settings)}${entry.title ? `: ${entry.title}` : ""}`);
@@ -31087,8 +31127,8 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     });
     const top = body.createDiv({ cls: "journal-timeline-entry-top" });
     top.createEl("time", { cls: "journal-timeline-entry-iso", text: entry.date, attr: { datetime: entry.date } });
-    const favorite = card.createEl("button", { cls: "dayline-card-favorite", attr: { type: "button", "aria-pressed": String(entry.favorite), "aria-label": t(this.plugin.settings, entry.favorite ? "unfavorite" : "favorite") } });
-    (0, import_obsidian2.setIcon)(favorite, "star");
+    const favorite = card.createEl("button", { cls: "dayline-card-favorite", attr: { type: "button" } });
+    this.syncFavorite(favorite, entry);
     if (entry.excerpt) body.createDiv({ cls: "journal-timeline-excerpt", text: entry.excerpt });
     const time = timelineEntryTime(entry, this.plugin.settings);
     if (time) {
@@ -31101,18 +31141,19 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     if (inputs) this._renderThumbnail(card, entry, inputs, token);
     return card;
   }
+  syncFavorite(star, entry) {
+    star.setAttribute("aria-pressed", String(Boolean(entry.favorite)));
+    star.setAttribute("aria-label", t(this.plugin.settings, entry.favorite ? "unfavorite" : "favorite"));
+    (0, import_obsidian2.setIcon)(star, "star");
+  }
   _thumbnailEntry(path) {
     return this.index.getEntry ? this.index.getEntry(path) : this.index.getEntries().find((item) => item.path === path);
   }
   _thumbnailInputs(entry) {
     if (!entry) return;
-    const media = displayableJournalMedia(entry);
-    const frontmatterCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
-    const validCover = frontmatterCover && frontmatterCover.kind !== "unknown" ? frontmatterCover : void 0;
-    const links = media.length ? media : mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path).filter((item) => item.kind === "image");
-    if (validCover && !links.some((item) => item.normalizedLink === validCover.normalizedLink)) {
-      links.unshift(validCover);
-    }
+    const links = displayableJournalMedia(entry);
+    const cover = entry.cover && createMediaAttachment(entry.cover, entry.path);
+    const validCover = cover && cover.kind !== "unknown" ? cover : void 0;
     if (links.length) return { links, validCover, key: JSON.stringify([validCover, links]) };
   }
   _renderThumbnail(card, entry, inputs, token) {
@@ -31377,10 +31418,10 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     const click = (event) => {
       const target = event.target;
       const card = cardFor(target);
-      const entry = card?.dataset.path && this._thumbnailEntry(card.dataset.path);
+      const entry = card && this.entryCards.get(card);
       if (entry && target.closest(".dayline-card-favorite")) {
         event.stopPropagation();
-        void this.plugin.toggleJournalFavorite(entry.path).catch(() => new import_obsidian2.Notice(t(this.plugin.settings, "journalActionFailed")));
+        void this.plugin.toggleJournalFavorite(entry.path, entry).catch(() => new import_obsidian2.Notice(t(this.plugin.settings, "journalActionFailed")));
         return;
       }
       if (entry && target.closest("button.journal-timeline-thumbnail")) {
@@ -31394,7 +31435,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     const contextmenu = (event) => {
       const target = event.target;
       const card = cardFor(target);
-      const entry = card?.dataset.path && this._thumbnailEntry(card.dataset.path);
+      const entry = card && this.entryCards.get(card);
       if (this.plugin.capabilities?.isMobile || !entry || target.closest("input, textarea")) return;
       event.preventDefault();
       const menu = new import_obsidian2.Menu();
@@ -31414,7 +31455,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
           }
         },
         mood: () => this.plugin.openMoodPicker(entry.path),
-        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path),
+        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path, entry),
         chooseCover: () => this.plugin.openJournalPhotoLightbox(entry)
       });
       menu.showAtMouseEvent(event);
@@ -34256,6 +34297,7 @@ var HeicThumbStore = class {
     __publicField(this, "writeQueue", Promise.resolve());
     __publicField(this, "pruning", false);
     __publicField(this, "lastPruneAt", 0);
+    __publicField(this, "disposed", false);
     __publicField(this, "parkedUrls", /* @__PURE__ */ new Set());
     __publicField(this, "lastEntryCount", null);
     __publicField(this, "lastMiss", null);
@@ -34311,12 +34353,13 @@ var HeicThumbStore = class {
   }
   /** Read a stored thumbnail as an object URL, or null on any miss. */
   async read(file) {
-    if (!this.enabled || !file?.path || !this.canUseAdapter()) {
+    if (this.disposed || !this.enabled || !file?.path || !this.canUseAdapter()) {
       this.recordMiss("disabled", null);
       return null;
     }
     try {
       const index = await this.ensureIndex();
+      if (this.disposed) return null;
       const entry = index.entries[sourceKey(file.path)];
       if (!entry) {
         const reason = this.entryCount ? "no-entry" : this.indexFileMissing ? "index-missing" : "index-empty";
@@ -34328,6 +34371,7 @@ var HeicThumbStore = class {
         return null;
       }
       const data = await this.adapter.readBinary(`${this.dir}/${entry.file}`);
+      if (this.disposed) return null;
       if (!data || !data.byteLength) {
         this.recordMiss("file-missing", this.mtimeDelta(entry, file), entry);
         return null;
@@ -34450,6 +34494,7 @@ var HeicThumbStore = class {
     this.indexLoadedAt = 0;
   }
   dispose() {
+    this.disposed = true;
     if (this.flushTimer !== null) {
       window.clearTimeout(this.flushTimer);
       this.flushTimer = null;
@@ -35724,13 +35769,13 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     };
     cover.onclick = () => {
       void mutate(async () => {
-        await this.plugin.setJournalCover(photo.entryPath, photo.attachment.link);
+        await this.plugin.setJournalCover(photo.entryPath, photo.attachment.link, photo.origin);
         for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isCover = item.id === photo.id;
       });
     };
     favorite.onclick = () => {
       void mutate(async () => {
-        const value = await this.plugin.toggleJournalFavorite(photo.entryPath);
+        const value = await this.plugin.toggleJournalFavorite(photo.entryPath, photo.origin);
         for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isFavorite = value;
       });
     };
@@ -35861,29 +35906,43 @@ var RandomMemoryModal = class extends import_obsidian7.Modal {
 };
 
 // src/random-memory.ts
+function hasMemory(entry) {
+  return journalEntryMatchesMediaFilter(entry, "image") || Boolean(entry.excerpt.trim());
+}
 function collectRandomMemoryCandidates(entries, todayDate) {
-  return entries.filter((entry) => entry.date < todayDate && (entry.excerpt.trim() || journalEntryMatchesMediaFilter(entry, "image")));
+  return entries.filter((entry) => entry.date < todayDate && (typeof Object.getOwnPropertyDescriptor(entry, "excerpt")?.get === "function" || hasMemory(entry)));
 }
 var RandomMemoryDeck = class {
   constructor(entries, random = Math.random) {
-    this.entries = entries;
     this.random = random;
     __publicField(this, "queue", []);
+    __publicField(this, "eligible", []);
+    __publicField(this, "firstRound", true);
     __publicField(this, "previousPath");
+    this.shuffle(entries);
+  }
+  shuffle(entries) {
+    this.queue = [...entries];
+    for (let index = this.queue.length - 1; index > 0; index--) {
+      const swap = Math.floor(this.random() * (index + 1));
+      [this.queue[index], this.queue[swap]] = [this.queue[swap], this.queue[index]];
+    }
+    const last2 = this.queue.length - 1;
+    if (last2 > 0 && this.queue[last2].path === this.previousPath) {
+      const swap = Math.floor(this.random() * last2);
+      [this.queue[last2], this.queue[swap]] = [this.queue[swap], this.queue[last2]];
+    }
   }
   next() {
-    if (!this.queue.length) {
-      this.queue = [...this.entries];
-      for (let index = this.queue.length - 1; index > 0; index--) {
-        const swap = Math.floor(this.random() * (index + 1));
-        [this.queue[index], this.queue[swap]] = [this.queue[swap], this.queue[index]];
-      }
-      const last2 = this.queue.length - 1;
-      if (last2 > 0 && this.queue[last2].path === this.previousPath) {
-        const swap = Math.floor(this.random() * last2);
-        [this.queue[last2], this.queue[swap]] = [this.queue[swap], this.queue[last2]];
-      }
+    while (this.firstRound && this.queue.length) {
+      const entry2 = this.queue.pop();
+      if (!hasMemory(entry2)) continue;
+      this.eligible.push(entry2);
+      this.previousPath = entry2.path;
+      return entry2;
     }
+    this.firstRound = false;
+    if (!this.queue.length) this.shuffle(this.eligible);
     const entry = this.queue.pop();
     this.previousPath = entry?.path;
     return entry;
@@ -36083,6 +36142,7 @@ function normalizeViewVisibilitySettings(settings = {}) {
 }
 var ViewVisibilityController = class {
   constructor(options) {
+    __publicField(this, "canReveal");
     __publicField(this, "workspace");
     __publicField(this, "openers");
     __publicField(this, "onPersist");
@@ -36090,6 +36150,7 @@ var ViewVisibilityController = class {
     __publicField(this, "closing", /* @__PURE__ */ new Set());
     __publicField(this, "suppressClosePersistence", false);
     this.workspace = options.workspace;
+    this.canReveal = options.canReveal ?? (() => true);
     this.openers = options.openers;
     this.onPersist = options.onPersist;
     this.preferences = normalizeViewVisibilitySettings(options.initialState);
@@ -36151,7 +36212,8 @@ var ViewVisibilityController = class {
   async openWithoutPersist(kind) {
     const existing = this.leaves(kind);
     if (existing.length > 0) {
-      await this.workspace.revealLeaf?.(existing[0]);
+      if (this.canReveal() && this.workspace.revealLeaf) await this.workspace.revealLeaf(existing[0]);
+      else this.workspace.setActiveLeaf?.(existing[0]);
       this.closing.add(kind);
       try {
         for (const duplicate of existing.slice(1)) {
@@ -37405,6 +37467,11 @@ function _mergeCacheByKey(diskValue, localValue) {
   const local = localValue && typeof localValue === "object" ? localValue : {};
   return { ...disk, ...local };
 }
+function legacyFrontmatterInfo(content) {
+  const block = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(content);
+  if (!block || block.index !== 0) return { exists: false, contentStart: 0, frontmatter: "" };
+  return { exists: true, contentStart: block[0].length, frontmatter: block[1] };
+}
 var DaylinePlugin = class extends import_obsidian10.Plugin {
   async onload() {
     this._unloading = false;
@@ -37493,6 +37560,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     this.viewVisibilityController = new ViewVisibilityController({
       workspace: this.app.workspace,
       initialState: this.settings,
+      canReveal: () => (0, import_obsidian10.requireApiVersion)("1.7.2"),
       openers: {
         calendar: () => this._openCalendarView(),
         timeline: () => this._openTimelineView()
@@ -37640,8 +37708,9 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
   /** Remove all note overlays and clear state on unload. */
   onunload() {
     this._unloading = true;
-    this.randomMemoryModal?.close();
-    this.lightboxModal?.close();
+    this.journalModalRequest = (this.journalModalRequest ?? 0) + 1;
+    this.journalModal?.close();
+    this.journalModal = null;
     window.clearTimeout(this._weatherSaveTimer);
     window.clearTimeout(this._weatherCleanupTimer);
     window.clearTimeout(this._geocoderSaveTimer);
@@ -37983,31 +38052,39 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
       open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]);
     }
   }
+  showJournalModal(create) {
+    this.journalModal?.close();
+    const modal = create(() => {
+      if (this.journalModal === modal) this.journalModal = null;
+    });
+    this.journalModal = modal;
+    try {
+      modal.open();
+    } catch (error) {
+      if (this.journalModal === modal) this.journalModal = null;
+      modal.close();
+      throw error;
+    }
+  }
   async openRandomMemory() {
+    if (this._unloading) return;
+    const request = this.journalModalRequest = (this.journalModalRequest ?? 0) + 1;
     try {
       await this.ensureJournalIndexReady();
-      if (this.randomMemoryModal || this._unloading) return;
+      if (request !== this.journalModalRequest || this._unloading || this.journalModal instanceof RandomMemoryModal) return;
       const today = _daylineDate(this.settings);
       const deck = new RandomMemoryDeck(collectRandomMemoryCandidates(this.journalIndex.getEntries(), today));
-      this.randomMemoryModal = new RandomMemoryModal(this.app, this, deck, today, () => {
-        this.randomMemoryModal = null;
-      });
-      this.randomMemoryModal.open();
+      this.showJournalModal((release) => new RandomMemoryModal(this.app, this, deck, today, release));
     } catch {
-      this.randomMemoryModal = null;
-      new import_obsidian10.Notice(t(this.settings, "journalActionFailed"));
+      if (request === this.journalModalRequest && !this._unloading) new import_obsidian10.Notice(t(this.settings, "journalActionFailed"));
     }
   }
   openPhotoLightbox(photos, position2 = 0) {
-    if (!photos.length) return;
-    this.lightboxModal?.close();
-    this.lightboxModal = new MediaLightboxModal(this.app, this, photos, position2, () => {
-      this.lightboxModal = null;
-    });
+    if (!photos.length || this._unloading) return;
+    this.journalModalRequest = (this.journalModalRequest ?? 0) + 1;
     try {
-      this.lightboxModal.open();
+      this.showJournalModal((release) => new MediaLightboxModal(this.app, this, photos, position2, release));
     } catch {
-      this.lightboxModal = null;
       new import_obsidian10.Notice(t(this.settings, "journalActionFailed"));
     }
   }
@@ -38034,7 +38111,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
   }
   async _revealLeaf(leaf) {
     const workspace = this.app.workspace;
-    if ((0, import_obsidian10.requireApiVersion)("1.7.2")) await workspace.revealLeaf?.(leaf);
+    if ((0, import_obsidian10.requireApiVersion)("1.7.2") && typeof workspace.revealLeaf === "function") await workspace.revealLeaf(leaf);
     else workspace.setActiveLeaf(leaf);
   }
   async _openTimelineView() {
@@ -38427,30 +38504,65 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     await this.app.fileManager.processFrontMatter(file, update);
     await this.journalIndex.refreshFile(file.path, this.settings);
   }
-  async toggleJournalFavorite(path) {
-    let favorite = false;
-    await this.updateJournalFrontmatter(path, (frontmatter) => {
-      const keys = Object.keys(frontmatter).filter((key) => ["favorite", "starred", "pinned"].includes(key.toLowerCase()));
-      favorite = !keys.some((key) => asBoolean(frontmatter[key]));
-      if (favorite) {
-        for (const key of keys) if (key.toLowerCase() === "favorite") delete frontmatter[key];
-        frontmatter.favorite = true;
-      } else {
-        for (const key of keys) {
-          if (key.toLowerCase() === "favorite" || asBoolean(frontmatter[key])) delete frontmatter[key];
-        }
+  async writeJournalAction(path, origin, update, photo) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md" || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
+      throw new Error("Journal unavailable");
+    }
+    const mtime = file.stat.mtime;
+    const content = await this.app.vault.read(file);
+    const info = (0, import_obsidian10.requireApiVersion)("1.5.7") ? (0, import_obsidian10.getFrontMatterInfo)(content) : legacyFrontmatterInfo(content);
+    const parsed = info.exists ? (0, import_obsidian10.parseYaml)(info.frontmatter) : {};
+    const data = parsed && typeof parsed === "object" ? parsed : {};
+    const validate = (frontmatter) => {
+      const cache = this.app.metadataCache.getFileCache(file);
+      if (this._unloading || file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file || !this.journalIndex.matchesJournal(origin, file, this.settings, frontmatter) || !this.journalIndex.matchesJournal(origin, file, this.settings, cache?.frontmatter ?? {})) {
+        throw new Error("Journal changed");
       }
+      if (!photo) return;
+      const current = this.journalIndex.getEntry(path);
+      const includesPhoto = (entry) => entry && journalAttachments(entry).some((item) => item.kind === "image" && item.normalizedLink === photo.normalizedLink);
+      const embedded = cache?.embeds?.some((embed) => {
+        if (normalizeMediaLink(embed.link) !== photo.normalizedLink || !embed.original) return false;
+        const offset = embed.position?.start.offset;
+        return offset === void 0 ? content.slice(info.contentStart).includes(embed.original) : offset >= info.contentStart && content.startsWith(embed.original, offset);
+      });
+      if (!includesPhoto(origin) || !includesPhoto(current) || !embedded && (!hasJournalPhoto(frontmatter, photo.normalizedLink) || !hasJournalPhoto(cache?.frontmatter ?? {}, photo.normalizedLink))) {
+        throw new Error("Photo removed");
+      }
+      if (photo.external) return;
+      const target = this.app.metadataCache.getFirstLinkpathDest(photo.normalizedLink, path) ?? this.app.vault.getAbstractFileByPath(photo.normalizedLink);
+      if (!(target instanceof import_obsidian10.TFile) || this.app.vault.getAbstractFileByPath(target.path) !== target) throw new Error("Photo unavailable");
+    };
+    if (mtime !== file.stat.mtime) throw new Error("Journal changed during read");
+    validate(data);
+    await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+      validate(frontmatter);
+      update(frontmatter);
+    });
+    await this.journalIndex.refreshFile(path, this.settings);
+  }
+  async toggleJournalFavorite(path, origin) {
+    let favorite = false;
+    await this.writeJournalAction(path, origin, (frontmatter) => {
+      favorite = !isJournalFavorite(frontmatter);
+      for (const key of Object.keys(frontmatter)) {
+        const lower = key.toLowerCase();
+        if (lower === "favorite" || (lower === "starred" || lower === "pinned") && asBoolean(frontmatter[key])) delete frontmatter[key];
+      }
+      if (favorite) frontmatter.favorite = true;
     });
     return favorite;
   }
-  async setJournalCover(path, attachmentLink) {
+  async setJournalCover(path, attachmentLink, origin) {
     const raw = attachmentLink.trim();
     const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, "");
-    if (createMediaAttachment(link, path)?.kind !== "image") throw new Error("Invalid journal cover");
-    await this.updateJournalFrontmatter(path, (frontmatter) => {
+    const photo = createMediaAttachment(link, path);
+    if (photo?.kind !== "image") throw new Error("Invalid journal cover");
+    await this.writeJournalAction(path, origin, (frontmatter) => {
       for (const key of Object.keys(frontmatter)) if (key !== "cover" && key.toLowerCase() === "cover") delete frontmatter[key];
       frontmatter.cover = link;
-    });
+    }, photo);
   }
   async saveJournalTitle(path, title) {
     await this.updateJournalFrontmatter(path, (frontmatter) => {
@@ -40105,7 +40217,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
           if (path) return this.plugin.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
           new import_obsidian10.Notice(t(this.plugin.settings, "sourceDailyUnavailable"));
         },
-        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path),
+        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path, entry),
         chooseCover: () => this.plugin.openJournalPhotoLightbox(entry),
         viewInTimeline: () => this.plugin.openTimelineForDate(date)
       });

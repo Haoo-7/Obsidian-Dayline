@@ -705,9 +705,13 @@ describe('calendar date identity and delegated interactions', () => {
     expect(cell()).not.toBe(before);
     const updated = context(cell());
     expect(updated.map(row => row.title)).toContain('Remove from favorites');
+    days.set(date, { ...summary, entries: [{ ...primary }] });
+    view.render();
+    updated.find(row => row.title === 'Remove from favorites').handler();
     updated.find(row => row.title === 'Change cover photo').handler();
     await Promise.resolve();
-    expect(view.plugin.openJournalPhotoLightbox).toHaveBeenCalledWith(primary);
+    expect(view.plugin.toggleJournalFavorite.mock.calls[0][1]).toBe(primary);
+    expect(view.plugin.openJournalPhotoLightbox.mock.calls[0][0]).toBe(primary);
     expect(context(cellOf(view, other)).map(row => row.title)).toEqual(['Create journal for this day', 'Record mood']);
     expect(view._openNote).not.toHaveBeenCalled();
   });

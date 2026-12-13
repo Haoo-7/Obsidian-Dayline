@@ -83,12 +83,15 @@ function tagsFor(entry: JournalEntry): Set<string> {
   return tags;
 }
 
+export function journalAttachments(entry: JournalEntry): MediaAttachment[] {
+  return entry.media?.length ? entry.media : mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path);
+}
+
 function mediaFor(entry: JournalEntry) {
   const derived = derivedFor(entry);
   if (derived.media) return derived.media;
 
-  const media = entry.media ?? mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path);
-  const displayable = media.filter(isDisplayableMedia);
+  const displayable = journalAttachments(entry).filter(isDisplayableMedia);
   if (entry.cover) {
     const cover = createMediaAttachment(entry.cover, entry.path);
     if (cover && isDisplayableMedia(cover) && !displayable.some((item) => item.normalizedLink === cover.normalizedLink)) {

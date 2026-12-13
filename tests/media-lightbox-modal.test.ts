@@ -90,7 +90,7 @@ describe('lightbox', () => {
     expect(cover.disabled).toBe(false);
     cover.click();
     await vi.waitFor(() => expect(favorite.disabled).toBe(false));
-    expect(plugin.setJournalCover).toHaveBeenCalledWith(entry.path, '[[b.jpg|200]]');
+    expect(plugin.setJournalCover).toHaveBeenCalledWith(entry.path, '[[b.jpg|200]]', entry);
     expect(cover.disabled).toBe(true);
     favorite.click();
     await vi.waitFor(() => expect(favorite.getAttribute('aria-pressed')).toBe('true'));
