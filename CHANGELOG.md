@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.14.0 (2026-12-13)
+
+Dayline does the same work with far less of it. Indexing, timeline filtering and both views now reuse results instead of rebuilding them, so large vaults stay responsive. No setting, file format or behaviour changes.
+
+### Changed
+- **The journal index no longer re-reads the vault.** A note's excerpt and search text are computed the first time something needs them, and a rebuild interrupted by a file change keeps the notes it already read. Saving a note re-indexes that note, not the vault.
+- **Timeline search and filters compile once per query.** The query and the tag filter are normalized once instead of per entry, and each entry's location key, tags and displayable media are cached. Typing in the search box no longer re-normalizes the whole vault.
+- **Timeline cards and calendar days are reused across repaints.** An index event no longer destroys and rebuilds every card; an unchanged card keeps its nodes, its loaded thumbnail and its observers. Unchanged calendar days are reused the same way, while days with a cover or keyboard focus are still rebuilt.
+- **Card and day-cell interactions are delegated.** The timeline and the calendar bind one set of handlers to the list and the grid instead of four listeners per card and per cell.
+- **Media work is cheaper.** The cover cache promotes on hit, so scrolling back no longer re-decodes video and audio covers. EXIF parsing decodes only the ten tags it keeps. HEIC thumbnail eviction no longer recounts the index per removed entry.
+- **Repeated lookups are memoized.** Date formatters, the weather configuration key, link normalization and daily-note paths are cached instead of rebuilt on every render.
+
+### Verification
+- TypeScript checks, all 1,152 tests across 80 files, build and release archive checks pass.
+- Obsidian 1.15.1 acceptance covered timeline rendering and clicks, keyboard activation, thumbnails and lazy loading, paging, the mood button not also opening the date, calendar keyboard navigation, search and filtering, and month switching. No regression was observed.
+- Title saving, same-day grouping and the multi-entry chooser were not exercised: the test vault has no same-day entries, and the title editor also saves on blur.
+- **Benchmark speedups are measured on a synthetic vault only.** Real-host timings could not be isolated from other plugins during acceptance, so the measured ratios are not confirmed inside Obsidian.
+
+### Release assets
+- `main.js`, `manifest.json`, `styles.css`, `THIRD_PARTY_NOTICES.md` and `dayline.zip`.
+
+---
+
+Dayline 用更少的工作做同样的事。索引、时间线筛选和两个视图现在复用结果而不是重建，大库保持流畅。设置、文件格式和行为都没有变化。
+
+### 改动
+- **日记索引不再重读整个库。** 笔记的摘要和搜索文本改为首次需要时才计算；重建被文件变更打断时会保留已读结果。保存一篇笔记只重新索引这一篇，不再索引整个库。
+- **时间线搜索与筛选每次查询只编译一次。** 查询词和标签筛选只归一化一次，不再逐条重复；每个条目的位置键、标签和可展示媒体会被缓存。在搜索框输入不再重新归一化整个库。
+- **时间线卡片与日历日期在重绘间复用。** 索引事件不再销毁并重建所有卡片；未变化的卡片保留其节点、已加载的缩略图和观察器。未变化的日历日期同样复用，有封面或正被聚焦的日期仍然重建。
+- **卡片与日期格的事件改为委托。** 时间线和日历在列表与网格上各绑一套处理函数，不再每张卡片、每个日期格挂四个监听。
+- **媒体处理更省。** 封面缓存在命中时提升顺序，回滚时不再重新解码视频和音频封面。EXIF 解析只解码它实际保留的十个标签。HEIC 缩略图淘汰不再逐条重新统计索引。
+- **重复查找被记忆化。** 日期格式化器、天气配置键、链接归一化和每日笔记路径都会被缓存，不再每次渲染重建。
+
+### 验证
+- 类型检查、80 个测试文件中的全部 1,152 项测试、构建和发布包检查通过。
+- Obsidian 1.15.1 验收覆盖时间线渲染与点击、键盘激活、缩略图与懒加载、翻页、心情按钮不同时打开日期、日历键盘导航、搜索与筛选、月份切换，未观察到回归。
+- 标题保存、同日分组和多条目选择器未验证：测试库没有同日条目，且标题编辑框失焦也会触发保存。
+- **基准提速只在合成库上测得。** 验收时无法从其他插件中分离出真实宿主耗时，因此这些比例未在 Obsidian 中得到确认。
+
+### 发布资源
+- `main.js`、`manifest.json`、`styles.css`、`THIRD_PARTY_NOTICES.md` 和 `dayline.zip`。
+
 ## 2.13.1 (2026-11-03)
 
 Daily notes now open and create at the configured path, including year/month subfolders. Fixes #4.
