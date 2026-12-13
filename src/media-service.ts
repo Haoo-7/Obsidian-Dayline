@@ -273,7 +273,7 @@ function roundDuration(value: unknown): number | undefined {
 
 export class MediaService {
   private readonly app: any;
-  private readonly heicCache: any;
+  private readonly heicCache?: { getThumbnail?(file: unknown): Promise<{ dataUrl?: string } | null> };
   private readonly heicThumbStore?: MediaServiceOptions['heicThumbStore'];
   private readonly previewCache?: MediaServiceOptions['previewCache'];
   private readonly imageMetadata?: MediaServiceOptions['imageMetadata'];
@@ -290,7 +290,7 @@ export class MediaService {
   private readonly deferredCoverUrls = new Set<string>();
   private disposed = false;
 
-  constructor(app: any, heicCache?: any, options: MediaServiceOptions = {}) {
+  constructor(app: any, heicCache?: MediaService['heicCache'], options: MediaServiceOptions = {}) {
     this.app = app;
     this.heicCache = heicCache;
     this.heicThumbStore = options.heicThumbStore;
@@ -375,7 +375,7 @@ export class MediaService {
     }
   }
 
-  private resolveFile(attachment: MediaAttachment): any {
+  private resolveFile(attachment: MediaAttachment): unknown {
     if (attachment.external) return null;
     const target = this.app.metadataCache?.getFirstLinkpathDest?.(attachment.normalizedLink, attachment.sourcePath);
     if (target) return target;
@@ -574,6 +574,20 @@ export class MediaService {
       video.removeAttribute('src');
       video.load();
     }
+  }
+
+  async loadFullImage(attachment: MediaAttachment): Promise<string | null> {
+    if (this.disposed || attachment.kind !== 'image') return null;
+    if (attachment.extension === 'heic' || attachment.extension === 'heif') {
+      const file = this.resolveFile(attachment);
+      if (!file) return null;
+      if (!this.capabilities?.isMobile && this.route('heic') !== 'disabled') {
+        const result = await this.heicCache?.getThumbnail?.(file);
+        if (result?.dataUrl) return result.dataUrl;
+      }
+      return (await this.heicThumbStore?.read?.(file))?.url ?? null;
+    }
+    return this.resourceUrl(attachment);
   }
 
   async loadCover(attachment: MediaAttachment): Promise<CoverResult | null> {

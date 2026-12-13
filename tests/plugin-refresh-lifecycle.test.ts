@@ -20,7 +20,8 @@ import * as daylineMobile from '../src/dayline-mobile';
 import { JournalTimelineView, JOURNAL_TIMELINE_VIEW } from '../src/journal-timeline-view';
 import { MediaService } from '../src/media-service';
 import { PreviewCache } from '../src/preview-cache';
-import { JournalIndex } from '../src/journal-index';
+import { JournalIndex, asBoolean } from '../src/journal-index';
+import { RandomMemoryDeck, collectRandomMemoryCandidates } from '../src/random-memory';
 
 vi.mock('obsidian', () => ({
   ItemView: class {
@@ -995,4 +996,61 @@ describe('HEIC sync overlapping a stale adapter read', () => {
       vi.unstubAllGlobals();
     }
   }
+});
+
+describe('journal frontmatter actions', () => {
+  function host(frontmatter, path = 'Daily/2026-09-07.md') {
+    const file = new HarnessTFile(path);
+    const plugin = makePlugin({ './journal-index': { asBoolean } });
+    plugin.app.vault = { getAbstractFileByPath: () => file };
+    plugin.app.fileManager = { processFrontMatter: vi.fn(async (_file, update) => update(frontmatter)) };
+    plugin.journalIndex = { resolveSources: () => [{ path: 'Daily' }], refreshFile: vi.fn() };
+    return { plugin, path };
+  }
+
+  it('canonicalizes favorites and removes only enabled aliases, preserving other properties', async () => {
+    const fm = { Favorite: false, starred: 'no', pinned: 0, title: 'Keep' };
+    const { plugin, path } = host(fm);
+    await expect(plugin.toggleJournalFavorite(path)).resolves.toBe(true);
+    expect(fm).toEqual({ favorite: true, starred: 'no', pinned: 0, title: 'Keep' });
+    Object.assign(fm, { Starred: 'YES', pinned: 1 });
+    await expect(plugin.toggleJournalFavorite(path)).resolves.toBe(false);
+    expect(fm).toEqual({ starred: 'no', title: 'Keep' });
+    expect(plugin.journalIndex.refreshFile).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([['[[a b.jpg|320x240]]', '[[a b.jpg]]'], ['![[../a%20b.png|320]]', '![[../a%20b.png]]'],
+    ['../relative.jpg|300', '../relative.jpg'], ['[[note.jpg|sunset]]', '[[note.jpg|sunset]]'],
+    ['https://host.test/photo.jpg?size=large|100', 'https://host.test/photo.jpg?size=large|100']])('preserves the link in %s', async (input, expected) => {
+    const fm = { Cover: 'prior.jpg', starred: 'true', title: 'Keep' };
+    const { plugin, path } = host(fm);
+    await plugin.setJournalCover(path, input);
+    expect(fm).toEqual({ cover: expected, starred: 'true', title: 'Keep' });
+    expect(plugin.journalIndex.refreshFile).toHaveBeenCalledWith(path, plugin.settings);
+    await expect(plugin.toggleJournalFavorite(path)).resolves.toBe(false);
+    expect(fm).not.toHaveProperty('starred');
+  });
+
+  it.each(['Daily-other/2026-09-07.md', 'Daily/cover.jpg'])('refuses out-of-scope actions on %s', async path => {
+    const { plugin } = host({}, path);
+    await expect(plugin.toggleJournalFavorite(path)).rejects.toThrow();
+    await expect(plugin.setJournalCover(path, 'a.jpg')).rejects.toThrow();
+    expect(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+  });
+
+  it('opens at most one memory modal while index startup is shared and releases it when closed', async () => {
+    const open = vi.fn();
+    class Memory { constructor(_app, _plugin, _deck, _today, release) { this.release = release; } open = open; }
+    const plugin = makePlugin({
+      './random-memory-modal': { RandomMemoryModal: Memory },
+      './random-memory': { RandomMemoryDeck, collectRandomMemoryCandidates },
+    });
+    plugin.ensureJournalIndexReady = vi.fn();
+    plugin.journalIndex = { getEntries: () => [] };
+    await Promise.all([plugin.openRandomMemory(), plugin.openRandomMemory()]);
+    expect(open).toHaveBeenCalledOnce();
+    plugin.randomMemoryModal.release();
+    await plugin.openRandomMemory();
+    expect(open).toHaveBeenCalledTimes(2);
+  });
 });

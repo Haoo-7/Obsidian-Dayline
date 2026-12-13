@@ -4,14 +4,20 @@
  * Scans Calendar/Daily/ for notes with images, shows thumbnails in date cells.
  * Click a date to open that day's daily note.
  */
-const { Plugin, ItemView, TFile, Notice, Modal, Menu, setIcon, Platform, normalizePath } = require('obsidian');
+import type { JournalEntry } from './types';
+import type { GalleryPhotoItem } from './journal-gallery';
+import type { JournalIndexSettings } from './journal-index';
+import type { LanguageSettings } from './i18n';
+import type { WorkspaceLeaf } from 'obsidian';
+
+const { Plugin, ItemView, TFile, Notice, Modal, Menu, setIcon, Platform, normalizePath }: typeof import('obsidian') = require('obsidian');
 const { PLUGIN_ID, LEGACY_PLUGIN_IDS } = require('./plugin-identity');
-const { JournalIndex, startJournalIndexLoad, waitForJournalIndexStartup } = require('./journal-index');
+const { JournalIndex, asBoolean, startJournalIndexLoad, waitForJournalIndexStartup }: typeof import('./journal-index') = require('./journal-index');
 const { subscribeJournalMetadataRefresh } = require('./journal-metadata-refresh');
 const { MoodStore } = require('./mood-store');
 const { MoodPickerModal, MoodRecoveryModal } = require('./mood-picker-modal');
 const { saveMoodExport, serializeMoodCsv, serializeMoodJson } = require('./mood-export');
-const { JournalTimelineView, JOURNAL_TIMELINE_VIEW } = require('./journal-timeline-view');
+const { JournalTimelineView, JOURNAL_TIMELINE_VIEW }: typeof import('./journal-timeline-view') = require('./journal-timeline-view');
 const {
   ONBOARDING_TOUR_VERSION,
   buildOnboardingSteps,
@@ -61,16 +67,22 @@ const {
 const { WeatherTemperatureModal } = require('./weather-temperature-modal');
 const { buildWeatherCardParts, buildWeatherStatus, normalizeWeatherDisplayFields, weatherTemperatureReading } = require('./weather-display');
 const { localize: _l } = require('./locale');
-const { formatDateParts, getClockPartsInTimeZone, getTodayDate, isPathInFolder, normalizeVaultPath, parentVaultPath } = require('./date-utils');
-const { parseDailyNotePath, resolveDailyNoteConfig, resolveDailyNotePath, resolveDailyNoteTarget } = require('./daily-note');
+const { formatDateParts, getClockPartsInTimeZone, getTodayDate, isPathInFolder, normalizeVaultPath, parentVaultPath }: typeof import('./date-utils') = require('./date-utils');
+const { parseDailyNotePath, resolveDailyNoteConfig, resolveDailyNotePath, resolveDailyNoteTarget }: typeof import('./daily-note') = require('./daily-note');
 const { ThumbnailService, collectHeicAttachments } = require('./thumbnail-service');
-const { MediaService, formatMediaMetadataForDisplay } = require('./media-service');
+const { MediaService, formatMediaMetadataForDisplay }: typeof import('./media-service') = require('./media-service');
+const { MediaLightboxModal }: typeof import('./media-lightbox-modal') = require('./media-lightbox-modal');
+const { RandomMemoryModal }: typeof import('./random-memory-modal') = require('./random-memory-modal');
+const { RandomMemoryDeck, collectRandomMemoryCandidates }: typeof import('./random-memory') = require('./random-memory');
+const { collectJournalPhotos }: typeof import('./journal-gallery') = require('./journal-gallery');
+const { buildCalendarCellMenuSpec }: typeof import('./context-menu-actions') = require('./context-menu-actions');
+const { populateJournalMenu }: typeof import('./journal-menu') = require('./journal-menu');
 const { aggregateCalendarDays, withWeatherOnlyDays } = require('./calendar-summary');
 const { cachedMonthsReferencingMedia } = require('./calendar-media-refresh');
-const { MEDIA_EXTENSIONS, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, classifyMediaLink, createMediaAttachment, normalizeMediaLink } = require('./media-links');
+const { MEDIA_EXTENSIONS, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, classifyMediaLink, createMediaAttachment, normalizeMediaLink }: typeof import('./media-links') = require('./media-links');
 const { OverlayRegistry } = require('./overlay-registry');
 const { SerialTaskQueue } = require('./task-queue');
-const { formatCalendarMonth, formatJournalDate, getCalendarGridOffset, getCalendarWeekdays, getDisplayLanguage, LOCALE_TAGS, moodLabel, normalizeDisplayLanguageSetting, t } = require('./i18n');
+const { formatCalendarMonth, formatJournalDate, getCalendarGridOffset, getCalendarWeekdays, getDisplayLanguage, LOCALE_TAGS, moodLabel, normalizeDisplayLanguageSetting, t }: typeof import('./i18n') = require('./i18n');
 const { getMoodColor } = require('./mood');
 const { calendarDayFocusStep, shouldHandleCalendarMonthShortcut } = require('./calendar-keyboard');
 const { calendarEntryAffectsDisplay, calendarMediaAccessibilityLabel, calendarMoodMarker, calendarMoodMarkerClass, isCurrentCalendarMonth, shouldShowCalendarMood, shouldShowCalendarWeatherCard, shouldShowCalendarWeatherBadge, shouldShowCalendarWeatherLocation, shouldShowCalendarWrittenMarker } = require('./calendar-display');
@@ -193,7 +205,19 @@ function _mergeCacheByKey(diskValue, localValue) {
 }
 
 class DaylinePlugin extends Plugin {
+  declare capabilities: import('./platform-capabilities').PlatformCapabilities;
+  declare journalIndex: import('./journal-index').JournalIndex;
+  declare mediaService: import('./media-service').MediaService;
+  declare settings: typeof DEFAULT_SETTINGS & JournalIndexSettings & LanguageSettings & {
+    showExif?: boolean;
+    exifReverseGeocode?: boolean;
+    weatherTimezone?: string;
+  };
+  declare randomMemoryModal: import('./random-memory-modal').RandomMemoryModal | null;
+  declare lightboxModal: import('./media-lightbox-modal').MediaLightboxModal | null;
+
   async onload() {
+    this._unloading = false;
     this._dataWriteQueue = Promise.resolve();
     this._journalWriteQueue = new SerialTaskQueue();
     this._weatherSaveTimer = null;
@@ -375,6 +399,12 @@ class DaylinePlugin extends Plugin {
         name: t(this.settings, 'openTimelineCommand'),
         callback: () => this.activateTimeline(),
       }),
+      openPhotoGallery: this.addCommand({
+        id: 'open-photo-gallery', name: t(this.settings, 'openPhotoGallery'), callback: () => this.openTimelineGallery(),
+      }),
+      randomMemory: this.addCommand({
+        id: 'open-random-memory', name: t(this.settings, 'randomMemory'), callback: () => this.openRandomMemory(),
+      }),
       newDailyCommand: this.addCommand({
         id: 'new-daily-note',
         name: t(this.settings, 'newDailyCommand'),
@@ -482,6 +512,9 @@ class DaylinePlugin extends Plugin {
 
   /** Remove all note overlays and clear state on unload. */
   async onunload() {
+    this._unloading = true;
+    this.randomMemoryModal?.close();
+    this.lightboxModal?.close();
     window.clearTimeout(this._weatherSaveTimer);
     window.clearTimeout(this._weatherCleanupTimer);
     window.clearTimeout(this._geocoderSaveTimer);
@@ -888,6 +921,56 @@ class DaylinePlugin extends Plugin {
     const opened = await this.activateTimeline();
     if (!opened) return;
     this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]?.view?.setDateFilter?.(date);
+  }
+
+  async openTimelineGallery() {
+    const open = (leaf?: WorkspaceLeaf) => {
+      const view = leaf?.view as InstanceType<typeof JournalTimelineView> | undefined;
+      view?.setViewMode?.('gallery');
+    };
+    if (this._usesPhoneDaylineMode()) {
+      await this._activateMobileMode('timeline', ({ leaf }: { leaf: WorkspaceLeaf }) => open(leaf));
+    } else if (await this.activateTimeline()) {
+      open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]);
+    }
+  }
+
+  async openRandomMemory() {
+    try {
+      await this.ensureJournalIndexReady();
+      if (this.randomMemoryModal || this._unloading) return;
+      const today = _daylineDate(this.settings);
+      const deck = new RandomMemoryDeck(collectRandomMemoryCandidates(this.journalIndex.getEntries(), today));
+      this.randomMemoryModal = new RandomMemoryModal(this.app, this, deck, today, () => { this.randomMemoryModal = null; });
+      this.randomMemoryModal.open();
+    } catch {
+      this.randomMemoryModal = null;
+      new Notice(t(this.settings, 'journalActionFailed'));
+    }
+  }
+
+  openPhotoLightbox(photos: GalleryPhotoItem[], position = 0) {
+    if (!photos.length) return;
+    this.lightboxModal?.close();
+    this.lightboxModal = new MediaLightboxModal(this.app, this, photos, position, () => {
+      this.lightboxModal = null;
+    });
+    try { this.lightboxModal.open(); }
+    catch {
+      this.lightboxModal = null;
+      new Notice(t(this.settings, 'journalActionFailed'));
+    }
+  }
+
+  openJournalPhotoLightbox(entry: JournalEntry) {
+    const photos = collectJournalPhotos(entry);
+    this.openPhotoLightbox(photos, photos.findIndex((photo) => photo.isCover));
+  }
+
+  async openJournalPath(path: string) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) throw new Error('Journal unavailable');
+    await this.openJournalFile(file);
   }
 
   async openJournalFile(file) {
@@ -1339,23 +1422,53 @@ class DaylinePlugin extends Plugin {
     void this.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
   }
 
-  async saveJournalTitle(path, title) {
+  async updateJournalFrontmatter(path: string, update: (data: Record<string, unknown>) => void) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) throw new Error(`Journal file not found: ${path}`);
+    if (!(file instanceof TFile) || file.extension !== 'md') throw new Error(`Journal file not found: ${path}`);
     const sources = this.journalIndex.resolveSources(this.settings);
-    const isJournal = sources.some((source) => source.dailyNoteConfig
-      ? parseDailyNotePath(source.dailyNoteConfig, path)
-      : isPathInFolder(path, source.path));
+    const isJournal = sources.some((source) => source.enabled !== false && (source.dailyNoteConfig
+      ? parseDailyNotePath(source.dailyNoteConfig, file.path)
+      : isPathInFolder(file.path, source.path)));
     if (!isJournal) throw new Error(`Not a journal file: ${path}`);
 
-    await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+    await this.app.fileManager.processFrontMatter(file, update);
+    await this.journalIndex.refreshFile(file.path, this.settings);
+  }
+
+  async toggleJournalFavorite(path: string) {
+    let favorite = false;
+    await this.updateJournalFrontmatter(path, (frontmatter) => {
+      const keys = Object.keys(frontmatter).filter((key) => ['favorite', 'starred', 'pinned'].includes(key.toLowerCase()));
+      favorite = !keys.some((key) => asBoolean(frontmatter[key]));
+      if (favorite) {
+        // The index reads the first case-insensitive match.
+        for (const key of keys) if (key.toLowerCase() === 'favorite') delete frontmatter[key];
+        frontmatter.favorite = true;
+      } else {
+        for (const key of keys) {
+          if (key.toLowerCase() === 'favorite' || asBoolean(frontmatter[key])) delete frontmatter[key];
+        }
+      }
+    });
+    return favorite;
+  }
+
+  async setJournalCover(path: string, attachmentLink: string) {
+    const raw = attachmentLink.trim();
+    const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, '');
+    if (createMediaAttachment(link, path)?.kind !== 'image') throw new Error('Invalid journal cover');
+    await this.updateJournalFrontmatter(path, (frontmatter) => {
+      for (const key of Object.keys(frontmatter)) if (key !== 'cover' && key.toLowerCase() === 'cover') delete frontmatter[key];
+      frontmatter.cover = link;
+    });
+  }
+
+  async saveJournalTitle(path: string, title: string) {
+    await this.updateJournalFrontmatter(path, (frontmatter) => {
       const value = String(title || '').trim();
       if (value) frontmatter.title = value;
       else delete frontmatter.title;
     });
-    // P-17: the journal index subscription redraws the calendar and timeline
-    // for this change; rendering the views again here doubled the work.
-    await this.journalIndex.refreshFile(file.path, this.settings);
   }
 
   /**
@@ -3194,7 +3307,8 @@ class CalendarView extends ItemView {
       // pending decodes, hover state and focus listeners, so always renew them.
       // A focused control is also rebuilt and explicitly restored by render().
       const numberOptions = { cls: 'cal-day-num', text: String(d) };
-      const fingerprint = cover ? null : JSON.stringify([cellOptions, countOptions, badgeOptions, moodOptions, numberOptions]);
+      const fingerprint = cover ? null : JSON.stringify([cellOptions, countOptions, badgeOptions, moodOptions, numberOptions,
+        dateEntry.entries?.map((entry) => [entry.favorite, entry.cover])]);
       const previous = previousCells?.get(dateStr);
       if (fingerprint && previous?.fingerprint === fingerprint && previous.cell !== focusedCell) {
         grid.appendChild(previous.cell);
@@ -3287,6 +3401,31 @@ class CalendarView extends ItemView {
     };
     const controller = new grid.ownerDocument.defaultView.AbortController();
     const { signal } = controller;
+    grid.addEventListener('contextmenu', (event) => {
+      if (this.plugin.capabilities?.isMobile) return;
+      const cell = cellOf(event.target);
+      const date = cell?.dataset.calendarFocus?.slice(4);
+      const painted = this._gridCells.get(date);
+      if (!painted || painted.cell !== cell) return;
+      const summary = painted.dateEntry;
+      const entry = summary.entries.find((item) => item.path === summary.primaryEntryPath) ?? summary.entries[0];
+      const actions = buildCalendarCellMenuSpec(summary, date);
+      event.preventDefault();
+      const menu = new Menu();
+      populateJournalMenu(menu, this.plugin.settings, actions, {
+        open: () => this._openGridCell(painted.cell),
+        createNote: () => this.plugin.createDailyNoteForDate(date).then((file) => this.plugin.openJournalFile(file)),
+        mood: () => {
+          const path = entry?.path || resolveDailyNotePath(this.app, this.plugin.settings, date);
+          if (path) return this.plugin.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
+          new Notice(t(this.plugin.settings, 'sourceDailyUnavailable'));
+        },
+        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path),
+        chooseCover: () => this.plugin.openJournalPhotoLightbox(entry),
+        viewInTimeline: () => this.plugin.openTimelineForDate(date),
+      });
+      menu.showAtMouseEvent(event);
+    }, { signal });
     grid.addEventListener('pointerdown', (event) => {
       if (event.target?.closest?.('.cal-mood-button')) event.stopPropagation();
     }, { signal });
@@ -5036,7 +5175,7 @@ class CreateNoteModal extends Modal {
 /* ============================================================
    Helpers
    ============================================================ */
-function _daylineDate(settings, date = new Date()) {
+function _daylineDate(settings: { weatherTimezone?: string }, date = new Date()) {
   return getTodayDate(settings?.weatherTimezone || 'auto', date);
 }
 

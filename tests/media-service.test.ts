@@ -622,3 +622,26 @@ describe('cached image previews', () => {
     expect(invalidate).toHaveBeenCalledWith('Photos/IMG_0003.png');
   });
 });
+
+describe('full image routing', () => {
+  it('uses the original resource without generating a preview and refuses non-images', async () => {
+    const service = new MediaService({
+      metadataCache: { getFirstLinkpathDest: () => ({ path: 'a.webp' }) },
+      vault: { getResourcePath: () => 'resource://full' },
+    });
+    await expect(service.loadFullImage(createMediaAttachment('a.webp')!)).resolves.toBe('resource://full');
+    await expect(service.loadFullImage(createMediaAttachment('a.mov')!)).resolves.toBeNull();
+    service.dispose();
+    await expect(service.loadFullImage(createMediaAttachment('a.webp')!)).resolves.toBeNull();
+  });
+
+  it.each([true, false])('keeps mobile HEIC read-only and uses desktop conversion (mobile=%s)', async isMobile => {
+    const getThumbnail = vi.fn(async () => ({ dataUrl: 'converted' }));
+    const read = vi.fn(async () => ({ url: 'shared' }));
+    const service = new MediaService({ metadataCache: { getFirstLinkpathDest: () => ({ path: 'a.heif' }) } }, { getThumbnail },
+      { heicThumbStore: { read }, capabilities: { isMobile, routes: { heic: 'full' } } as any });
+    await expect(service.loadFullImage(createMediaAttachment('a.heif')!)).resolves.toBe(isMobile ? 'shared' : 'converted');
+    expect(getThumbnail).toHaveBeenCalledTimes(isMobile ? 0 : 1);
+    expect(read).toHaveBeenCalledTimes(isMobile ? 1 : 0);
+  });
+});

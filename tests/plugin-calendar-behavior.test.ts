@@ -37,6 +37,10 @@ import { calendarCellTouchRouting, bindOpenOnPointer } from '../src/touch-target
 import { usesPhoneLayout } from '../src/platform-capabilities';
 import { cssUrl } from '../src/css-url';
 import * as dailyNote from '../src/daily-note';
+import { buildCalendarCellMenuSpec } from '../src/context-menu-actions';
+import { populateJournalMenu } from '../src/journal-menu';
+
+vi.mock('obsidian', () => ({ Notice: class {} }));
 
 // Execute the real CalendarView class with only its host services stubbed, the
 // same way `calendar-navigation-behavior.test.ts` does.
@@ -64,10 +68,14 @@ const shownMenus = [];
 class TestMenu {
   items = [];
   position = null;
+  setUseNativeMenu() {}
+  addSeparator() {}
+  showAtMouseEvent() { shownMenus.push(this); }
   addItem(build) {
     const item = { title: null, handler: null };
     build({
       setTitle(title) { item.title = title; return this; },
+      setIcon() { return this; },
       onClick(handler) { item.handler = handler; return this; },
     });
     this.items.push(item);
@@ -83,6 +91,8 @@ class TestNotice {
 
 const CalendarView = loadClass('CalendarView', {
   ...dailyNote,
+  buildCalendarCellMenuSpec,
+  populateJournalMenu,
   ItemView: class {},
   TFile: TestTFile,
   Notice: TestNotice,
@@ -675,6 +685,31 @@ describe('calendar date identity and delegated interactions', () => {
     Object.assign(event, { pointerId: id, clientX: x, clientY: 1, isPrimary: primary, button: 0 });
     target.dispatchEvent(event);
   }
+
+  it('delegates context actions to the painted primary entry and separates them from desktop opening', async () => {
+    const { view, cell, days } = setup();
+    view.plugin.toggleJournalFavorite = vi.fn();
+    view.plugin.openJournalPhotoLightbox = vi.fn();
+    const context = el => {
+      el.dispatchEvent(new document.defaultView.MouseEvent('pointerdown', { bubbles: true, button: 2 }));
+      el.dispatchEvent(new document.defaultView.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+      return shownMenus.at(-1).items;
+    };
+    const before = cell();
+    expect(context(before).map(row => row.title)).toEqual(['Open journal', 'Record mood', 'Favorite', 'View this day in the timeline']);
+    expect(view._openNote).not.toHaveBeenCalled();
+    const primary = { ...summary.entries[0], date, favorite: true, attachments: ['a.jpg', 'b.jpg'] };
+    days.set(date, { ...summary, entries: [primary, summary.entries[1]] });
+    view.render();
+    expect(cell()).not.toBe(before);
+    const updated = context(cell());
+    expect(updated.map(row => row.title)).toContain('Remove from favorites');
+    updated.find(row => row.title === 'Change cover photo').handler();
+    await Promise.resolve();
+    expect(view.plugin.openJournalPhotoLightbox).toHaveBeenCalledWith(primary);
+    expect(context(cellOf(view, other)).map(row => row.title)).toEqual(['Create journal for this day', 'Record mood']);
+    expect(view._openNote).not.toHaveBeenCalled();
+  });
 
   it('keeps the chooser for the painted date through cache eviction and updates same-count menu rows', () => {
     const { view, cell, days } = setup();

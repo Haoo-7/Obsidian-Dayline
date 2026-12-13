@@ -257,7 +257,7 @@ export function resolveJournalDate(
 
 const TRUTHY_STRINGS = new Set(['true', '1', 'yes', 'y']);
 
-function asBoolean(value: unknown): boolean {
+export function asBoolean(value: unknown): boolean {
   if (value === true || value === 1) return true;
   if (typeof value === 'string') return TRUTHY_STRINGS.has(value.toLowerCase());
   return false;
@@ -942,8 +942,16 @@ export class JournalIndex {
     } catch (error) {
       diagnostics.set(path, { path, reason: 'read-failed', detail: String(error) });
     }
-    const embeddedLinks = Array.isArray(cache?.embeds)
-      ? cache.embeds.map((embed: any) => String(embed.link ?? '')).filter(Boolean)
+    let wikiTargets: Map<string, string> | undefined;
+    const embeds: Array<{ original?: string; link?: string }> | undefined = cache?.embeds;
+    const embeddedLinks = Array.isArray(embeds)
+      ? embeds.map((embed) => {
+        const link = String(embed.link ?? '');
+        // Keep attachments in their historical form for On This Day, but
+        // retain rename-aware wikilinks for the gallery's cover action.
+        if (embed.original?.startsWith('![[')) (wikiTargets ??= new Map()).set(link, embed.original.slice(1));
+        return link;
+      }).filter(Boolean)
       : [];
     const attachments = dedupeMediaLinks([
       ...embeddedLinks,
@@ -991,7 +999,7 @@ export class JournalIndex {
       modifiedAt: modifiedDate ?? (file.stat?.mtime ? new Date(file.stat.mtime).toISOString() : undefined),
       location,
       attachments,
-      media: mediaAttachmentsFromLinks(attachments, path),
+      media: mediaAttachmentsFromLinks(wikiTargets ? attachments.map(link => wikiTargets?.get(link) ?? link) : attachments, path),
       cover,
       tags,
       normalizedSearchText: '',

@@ -80,7 +80,9 @@ export function bindOpenOnPointer(element: HTMLElement, options: BindOpenOnPoint
     if (gesture && gesture.id === event.pointerId) cancel();
   };
   const onDown = (event: PointerEvent) => {
-    if (options.coarsePointer && (event.isPrimary === false || (event.button !== undefined && event.button !== 0))) return;
+    // A context click must not open a note before its menu appears.
+    if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)
+      || (event.ctrlKey && event.pointerType === 'mouse')) return;
     if (!shouldOpen(event.target)) return;
     if (!options.coarsePointer) {
       event.stopPropagation();

@@ -188,7 +188,7 @@ describe('journal index', () => {
     await Promise.resolve();
     expect(index.getEntries()).toEqual([]);
 
-    file.embeds = [{ link: '039A0033.jpg' }, { link: '039A0094.jpg' }];
+    file.embeds = [{ link: '039A0033.jpg', original: '![[039A0033.jpg|240]]' }, { link: '039A0094.jpg' }];
     resolveMetadata?.();
     await Promise.resolve();
     expect(index.getEntries()).toEqual([]);
@@ -196,6 +196,7 @@ describe('journal index', () => {
     resolveLayout?.();
     await startup;
     expect(index.getEntries()[0]?.attachments).toEqual(['039A0033.jpg', '039A0094.jpg']);
+    expect(index.getEntries()[0]?.media?.[0]).toMatchObject({ link: '[[039A0033.jpg|240]]', normalizedLink: '039A0033.jpg' });
   });
 
   it('uses configured date fields before aliases and filename dates', () => {

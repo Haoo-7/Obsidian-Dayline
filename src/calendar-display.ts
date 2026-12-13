@@ -35,6 +35,7 @@ export function calendarEntryAffectsDisplay(previous?: JournalEntry, entry?: Jou
     || previous.sourceId !== entry.sourceId
     || previous.sourceType !== entry.sourceType
     || previous.createdAt !== entry.createdAt
+    || previous.favorite !== entry.favorite
     || previous.cover !== entry.cover
     || previous.mood?.score !== entry.mood?.score) return true;
 

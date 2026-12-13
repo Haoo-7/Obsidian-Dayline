@@ -1,4 +1,4 @@
-import { createMediaAttachment, isDisplayableMedia } from './media-links';
+import { createMediaAttachment, isDisplayableMedia, mediaAttachmentsFromLinks } from './media-links';
 import { normalizeJournalTag, normalizeJournalText, buildJournalSearchText } from './journal-search';
 import type { JournalEntry, JournalFilter, JournalMediaFilter, MediaAttachment, MediaKind } from './types';
 
@@ -87,7 +87,8 @@ function mediaFor(entry: JournalEntry) {
   const derived = derivedFor(entry);
   if (derived.media) return derived.media;
 
-  const displayable = (entry.media || []).filter(isDisplayableMedia);
+  const media = entry.media ?? mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path);
+  const displayable = media.filter(isDisplayableMedia);
   if (entry.cover) {
     const cover = createMediaAttachment(entry.cover, entry.path);
     if (cover && isDisplayableMedia(cover) && !displayable.some((item) => item.normalizedLink === cover.normalizedLink)) {

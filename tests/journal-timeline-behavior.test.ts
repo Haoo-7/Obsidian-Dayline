@@ -90,6 +90,122 @@ describe('timeline rendered behavior', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps delegated star, context click and photo actions separate from note opening', async () => {
+    const entry = { ...makeEntry(1), favorite: false, media: [createMediaAttachment('lake.jpg')] };
+    const { view } = makeView([entry]);
+    view.plugin.mediaService.loadFirstCover.mockResolvedValue({ url: 'preview' });
+    view.plugin.openJournalPhotoLightbox = vi.fn();
+    view.plugin.toggleJournalFavorite = vi.fn(async () => true);
+    view.openEntry = vi.fn();
+    view.render();
+    const card = view.contentEl.querySelector('.journal-timeline-entry');
+    card.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, button: 2 }));
+    for (const selector of ['.dayline-card-favorite', '.journal-timeline-thumbnail img']) {
+      const el = card.querySelector(selector);
+      el.dispatchEvent(pointerEvent('pointerdown'));
+      el.click();
+    }
+    expect(view.plugin.toggleJournalFavorite).toHaveBeenCalledWith(entry.path);
+    expect(view.plugin.openJournalPhotoLightbox).toHaveBeenCalledWith(entry);
+    expect(view.openEntry).not.toHaveBeenCalled();
+    view.onClose();
+    card.querySelector('.dayline-card-favorite').click();
+    expect(view.plugin.toggleJournalFavorite).toHaveBeenCalledOnce();
+  });
+
+  it('shares filters, reuses tiles, drills into one month, and restores scroll and focus', async () => {
+    const entries = [1, 2, 3].map(i => ({ ...makeEntry(i), favorite: i === 2, media: [createMediaAttachment(i + '.jpg')],
+      date: i === 1 ? '2026-01-03' : '2026-02-04' }));
+    const { view } = makeView(entries);
+    view.plugin.mediaService.loadCover = vi.fn(async () => ({ url: 'preview' }));
+    view.plugin.openPhotoLightbox = vi.fn();
+    view.render();
+    const root = view.contentEl;
+    const query = view.filterControls.query;
+    root.querySelector('[data-mode=gallery]').click();
+    const month = root.querySelector('.dayline-month-cover');
+    expect(month.textContent).toContain('+2');
+    expect(month.getAttribute('aria-label')).toContain('2');
+    view.render();
+    expect(root.querySelector('.dayline-month-cover')).toBe(month);
+    root.scrollTop = 215;
+    month.click();
+    expect(root.querySelectorAll('.dayline-photo-tile')).toHaveLength(2);
+    root.querySelectorAll('.dayline-photo-tile')[1].click();
+    expect(view.plugin.openPhotoLightbox.mock.calls[0][0]).toHaveLength(2);
+    expect(view.plugin.openPhotoLightbox.mock.calls[0][1]).toBe(1);
+    root.querySelector('[data-gallery-action=back]').click();
+    expect(root.scrollTop).toBe(215);
+    expect(document.activeElement).toBe(root.querySelector('.dayline-month-cover'));
+    view.filterControls.favoriteOnly.click();
+    expect(root.querySelectorAll('.dayline-photo-tile')).toHaveLength(1);
+    root.querySelector('[data-gallery-action=months]').click();
+    expect(root.querySelectorAll('.dayline-month-cover')).toHaveLength(1);
+    root.querySelector('[data-mode=list]').click();
+    expect(view.filterControls.query).toBe(query);
+    expect(root.querySelectorAll('.journal-timeline-entry')).toHaveLength(1);
+    view.setViewMode('gallery');
+    view.setDateFilter('2026-02-04');
+    expect(root.querySelector('.journal-timeline-list').hidden).toBe(false);
+    expect(root.querySelectorAll('.journal-timeline-entry')).toHaveLength(2);
+  });
+
+  it('mounts one page at a time and only loads intersecting images while keeping the whole lightbox set', () => {
+    let observer;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(notify) { this.notify = notify; observer = this; }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    });
+    const media = Array.from({ length: 101 }, (_, i) => createMediaAttachment(i + '.jpg'));
+    const { view } = makeView([{ ...makeEntry(1), media }]);
+    try {
+      view.viewMode = 'gallery';
+      view.filter.query = 'Entry';
+      view.plugin.mediaService.loadCover = vi.fn(async () => ({ url: 'preview' }));
+      view.plugin.openPhotoLightbox = vi.fn();
+      view.render();
+      const root = view.contentEl;
+      const tiles = root.querySelectorAll('.dayline-photo-tile');
+      expect(tiles).toHaveLength(100);
+      expect(view.plugin.mediaService.loadCover).not.toHaveBeenCalled();
+      observer.notify([{ target: tiles[0], isIntersecting: true }, { target: tiles[1], isIntersecting: false }], observer);
+      expect(view.plugin.mediaService.loadCover).toHaveBeenCalledOnce();
+      tiles[99].click();
+      expect(view.plugin.openPhotoLightbox.mock.calls[0][0]).toHaveLength(101);
+      const firstObserver = observer;
+      root.querySelector('[data-gallery-action=more]').click();
+      expect(firstObserver.disconnect).toHaveBeenCalled();
+      expect(root.querySelector('.dayline-photo-tile')).toBe(tiles[0]);
+      expect(root.querySelectorAll('.dayline-photo-tile')).toHaveLength(101);
+      expect(root.querySelector('[data-gallery-action=more]')).toBeNull();
+    } finally {
+      view.onClose();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('invalidates same-path previews and releases pending loads when the gallery closes', async () => {
+    const entry = { ...makeEntry(1), media: [createMediaAttachment('x.jpg')] };
+    const { view } = makeView([entry]);
+    let finish;
+    view.plugin.mediaService.loadCover = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue({ url: 'new.jpg' });
+    view.viewMode = 'gallery';
+    view.render();
+    const old = view.contentEl.querySelector('.dayline-month-cover img');
+    view._onMediaChanged();
+    view.render();
+    const next = view.contentEl.querySelector('.dayline-month-cover img');
+    expect(next).not.toBe(old);
+    finish({ url: 'old.jpg' });
+    await vi.waitFor(() => expect(next.getAttribute('src')).toBe('new.jpg'));
+    expect(old.getAttribute('src')).toBeNull();
+    view.onClose();
+    expect(view.contentEl.querySelector('.dayline-month-cover')).toBeNull();
+  });
+
   it('opens a timeline entry on pointerdown through the shared journal opener', async () => {
     const entry = makeEntry(1);
     const { view } = makeView([entry]);

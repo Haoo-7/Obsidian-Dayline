@@ -668,7 +668,8 @@ function tagsFor(entry) {
 function mediaFor(entry) {
   const derived = derivedFor(entry);
   if (derived.media) return derived.media;
-  const displayable = (entry.media || []).filter(isDisplayableMedia);
+  const media = entry.media ?? mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path);
+  const displayable = media.filter(isDisplayableMedia);
   if (entry.cover) {
     const cover = createMediaAttachment(entry.cover, entry.path);
     if (cover && isDisplayableMedia(cover) && !displayable.some((item) => item.normalizedLink === cover.normalizedLink)) {
@@ -925,6 +926,7 @@ var journal_index_exports = {};
 __export(journal_index_exports, {
   DEFAULT_JOURNAL_SOURCES: () => DEFAULT_JOURNAL_SOURCES,
   JournalIndex: () => JournalIndex,
+  asBoolean: () => asBoolean,
   normalizeLocation: () => normalizeLocation,
   resolveJournalDate: () => resolveJournalDate,
   startJournalIndexLoad: () => startJournalIndexLoad,
@@ -1613,7 +1615,13 @@ var init_journal_index = __esm({
         } catch (error) {
           diagnostics.set(path, { path, reason: "read-failed", detail: String(error) });
         }
-        const embeddedLinks = Array.isArray(cache?.embeds) ? cache.embeds.map((embed) => String(embed.link ?? "")).filter(Boolean) : [];
+        let wikiTargets;
+        const embeds = cache?.embeds;
+        const embeddedLinks = Array.isArray(embeds) ? embeds.map((embed) => {
+          const link = String(embed.link ?? "");
+          if (embed.original?.startsWith("![[")) (wikiTargets ?? (wikiTargets = /* @__PURE__ */ new Map())).set(link, embed.original.slice(1));
+          return link;
+        }).filter(Boolean) : [];
         const attachments = dedupeMediaLinks([
           ...embeddedLinks,
           ...mediaLinksFromValue(readField(frontmatter, "media", keys)),
@@ -1656,7 +1664,7 @@ var init_journal_index = __esm({
           modifiedAt: modifiedDate ?? (file.stat?.mtime ? new Date(file.stat.mtime).toISOString() : void 0),
           location,
           attachments,
-          media: mediaAttachmentsFromLinks(attachments, path),
+          media: mediaAttachmentsFromLinks(wikiTargets ? attachments.map((link) => wikiTargets?.get(link) ?? link) : attachments, path),
           cover,
           tags,
           normalizedSearchText: "",
@@ -3609,6 +3617,7 @@ __export(i18n_exports, {
   feelingLabel: () => feelingLabel,
   formatCalendarMonth: () => formatCalendarMonth,
   formatJournalDate: () => formatJournalDate,
+  formatMemoryDate: () => formatMemoryDate,
   getCalendarGridOffset: () => getCalendarGridOffset,
   getCalendarWeekdays: () => getCalendarWeekdays,
   getDisplayLanguage: () => getDisplayLanguage,
@@ -3725,6 +3734,15 @@ function moodLabel(settings, score) {
 function feelingLabel(settings, id) {
   return t(settings, id);
 }
+function formatMemoryDate(date, settings) {
+  const locale = LOCALE_TAGS[getDisplayLanguage(settings)];
+  return cachedFormatter(MEMORY_DATE_FORMATTERS, locale, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC"
+  }).format(/* @__PURE__ */ new Date(date + "T12:00:00Z"));
+}
 function formatJournalDate(date, settings) {
   const value = /* @__PURE__ */ new Date(`${date}T12:00:00Z`);
   const lang = getDisplayLanguage(settings);
@@ -3794,7 +3812,7 @@ function getCalendarWeekdays(settings = {}) {
   WEEKDAY_LABELS.set(cacheKey, weekdays);
   return weekdays.slice();
 }
-var SUPPORTED_DISPLAY_LANGUAGES, DEFAULT_DISPLAY_LANGUAGE, STRINGS, DISPLAY_LANGUAGE_OPTIONS, DISPLAY_LANGUAGE_ENDONYMS, LOCALE_TAGS, JOURNAL_DATE_FORMATTERS, CALENDAR_MONTH_FORMATTERS, WEEKDAY_FORMATTERS, PLURAL_RULES, cachedIntlLocale, SYSTEM_DISPLAY_LANGUAGES, PLURAL_KEY_SUFFIX, WEEKDAY_LABELS;
+var SUPPORTED_DISPLAY_LANGUAGES, DEFAULT_DISPLAY_LANGUAGE, STRINGS, DISPLAY_LANGUAGE_OPTIONS, DISPLAY_LANGUAGE_ENDONYMS, LOCALE_TAGS, JOURNAL_DATE_FORMATTERS, CALENDAR_MONTH_FORMATTERS, WEEKDAY_FORMATTERS, PLURAL_RULES, cachedIntlLocale, SYSTEM_DISPLAY_LANGUAGES, PLURAL_KEY_SUFFIX, MEMORY_DATE_FORMATTERS, WEEKDAY_LABELS;
 var init_i18n = __esm({
   "src/i18n.ts"() {
     "use strict";
@@ -3812,6 +3830,32 @@ var init_i18n = __esm({
     DEFAULT_DISPLAY_LANGUAGE = "en";
     STRINGS = {
       "zh": {
+        timelineList: "\u5217\u8868",
+        photoGallery: "\u7167\u7247\u5899",
+        openPhotoGallery: "\u6253\u5F00\u7167\u7247\u5899",
+        monthAlbums: "\u6309\u6708\u5408\u96C6",
+        allPhotos: "\u5E73\u94FA\u5168\u90E8",
+        photoCount: "{count} \u5F20\u7167\u7247",
+        noGalleryPhotos: "\u6CA1\u6709\u7B26\u5408\u6761\u4EF6\u7684\u7167\u7247",
+        previousPhoto: "\u4E0A\u4E00\u5F20",
+        nextPhoto: "\u4E0B\u4E00\u5F20",
+        currentCover: "\u5F53\u524D\u5C01\u9762",
+        setJournalCover: "\u8BBE\u4E3A\u5F53\u65E5\u5C01\u9762",
+        unfavorite: "\u53D6\u6D88\u6536\u85CF",
+        openOriginalJournal: "\u6253\u5F00\u539F\u65E5\u8BB0",
+        journalActionFailed: "\u65E0\u6CD5\u5B8C\u6210\u65E5\u8BB0\u64CD\u4F5C",
+        photoUnavailable: "\u65E0\u6CD5\u52A0\u8F7D\u7167\u7247",
+        randomMemory: "\u968F\u673A\u56DE\u5FC6",
+        noRandomMemories: "\u8FD8\u6CA1\u6709\u53EF\u56DE\u987E\u7684\u65E5\u8BB0",
+        nextMemory: "\u6362\u4E00\u7BC7",
+        chooseJournalCover: "\u66F4\u6362\u5C01\u9762\u56FE",
+        viewJournalInTimeline: "\u5728\u65F6\u95F4\u7EBF\u4E2D\u67E5\u770B\u8FD9\u4E00\u5929",
+        createJournalForDate: "\u521B\u5EFA\u8FD9\u4E00\u5929\u7684\u65E5\u8BB0",
+        backToAlbums: "\u8FD4\u56DE\u6309\u6708\u5408\u96C6",
+        favorited: "\u5DF2\u6536\u85CF",
+        showMorePhotos: "\u518D\u663E\u793A {count} \u5F20\u7167\u7247",
+        openJournalEntry: "\u6253\u5F00\u65E5\u8BB0",
+        recordJournalMood: "\u8BB0\u5F55\u5FC3\u60C5",
         addCustomFeeling: "\u6DFB\u52A0",
         addFeelings: "\u6DFB\u52A0\u60C5\u7EEA\u6807\u7B7E",
         addJournalTitle: "\u6DFB\u52A0\u6807\u9898",
@@ -4193,6 +4237,32 @@ var init_i18n = __esm({
         yearly: "\u6309\u5E74"
       },
       "zh-tw": {
+        timelineList: "\u5217\u8868",
+        photoGallery: "\u76F8\u7247\u7246",
+        openPhotoGallery: "\u958B\u555F\u76F8\u7247\u7246",
+        monthAlbums: "\u6BCF\u6708\u76F8\u7C3F",
+        allPhotos: "\u6240\u6709\u76F8\u7247",
+        photoCount: "{count} \u5F35\u76F8\u7247",
+        noGalleryPhotos: "\u6C92\u6709\u7B26\u5408\u689D\u4EF6\u7684\u76F8\u7247",
+        previousPhoto: "\u4E0A\u4E00\u5F35",
+        nextPhoto: "\u4E0B\u4E00\u5F35",
+        currentCover: "\u76EE\u524D\u7684\u5C01\u9762",
+        setJournalCover: "\u8A2D\u70BA\u7576\u65E5\u5C01\u9762",
+        unfavorite: "\u53D6\u6D88\u6536\u85CF",
+        openOriginalJournal: "\u958B\u555F\u539F\u65E5\u8A18",
+        journalActionFailed: "\u7121\u6CD5\u5B8C\u6210\u65E5\u8A18\u64CD\u4F5C",
+        photoUnavailable: "\u7121\u6CD5\u8F09\u5165\u76F8\u7247",
+        randomMemory: "\u96A8\u6A5F\u56DE\u61B6",
+        noRandomMemories: "\u9084\u6C92\u6709\u53EF\u56DE\u9867\u7684\u65E5\u8A18",
+        nextMemory: "\u63DB\u4E00\u7BC7",
+        chooseJournalCover: "\u66F4\u63DB\u5C01\u9762\u5716\u7247",
+        viewJournalInTimeline: "\u5728\u6642\u9593\u8EF8\u4E2D\u67E5\u770B\u9019\u4E00\u5929",
+        createJournalForDate: "\u5EFA\u7ACB\u9019\u4E00\u5929\u7684\u65E5\u8A18",
+        backToAlbums: "\u8FD4\u56DE\u6BCF\u6708\u76F8\u7C3F",
+        favorited: "\u5DF2\u6536\u85CF",
+        showMorePhotos: "\u518D\u986F\u793A {count} \u5F35\u76F8\u7247",
+        openJournalEntry: "\u958B\u555F\u65E5\u8A18",
+        recordJournalMood: "\u8A18\u9304\u5FC3\u60C5",
         addCustomFeeling: "\u65B0\u589E",
         addFeelings: "\u65B0\u589E\u60C5\u7DD2\u6A19\u7C64",
         addJournalTitle: "\u65B0\u589E\u6A19\u984C",
@@ -4574,6 +4644,32 @@ var init_i18n = __esm({
         yearly: "\u6309\u5E74"
       },
       "en": {
+        timelineList: "List",
+        photoGallery: "Photo gallery",
+        openPhotoGallery: "Open photo gallery",
+        monthAlbums: "Monthly albums",
+        allPhotos: "All photos",
+        photoCount: "Photos: {count}",
+        noGalleryPhotos: "No matching photos",
+        previousPhoto: "Previous photo",
+        nextPhoto: "Next photo",
+        currentCover: "Current cover",
+        setJournalCover: "Set as journal cover",
+        unfavorite: "Remove from favorites",
+        openOriginalJournal: "Open original journal",
+        journalActionFailed: "Could not complete the journal action",
+        photoUnavailable: "Could not load the photo",
+        randomMemory: "Random journal memory",
+        noRandomMemories: "No past journal entries to revisit yet",
+        nextMemory: "Another memory",
+        chooseJournalCover: "Change cover photo",
+        viewJournalInTimeline: "View this day in the timeline",
+        createJournalForDate: "Create journal for this day",
+        backToAlbums: "Back to monthly albums",
+        favorited: "Favorited",
+        showMorePhotos: "Show more photos ({count})",
+        openJournalEntry: "Open journal",
+        recordJournalMood: "Record mood",
         addCustomFeeling: "Add",
         addFeelings: "Add feelings",
         addJournalTitle: "Add title",
@@ -4955,6 +5051,32 @@ var init_i18n = __esm({
         yearly: "Yearly"
       },
       "ja": {
+        timelineList: "\u30EA\u30B9\u30C8",
+        photoGallery: "\u5199\u771F\u30AE\u30E3\u30E9\u30EA\u30FC",
+        openPhotoGallery: "\u5199\u771F\u30AE\u30E3\u30E9\u30EA\u30FC\u3092\u958B\u304F",
+        monthAlbums: "\u6708\u5225\u30A2\u30EB\u30D0\u30E0",
+        allPhotos: "\u3059\u3079\u3066\u306E\u5199\u771F",
+        photoCount: "\u5199\u771F {count} \u679A",
+        noGalleryPhotos: "\u8A72\u5F53\u3059\u308B\u5199\u771F\u304C\u3042\u308A\u307E\u305B\u3093",
+        previousPhoto: "\u524D\u306E\u5199\u771F",
+        nextPhoto: "\u6B21\u306E\u5199\u771F",
+        currentCover: "\u73FE\u5728\u306E\u30AB\u30D0\u30FC",
+        setJournalCover: "\u65E5\u8A18\u306E\u30AB\u30D0\u30FC\u306B\u8A2D\u5B9A",
+        unfavorite: "\u304A\u6C17\u306B\u5165\u308A\u304B\u3089\u524A\u9664",
+        openOriginalJournal: "\u5143\u306E\u65E5\u8A18\u3092\u958B\u304F",
+        journalActionFailed: "\u65E5\u8A18\u306E\u64CD\u4F5C\u3092\u5B8C\u4E86\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
+        photoUnavailable: "\u5199\u771F\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F",
+        randomMemory: "\u30E9\u30F3\u30C0\u30E0\u306A\u601D\u3044\u51FA",
+        noRandomMemories: "\u632F\u308A\u8FD4\u308B\u65E5\u8A18\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093",
+        nextMemory: "\u5225\u306E\u601D\u3044\u51FA",
+        chooseJournalCover: "\u30AB\u30D0\u30FC\u5199\u771F\u3092\u5909\u66F4",
+        viewJournalInTimeline: "\u3053\u306E\u65E5\u3092\u30BF\u30A4\u30E0\u30E9\u30A4\u30F3\u3067\u8868\u793A",
+        createJournalForDate: "\u3053\u306E\u65E5\u306E\u65E5\u8A18\u3092\u4F5C\u6210",
+        backToAlbums: "\u6708\u5225\u30A2\u30EB\u30D0\u30E0\u306B\u623B\u308B",
+        favorited: "\u304A\u6C17\u306B\u5165\u308A\u306B\u8FFD\u52A0\u6E08\u307F",
+        showMorePhotos: "\u3055\u3089\u306B {count} \u679A\u8868\u793A",
+        openJournalEntry: "\u65E5\u8A18\u3092\u958B\u304F",
+        recordJournalMood: "\u6C17\u5206\u3092\u8A18\u9332",
         addCustomFeeling: "\u8FFD\u52A0",
         addFeelings: "\u611F\u60C5\u30BF\u30B0\u3092\u8FFD\u52A0",
         addJournalTitle: "\u30BF\u30A4\u30C8\u30EB\u3092\u8FFD\u52A0",
@@ -5336,6 +5458,32 @@ var init_i18n = __esm({
         yearly: "\u5E74\u5225"
       },
       "ko": {
+        timelineList: "\uBAA9\uB85D",
+        photoGallery: "\uC0AC\uC9C4 \uAC24\uB7EC\uB9AC",
+        openPhotoGallery: "\uC0AC\uC9C4 \uAC24\uB7EC\uB9AC \uC5F4\uAE30",
+        monthAlbums: "\uC6D4\uBCC4 \uC568\uBC94",
+        allPhotos: "\uBAA8\uB4E0 \uC0AC\uC9C4",
+        photoCount: "\uC0AC\uC9C4 {count}\uC7A5",
+        noGalleryPhotos: "\uC870\uAC74\uC5D0 \uB9DE\uB294 \uC0AC\uC9C4\uC774 \uC5C6\uC2B5\uB2C8\uB2E4",
+        previousPhoto: "\uC774\uC804 \uC0AC\uC9C4",
+        nextPhoto: "\uB2E4\uC74C \uC0AC\uC9C4",
+        currentCover: "\uD604\uC7AC \uD45C\uC9C0",
+        setJournalCover: "\uC77C\uAE30 \uD45C\uC9C0\uB85C \uC124\uC815",
+        unfavorite: "\uC990\uACA8\uCC3E\uAE30 \uD574\uC81C",
+        openOriginalJournal: "\uC6D0\uBCF8 \uC77C\uAE30 \uC5F4\uAE30",
+        journalActionFailed: "\uC77C\uAE30 \uC791\uC5C5\uC744 \uC644\uB8CC\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4",
+        photoUnavailable: "\uC0AC\uC9C4\uC744 \uBD88\uB7EC\uC62C \uC218 \uC5C6\uC2B5\uB2C8\uB2E4",
+        randomMemory: "\uBB34\uC791\uC704 \uCD94\uC5B5",
+        noRandomMemories: "\uC544\uC9C1 \uB3CC\uC544\uBCFC \uC77C\uAE30\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4",
+        nextMemory: "\uB2E4\uB978 \uCD94\uC5B5",
+        chooseJournalCover: "\uD45C\uC9C0 \uC0AC\uC9C4 \uBCC0\uACBD",
+        viewJournalInTimeline: "\uD0C0\uC784\uB77C\uC778\uC5D0\uC11C \uC774 \uB0A0\uC9DC \uBCF4\uAE30",
+        createJournalForDate: "\uC774 \uB0A0\uC9DC\uC758 \uC77C\uAE30 \uB9CC\uB4E4\uAE30",
+        backToAlbums: "\uC6D4\uBCC4 \uC568\uBC94\uC73C\uB85C \uB3CC\uC544\uAC00\uAE30",
+        favorited: "\uC990\uACA8\uCC3E\uAE30\uC5D0 \uCD94\uAC00\uB428",
+        showMorePhotos: "\uC0AC\uC9C4 {count}\uC7A5 \uB354 \uBCF4\uAE30",
+        openJournalEntry: "\uC77C\uAE30 \uC5F4\uAE30",
+        recordJournalMood: "\uAE30\uBD84 \uAE30\uB85D",
         addCustomFeeling: "\uCD94\uAC00",
         addFeelings: "\uAC10\uC815 \uD0DC\uADF8 \uCD94\uAC00",
         addJournalTitle: "\uC81C\uBAA9 \uCD94\uAC00",
@@ -5717,6 +5865,32 @@ var init_i18n = __esm({
         yearly: "\uC5F0\uBCC4"
       },
       "fr": {
+        timelineList: "Liste",
+        photoGallery: "Galerie photo",
+        openPhotoGallery: "Ouvrir la galerie photo",
+        monthAlbums: "Albums mensuels",
+        allPhotos: "Toutes les photos",
+        photoCount: "Photos : {count}",
+        noGalleryPhotos: "Aucune photo correspondante",
+        previousPhoto: "Photo pr\xE9c\xE9dente",
+        nextPhoto: "Photo suivante",
+        currentCover: "Couverture actuelle",
+        setJournalCover: "D\xE9finir comme couverture",
+        unfavorite: "Retirer des favoris",
+        openOriginalJournal: "Ouvrir la note d\u2019origine",
+        journalActionFailed: "Impossible de terminer cette action",
+        photoUnavailable: "Impossible de charger la photo",
+        randomMemory: "Souvenir au hasard",
+        noRandomMemories: "Aucune ancienne note \xE0 red\xE9couvrir",
+        nextMemory: "Autre souvenir",
+        chooseJournalCover: "Changer la photo de couverture",
+        viewJournalInTimeline: "Voir ce jour dans la chronologie",
+        createJournalForDate: "Cr\xE9er la note du jour s\xE9lectionn\xE9",
+        backToAlbums: "Retour aux albums mensuels",
+        favorited: "Dans les favoris",
+        showMorePhotos: "Afficher plus de photos ({count})",
+        openJournalEntry: "Ouvrir la note",
+        recordJournalMood: "Noter mon humeur",
         addCustomFeeling: "Ajouter",
         addFeelings: "Ajouter des ressentis",
         addJournalTitle: "Ajouter un titre",
@@ -6098,6 +6272,32 @@ var init_i18n = __esm({
         yearly: "Annuel"
       },
       "de": {
+        timelineList: "Liste",
+        photoGallery: "Fotogalerie",
+        openPhotoGallery: "Fotogalerie \xF6ffnen",
+        monthAlbums: "Monatsalben",
+        allPhotos: "Alle Fotos",
+        photoCount: "Fotos: {count}",
+        noGalleryPhotos: "Keine passenden Fotos",
+        previousPhoto: "Vorheriges Foto",
+        nextPhoto: "N\xE4chstes Foto",
+        currentCover: "Aktuelles Titelbild",
+        setJournalCover: "Als Titelbild festlegen",
+        unfavorite: "Aus Favoriten entfernen",
+        openOriginalJournal: "Originaleintrag \xF6ffnen",
+        journalActionFailed: "Aktion konnte nicht abgeschlossen werden",
+        photoUnavailable: "Foto konnte nicht geladen werden",
+        randomMemory: "Zuf\xE4llige Erinnerung",
+        noRandomMemories: "Noch keine fr\xFCheren Eintr\xE4ge zum Wiederentdecken",
+        nextMemory: "Andere Erinnerung",
+        chooseJournalCover: "Titelbild \xE4ndern",
+        viewJournalInTimeline: "Diesen Tag in der Zeitleiste anzeigen",
+        createJournalForDate: "Eintrag f\xFCr diesen Tag erstellen",
+        backToAlbums: "Zur\xFCck zu den Monatsalben",
+        favorited: "Favorisiert",
+        showMorePhotos: "Weitere Fotos anzeigen ({count})",
+        openJournalEntry: "Eintrag \xF6ffnen",
+        recordJournalMood: "Stimmung erfassen",
         addCustomFeeling: "Hinzuf\xFCgen",
         addFeelings: "Gef\xFChle hinzuf\xFCgen",
         addJournalTitle: "Titel hinzuf\xFCgen",
@@ -6479,6 +6679,32 @@ var init_i18n = __esm({
         yearly: "J\xE4hrlich"
       },
       "es": {
+        timelineList: "Lista",
+        photoGallery: "Galer\xEDa de fotos",
+        openPhotoGallery: "Abrir la galer\xEDa de fotos",
+        monthAlbums: "\xC1lbumes mensuales",
+        allPhotos: "Todas las fotos",
+        photoCount: "Fotos: {count}",
+        noGalleryPhotos: "No hay fotos que coincidan",
+        previousPhoto: "Foto anterior",
+        nextPhoto: "Foto siguiente",
+        currentCover: "Portada actual",
+        setJournalCover: "Usar como portada",
+        unfavorite: "Quitar de favoritos",
+        openOriginalJournal: "Abrir la nota original",
+        journalActionFailed: "No se pudo completar la acci\xF3n",
+        photoUnavailable: "No se pudo cargar la foto",
+        randomMemory: "Recuerdo al azar",
+        noRandomMemories: "A\xFAn no hay entradas anteriores para recordar",
+        nextMemory: "Otro recuerdo",
+        chooseJournalCover: "Cambiar la foto de portada",
+        viewJournalInTimeline: "Ver este d\xEDa en la cronolog\xEDa",
+        createJournalForDate: "Crear una entrada para este d\xEDa",
+        backToAlbums: "Volver a los \xE1lbumes mensuales",
+        favorited: "En favoritos",
+        showMorePhotos: "Mostrar m\xE1s fotos ({count})",
+        openJournalEntry: "Abrir entrada",
+        recordJournalMood: "Registrar estado de \xE1nimo",
         addCustomFeeling: "A\xF1adir",
         addFeelings: "A\xF1adir sentimientos",
         addJournalTitle: "A\xF1adir t\xEDtulo",
@@ -6860,6 +7086,32 @@ var init_i18n = __esm({
         yearly: "Anual"
       },
       "ru": {
+        timelineList: "\u0421\u043F\u0438\u0441\u043E\u043A",
+        photoGallery: "\u0424\u043E\u0442\u043E\u0433\u0430\u043B\u0435\u0440\u0435\u044F",
+        openPhotoGallery: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u043E\u0442\u043E\u0433\u0430\u043B\u0435\u0440\u0435\u044E",
+        monthAlbums: "\u0410\u043B\u044C\u0431\u043E\u043C\u044B \u043F\u043E \u043C\u0435\u0441\u044F\u0446\u0430\u043C",
+        allPhotos: "\u0412\u0441\u0435 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0438",
+        photoCount: "\u0424\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0439: {count}",
+        noGalleryPhotos: "\u041D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0439",
+        previousPhoto: "\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0435\u0435 \u0444\u043E\u0442\u043E",
+        nextPhoto: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0435 \u0444\u043E\u0442\u043E",
+        currentCover: "\u0422\u0435\u043A\u0443\u0449\u0430\u044F \u043E\u0431\u043B\u043E\u0436\u043A\u0430",
+        setJournalCover: "\u0421\u0434\u0435\u043B\u0430\u0442\u044C \u043E\u0431\u043B\u043E\u0436\u043A\u043E\u0439 \u0437\u0430\u043F\u0438\u0441\u0438",
+        unfavorite: "\u0423\u0431\u0440\u0430\u0442\u044C \u0438\u0437 \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E",
+        openOriginalJournal: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u0441\u0445\u043E\u0434\u043D\u0443\u044E \u0437\u0430\u043F\u0438\u0441\u044C",
+        journalActionFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435",
+        photoUnavailable: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0444\u043E\u0442\u043E",
+        randomMemory: "\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u043E\u0435 \u0432\u043E\u0441\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435",
+        noRandomMemories: "\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u043F\u0440\u043E\u0448\u043B\u044B\u0445 \u0437\u0430\u043F\u0438\u0441\u0435\u0439 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430",
+        nextMemory: "\u0414\u0440\u0443\u0433\u043E\u0435 \u0432\u043E\u0441\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435",
+        chooseJournalCover: "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043E\u0431\u043B\u043E\u0436\u043A\u0443",
+        viewJournalInTimeline: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u044D\u0442\u043E\u0442 \u0434\u0435\u043D\u044C \u043D\u0430 \u0448\u043A\u0430\u043B\u0435 \u0432\u0440\u0435\u043C\u0435\u043D\u0438",
+        createJournalForDate: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C \u0437\u0430 \u044D\u0442\u043E\u0442 \u0434\u0435\u043D\u044C",
+        backToAlbums: "\u041A \u0430\u043B\u044C\u0431\u043E\u043C\u0430\u043C \u043F\u043E \u043C\u0435\u0441\u044F\u0446\u0430\u043C",
+        favorited: "\u0412 \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u043C",
+        showMorePhotos: "\u0415\u0449\u0451 \u0444\u043E\u0442\u043E ({count})",
+        openJournalEntry: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C",
+        recordJournalMood: "\u0417\u0430\u043F\u0438\u0441\u0430\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u0438\u0435",
         addCustomFeeling: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C",
         addFeelings: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0447\u0443\u0432\u0441\u0442\u0432\u0430",
         addJournalTitle: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043E\u043A",
@@ -7278,6 +7530,7 @@ var init_i18n = __esm({
       many: "Many",
       other: ""
     };
+    MEMORY_DATE_FORMATTERS = /* @__PURE__ */ new Map();
     WEEKDAY_LABELS = /* @__PURE__ */ new Map();
   }
 });
@@ -7977,6 +8230,318 @@ var init_mood_picker_modal = __esm({
   }
 });
 
+// src/journal-gallery.ts
+var journal_gallery_exports = {};
+__export(journal_gallery_exports, {
+  buildGalleryModel: () => buildGalleryModel,
+  collectJournalPhotos: () => collectJournalPhotos,
+  pickMonthCover: () => pickMonthCover,
+  shouldDefaultToFlatGallery: () => shouldDefaultToFlatGallery
+});
+function collectJournalPhotos(entry) {
+  const cover = entry.cover && createMediaAttachment(entry.cover, entry.path)?.normalizedLink;
+  const seen = /* @__PURE__ */ new Set();
+  return displayableJournalMedia(entry).flatMap((attachment) => {
+    if (attachment.kind !== "image" || seen.has(attachment.normalizedLink)) return [];
+    seen.add(attachment.normalizedLink);
+    return [{
+      id: JSON.stringify([entry.path, attachment.normalizedLink]),
+      entryPath: entry.path,
+      date: entry.date,
+      title: entry.title,
+      attachment,
+      isCover: cover === attachment.normalizedLink,
+      isFavorite: Boolean(entry.favorite),
+      moodScore: entry.mood?.score,
+      year: entry.date.slice(0, 4),
+      monthKey: entry.date.slice(0, 7)
+    }];
+  });
+}
+function priority(photo) {
+  return Number(photo.isFavorite) * 2 + Number(photo.isCover);
+}
+function pickMonthCover(photos) {
+  let best;
+  for (const photo of photos) {
+    if (!best || priority(photo) > priority(best) || priority(photo) === priority(best) && photo.date > best.date) best = photo;
+  }
+  return best;
+}
+function buildGalleryModel(entries) {
+  const flatPhotos = [...entries].sort((left, right) => right.date.localeCompare(left.date)).flatMap(collectJournalPhotos);
+  const byMonth = /* @__PURE__ */ new Map();
+  for (const photo of flatPhotos) {
+    const photos = byMonth.get(photo.monthKey);
+    if (photos) photos.push(photo);
+    else byMonth.set(photo.monthKey, [photo]);
+  }
+  const byYear = /* @__PURE__ */ new Map();
+  for (const [monthKey2, photos] of byMonth) {
+    const coverPhoto = pickMonthCover(photos);
+    if (!coverPhoto) continue;
+    const { year } = coverPhoto;
+    const album = { year, monthKey: monthKey2, photos, coverPhoto, photoCount: photos.length, favoriteCount: photos.filter((photo) => photo.isFavorite).length };
+    const months = byYear.get(year);
+    if (months) months.push(album);
+    else byYear.set(year, [album]);
+  }
+  return { totalPhotos: flatPhotos.length, flatPhotos, years: Array.from(byYear, ([year, months]) => ({ year, months })) };
+}
+function shouldDefaultToFlatGallery(filter) {
+  return Boolean(filter.query?.trim() || filter.from || filter.to || filter.sourceId || filter.moodScore !== void 0 || filter.favoriteOnly || filter.media && filter.media !== "all" || filter.location || filter.tag);
+}
+var init_journal_gallery = __esm({
+  "src/journal-gallery.ts"() {
+    "use strict";
+    init_journal_timeline_filters();
+    init_media_links();
+  }
+});
+
+// src/journal-gallery-view.ts
+var PAGE, JournalGalleryView;
+var init_journal_gallery_view = __esm({
+  "src/journal-gallery-view.ts"() {
+    "use strict";
+    init_i18n();
+    init_journal_gallery();
+    PAGE = 100;
+    JournalGalleryView = class {
+      constructor(root, scroll, host) {
+        this.root = root;
+        this.scroll = scroll;
+        this.host = host;
+        __publicField(this, "tiles", /* @__PURE__ */ new Map());
+        __publicField(this, "observer");
+        __publicField(this, "model");
+        __publicField(this, "photos");
+        __publicField(this, "filterKey");
+        __publicField(this, "mode", "months");
+        __publicField(this, "selectedMonth");
+        __publicField(this, "albumScroll", 0);
+        __publicField(this, "revision", 0);
+        __publicField(this, "limit", PAGE);
+        __publicField(this, "click", (event) => {
+          const button = event.target?.closest("button");
+          if (!button || !this.root.contains(button)) return;
+          const action = button.dataset.galleryAction;
+          const tile = this.tiles.get(button.dataset.galleryKey ?? "");
+          if (tile && this.photos) {
+            this.host.openPhotoLightbox(this.photos, tile.index);
+            return;
+          }
+          if (action === "more") {
+            const first = this.limit;
+            this.limit += PAGE;
+            this.paint();
+            this.root.querySelectorAll(".dayline-photo-tile")[first]?.focus();
+            return;
+          }
+          const backTo = this.selectedMonth;
+          if (tile?.month) {
+            this.albumScroll = this.scroll.scrollTop;
+            this.selectedMonth = tile.month;
+          } else if (action) {
+            this.selectedMonth = void 0;
+            this.mode = action === "flat" ? "flat" : "months";
+          } else return;
+          this.limit = PAGE;
+          this.paint();
+          this.scroll.scrollTop = action === "back" ? this.albumScroll : 0;
+          const focus = action === "back" && backTo ? this.tiles.get(backTo)?.button : this.root.querySelector('[aria-pressed="true"], [data-gallery-action="back"]');
+          focus?.focus({ preventScroll: true });
+        });
+        __publicField(this, "imageError", (event) => {
+          const button = event.target?.closest("button");
+          if (button) this.unavailable(button);
+        });
+        root.addEventListener("click", this.click);
+        root.addEventListener("error", this.imageError, true);
+      }
+      destroy() {
+        this.root.removeEventListener("click", this.click);
+        this.root.removeEventListener("error", this.imageError, true);
+        this.hide();
+      }
+      hide() {
+        this.observer?.disconnect();
+        this.observer = void 0;
+        this.model = this.photos = void 0;
+        this.tiles.clear();
+        this.root.empty();
+      }
+      update(entries, filter, revision) {
+        const key = JSON.stringify(filter);
+        if (this.filterKey !== key) {
+          this.filterKey = key;
+          this.mode = shouldDefaultToFlatGallery(filter) ? "flat" : "months";
+          this.selectedMonth = void 0;
+          this.limit = PAGE;
+        }
+        this.revision = revision;
+        this.model = buildGalleryModel(entries);
+        this.paint();
+      }
+      unavailable(button) {
+        button.addClass("is-unavailable");
+        button.title = t(this.host.settings, "photoUnavailable");
+      }
+      async load(tile) {
+        if (tile.loading || tile.image.hasAttribute("src")) return;
+        tile.loading = true;
+        const result = await this.host.mediaService.loadCover(tile.photo.attachment).catch(() => null);
+        tile.loading = false;
+        if (this.tiles.get(tile.button.dataset.galleryKey ?? "") !== tile) return;
+        if (result?.url) tile.image.src = result.url;
+        else this.unavailable(tile.button);
+      }
+      paint() {
+        const { model, root, host: { settings } } = this;
+        if (!model) return;
+        const album = model.years.find((group) => group.year === this.selectedMonth?.slice(0, 4))?.months.find((item) => item.monthKey === this.selectedMonth);
+        this.selectedMonth = album?.monthKey;
+        this.photos = this.mode === "flat" ? model.flatPhotos : album?.photos;
+        const previous = this.tiles;
+        const focused = root.ownerDocument.activeElement?.dataset.galleryKey;
+        this.tiles = /* @__PURE__ */ new Map();
+        this.observer?.disconnect();
+        this.observer = typeof IntersectionObserver === "undefined" ? void 0 : new IntersectionObserver((observations, observer) => {
+          if (observer !== this.observer) return;
+          for (const { target, isIntersecting } of observations) {
+            if (!isIntersecting) continue;
+            observer.unobserve(target);
+            const tile = this.tiles.get(target.dataset.galleryKey ?? "");
+            if (tile) void this.load(tile);
+          }
+        }, { root: this.scroll, rootMargin: "240px" });
+        root.empty();
+        const locale = LOCALE_TAGS[getDisplayLanguage(settings)];
+        const monthLabel = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+        const fullMonth = (month) => formatCalendarMonth(Number(month.year), Number(month.monthKey.slice(5)), settings);
+        const count = (n) => t(settings, "photoCount", { count: n });
+        const toolbar = root.createDiv({ cls: "dayline-gallery-toolbar" });
+        if (album) {
+          toolbar.createEl("button", { text: "\u2190 " + t(settings, "backToAlbums"), attr: { type: "button", "data-gallery-action": "back" } });
+          toolbar.createEl("strong", { text: fullMonth(album) + " \xB7 " + count(album.photoCount) });
+        } else {
+          const title = this.photos ? count(model.totalPhotos) : model.years[0]?.year;
+          toolbar.createEl("h3", { cls: "dayline-gallery-year", text: title ?? "" });
+          const modes = toolbar.createDiv({ cls: "dayline-gallery-switch" });
+          for (const [mode, key] of [["months", "monthAlbums"], ["flat", "allPhotos"]]) {
+            modes.createEl("button", { text: t(settings, key), attr: { type: "button", "data-gallery-action": mode, "aria-pressed": String(this.mode === mode) } });
+          }
+        }
+        const add = (grid, photo, index, month) => {
+          const key = month?.monthKey ?? photo.id;
+          const label = month ? fullMonth(month) + ", " + count(month.photoCount) : [photo.title, photo.date].filter(Boolean).join(", ");
+          const fingerprint = JSON.stringify([this.revision, label, photo.id, photo.attachment.link, photo.isFavorite, photo.isCover]);
+          let tile = previous.get(key);
+          if (tile?.fingerprint === fingerprint && !tile.button.classList.contains("is-unavailable")) {
+            tile.index = index;
+            tile.photo = photo;
+            grid.append(tile.button);
+          } else {
+            const button = grid.createEl("button", {
+              cls: month ? "dayline-month-cover" : "dayline-photo-tile",
+              attr: { type: "button", "aria-label": label, "data-gallery-key": key }
+            });
+            const image = button.createEl("img", { attr: { alt: "", decoding: "async" } });
+            if (month) {
+              button.createSpan({ cls: "dayline-month-label", text: monthLabel.format(/* @__PURE__ */ new Date(key + "-01T00:00:00Z")) });
+              button.createSpan({ cls: "dayline-month-count", text: "+" + String(month.photoCount), attr: { "aria-hidden": "true" } });
+            }
+            tile = { fingerprint, button, image, photo, index, month: month?.monthKey };
+          }
+          this.tiles.set(key, tile);
+          if (tile.image.hasAttribute("src") || tile.loading) return;
+          if (this.observer) this.observer.observe(tile.button);
+          else void this.load(tile);
+        };
+        if (!model.totalPhotos) root.createEl("p", { cls: "journal-timeline-empty", text: t(settings, "noGalleryPhotos") });
+        else if (this.photos) {
+          const grid = root.createDiv({ cls: "dayline-gallery-photos" });
+          this.photos.slice(0, this.limit).forEach((photo, index) => add(grid, photo, index));
+          if (this.photos.length > this.limit) root.createEl("button", {
+            cls: "journal-timeline-load-more",
+            text: t(settings, "showMorePhotos", { count: Math.min(PAGE, this.photos.length - this.limit) }),
+            attr: { type: "button", "data-gallery-action": "more" }
+          });
+        } else {
+          for (const group of model.years) {
+            if (group !== model.years[0]) root.createEl("h3", { cls: "dayline-gallery-year", text: group.year });
+            const grid = root.createDiv({ cls: "dayline-gallery-albums" });
+            for (const month of group.months) add(grid, month.coverPhoto, 0, month);
+          }
+        }
+        if (focused) this.tiles.get(focused)?.button.focus({ preventScroll: true });
+      }
+    };
+  }
+});
+
+// src/context-menu-actions.ts
+var context_menu_actions_exports = {};
+__export(context_menu_actions_exports, {
+  buildCalendarCellMenuSpec: () => buildCalendarCellMenuSpec,
+  buildTimelineCardMenuSpec: () => buildTimelineCardMenuSpec
+});
+function entryActions(entry, editTitle) {
+  const actions = [{ id: "open" }];
+  if (editTitle) actions.push({ id: "editTitle" });
+  actions.push({ id: "mood" }, { id: "toggleFavorite", favorite: entry.favorite });
+  if (collectJournalPhotos(entry).length >= 2) actions.push({ id: "chooseCover" });
+  return actions;
+}
+function buildCalendarCellMenuSpec(summary, date) {
+  const entry = summary?.date === date ? summary.entries.find((candidate) => candidate.path === summary.primaryEntryPath) ?? summary.entries[0] : void 0;
+  return entry ? [...entryActions(entry, false), { id: "viewInTimeline" }] : [{ id: "createNote" }, { id: "mood" }];
+}
+function buildTimelineCardMenuSpec(entry) {
+  return entryActions(entry, true);
+}
+var init_context_menu_actions = __esm({
+  "src/context-menu-actions.ts"() {
+    "use strict";
+    init_journal_gallery();
+  }
+});
+
+// src/journal-menu.ts
+var journal_menu_exports = {};
+__export(journal_menu_exports, {
+  populateJournalMenu: () => populateJournalMenu
+});
+function populateJournalMenu(menu, settings, actions, handlers) {
+  menu.setUseNativeMenu(false);
+  for (const { id, favorite } of actions) {
+    if (id === "toggleFavorite" || id === "viewInTimeline") menu.addSeparator();
+    const [label, icon] = appearance[id];
+    menu.addItem((item) => item.setTitle(t(settings, id === "toggleFavorite" && favorite ? "unfavorite" : label)).setIcon(icon).onClick(() => {
+      void Promise.resolve().then(() => handlers[id]?.()).catch(() => {
+        new import_obsidian2.Notice(t(settings, "journalActionFailed"));
+      });
+    }));
+  }
+}
+var import_obsidian2, appearance;
+var init_journal_menu = __esm({
+  "src/journal-menu.ts"() {
+    "use strict";
+    import_obsidian2 = require("obsidian");
+    init_i18n();
+    appearance = {
+      open: ["openJournalEntry", "file-text"],
+      createNote: ["createJournalForDate", "file-plus-2"],
+      editTitle: ["editJournalTitle", "pencil"],
+      mood: ["recordJournalMood", "heart-pulse"],
+      toggleFavorite: ["favorite", "star"],
+      chooseCover: ["chooseJournalCover", "image"],
+      viewInTimeline: ["viewJournalInTimeline", "list"]
+    };
+  }
+});
+
 // src/mood-reports.ts
 var init_mood_reports = __esm({
   "src/mood-reports.ts"() {
@@ -8359,7 +8924,7 @@ function bindOpenOnPointer(element, options) {
     if (gesture && gesture.id === event.pointerId) cancel();
   };
   const onDown = (event) => {
-    if (options.coarsePointer && (event.isPrimary === false || event.button !== void 0 && event.button !== 0)) return;
+    if (event.isPrimary === false || event.button !== void 0 && event.button !== 0 || event.ctrlKey && event.pointerType === "mouse") return;
     if (!shouldOpen(event.target)) return;
     if (!options.coarsePointer) {
       event.stopPropagation();
@@ -8603,11 +9168,14 @@ function timelineEntryTime(entry, settings) {
     hour12: false
   }).format(value);
 }
-var import_obsidian2, JOURNAL_TIMELINE_VIEW, TIMELINE_PAGE_SIZE, SEARCH_DEBOUNCE_MS, timelineDatePartsFormatters, timelineEntryTimeFormatters, timelineMonthFormatters, JournalTimelineView;
+var import_obsidian3, JOURNAL_TIMELINE_VIEW, TIMELINE_PAGE_SIZE, SEARCH_DEBOUNCE_MS, timelineDatePartsFormatters, timelineEntryTimeFormatters, timelineMonthFormatters, JournalTimelineView;
 var init_journal_timeline_view = __esm({
   "src/journal-timeline-view.ts"() {
     "use strict";
-    import_obsidian2 = require("obsidian");
+    import_obsidian3 = require("obsidian");
+    init_journal_gallery_view();
+    init_context_menu_actions();
+    init_journal_menu();
     init_mood();
     init_journal_stats();
     init_date_utils();
@@ -8627,11 +9195,12 @@ var init_journal_timeline_view = __esm({
     timelineDatePartsFormatters = /* @__PURE__ */ new Map();
     timelineEntryTimeFormatters = /* @__PURE__ */ new Map();
     timelineMonthFormatters = /* @__PURE__ */ new Map();
-    JournalTimelineView = class extends import_obsidian2.ItemView {
+    JournalTimelineView = class extends import_obsidian3.ItemView {
       constructor(leaf, plugin) {
         super(leaf);
         this.plugin = plugin;
         this.index = plugin.journalIndex;
+        this.viewMode = "list";
         this.filter = this._getMobileTimelineFilter();
         this.filterMenuOpen = false;
         this.renderToken = 0;
@@ -8680,7 +9249,7 @@ var init_journal_timeline_view = __esm({
           },
           groupLabel: t(this.plugin.settings, "daylineViewGroupLabel"),
           onSelect: (mode) => mode === "calendar" ? this.plugin.activateView() : this.plugin.activateTimeline(),
-          setIcon: import_obsidian2.setIcon
+          setIcon: import_obsidian3.setIcon
         });
       }
       _getMobileTimelineFilter() {
@@ -8692,10 +9261,15 @@ var init_journal_timeline_view = __esm({
         if (usesPhoneLayout(this.plugin.capabilities)) this.plugin._setMobileTimelineFilter?.(this.filter);
       }
       setDateFilter(date) {
+        this.viewMode = "list";
         this.filter = { from: date, to: date };
         this.syncFilterControls();
         this._persistMobileTimelineFilter();
         this.render();
+      }
+      setViewMode(mode) {
+        this.viewMode = mode;
+        this.updateResults(false);
       }
       async onOpen() {
         this.closed = false;
@@ -8753,6 +9327,8 @@ var init_journal_timeline_view = __esm({
         this.delegatedRelease?.();
         this.delegatedRelease = null;
         this.renderedCards.clear();
+        this.gallery?.destroy();
+        this.gallery = null;
         this.unsubscribe?.();
         this.unsubscribe = null;
         if (!usesPhoneLayout(this.plugin.capabilities)) {
@@ -8794,6 +9370,8 @@ var init_journal_timeline_view = __esm({
         this.delegatedRelease?.();
         this.delegatedRelease = null;
         this.renderedCards.clear();
+        this.gallery?.destroy();
+        this.gallery = null;
         root.empty();
         this.renderLanguage = language;
         root.addClass("journal-timeline-view");
@@ -8813,19 +9391,55 @@ var init_journal_timeline_view = __esm({
         heading.createEl("h2", { text: t(this.plugin.settings, "timelineTitle") });
         heading.createDiv({ cls: "journal-timeline-count", text: String(entries.length) });
         const actions = header.createDiv({ cls: "journal-timeline-actions" });
+        const memory = actions.createEl("button", { attr: { type: "button", "aria-label": t(this.plugin.settings, "randomMemory"), title: t(this.plugin.settings, "randomMemory") } });
+        (0, import_obsidian3.setIcon)(memory, "dices");
+        memory.onclick = () => {
+          void this.plugin.openRandomMemory();
+        };
         const moodButton = actions.createEl("button", {
           attr: { type: "button", "aria-label": t(this.plugin.settings, "recordMood"), title: t(this.plugin.settings, "recordMood") }
         });
-        (0, import_obsidian2.setIcon)(moodButton, "heart-pulse");
+        (0, import_obsidian3.setIcon)(moodButton, "heart-pulse");
         moodButton.addEventListener("click", () => this.plugin.recordCurrentMood());
         const newButton = actions.createEl("button", {
           attr: { type: "button", "aria-label": t(this.plugin.settings, "createDailyNote"), title: t(this.plugin.settings, "createDailyNote") }
         });
-        (0, import_obsidian2.setIcon)(newButton, "file-plus-2");
+        (0, import_obsidian3.setIcon)(newButton, "file-plus-2");
         newButton.addEventListener("click", () => this.plugin.createDailyNoteForToday());
+        const modes = root.createDiv({ cls: "dayline-timeline-modes", attr: { role: "group", "aria-label": t(this.plugin.settings, "timelineTitle") } });
+        for (const [mode, key] of [["list", "timelineList"], ["gallery", "photoGallery"]]) {
+          const button = modes.createEl("button", { attr: { type: "button", "data-mode": mode } });
+          (0, import_obsidian3.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), mode === "gallery" ? "layout-grid" : "list");
+          button.createSpan({ text: t(this.plugin.settings, key) });
+          button.onclick = () => this.setViewMode(mode);
+        }
         this.renderFilters(root);
         this.renderStats(root);
-        this.renderList(root.createDiv({ cls: "journal-timeline-list" }), entries);
+        root.createDiv({ cls: "journal-timeline-list" });
+        root.createDiv({ cls: "dayline-photo-gallery" });
+        this.renderMode(entries);
+      }
+      renderMode(entries) {
+        const root = this.contentEl;
+        const gallery = root.querySelector(".dayline-photo-gallery");
+        const list = root.querySelector(".journal-timeline-list");
+        const showGallery = Boolean(gallery && this.viewMode === "gallery");
+        for (const button of root.querySelectorAll(".dayline-timeline-modes button")) {
+          button.setAttribute("aria-pressed", String(button.dataset.mode === (showGallery ? "gallery" : "list")));
+        }
+        if (gallery) gallery.hidden = !showGallery;
+        if (list) list.hidden = showGallery;
+        if (showGallery) {
+          this.delegatedRelease?.cancel();
+          this.thumbnailObserver?.disconnect();
+          this.thumbnailLoaders.clear();
+          this.thumbnailVisibilityChecks.clear();
+          this.gallery ?? (this.gallery = new JournalGalleryView(gallery, root, this.plugin));
+          this.gallery.update(entries, this.filter, this.mediaRevision);
+        } else if (list) {
+          this.gallery?.hide();
+          this.renderList(list, entries);
+        }
       }
       renderStats(root, before = null) {
         const entries = this.index.getEntries();
@@ -8931,7 +9545,7 @@ var init_journal_timeline_view = __esm({
             title: this.filterMenuOpen ? t(this.plugin.settings, "closeFilters") : t(this.plugin.settings, "openFilters")
           }
         });
-        (0, import_obsidian2.setIcon)(filterButton, "list-filter");
+        (0, import_obsidian3.setIcon)(filterButton, "list-filter");
         this.filterButton = filterButton;
         filterButton.addEventListener("click", () => {
           this.filterMenuOpen = !this.filterMenuOpen;
@@ -9126,7 +9740,7 @@ var init_journal_timeline_view = __esm({
           const chip = summary.createEl("button", { cls: "journal-filter-chip", attr: { type: "button", "aria-label": `${t(this.plugin.settings, "clearFilters")}: ${item.label}` } });
           chip.dataset.filterKey = item.key;
           chip.createSpan({ text: item.label });
-          (0, import_obsidian2.setIcon)(chip.createSpan({ cls: "journal-filter-chip-remove", attr: { "aria-hidden": "true" } }), "x");
+          (0, import_obsidian3.setIcon)(chip.createSpan({ cls: "journal-filter-chip-remove", attr: { "aria-hidden": "true" } }), "x");
           chip.addEventListener("click", () => {
             const position2 = active.indexOf(item);
             delete this.filter[item.key];
@@ -9164,8 +9778,7 @@ var init_journal_timeline_view = __esm({
         const entries = this.index.filter(this.filter);
         if (resetPage) this.visibleEntryLimit = TIMELINE_PAGE_SIZE;
         if (count) count.setText(String(entries.length));
-        const list = root.querySelector(".journal-timeline-list");
-        if (list) this.renderList(list, entries);
+        this.renderMode(entries);
         const area = root.querySelector(".journal-timeline-filter-area");
         if (area) {
           const oldSummary = area.querySelector(".journal-timeline-filter-summary");
@@ -9189,6 +9802,7 @@ var init_journal_timeline_view = __esm({
         const editingFocused = edit?.card.contains(document.activeElement);
         const focusedPath = focused?.closest(".journal-timeline-entry")?.dataset.path;
         const focusedTitle = focused?.classList.contains("journal-timeline-entry-title");
+        const focusedFavorite = focused?.classList.contains("dayline-card-favorite");
         const loadingMore = focused?.classList.contains("journal-timeline-load-more");
         const previousCount = list.querySelectorAll(".journal-timeline-entry").length;
         this.renderToken++;
@@ -9308,7 +9922,7 @@ var init_journal_timeline_view = __esm({
         if (focused && !editingFocused) {
           const cards = [...list.querySelectorAll(".journal-timeline-entry")];
           const card = loadingMore ? cards[previousCount] : cards.find((item) => item.dataset.path === focusedPath);
-          (focusedTitle && card?.querySelector(".journal-timeline-entry-title") || card || this.filterButton)?.focus();
+          (focusedTitle && card?.querySelector(".journal-timeline-entry-title") || focusedFavorite && card?.querySelector(".dayline-card-favorite") || card || this.filterButton)?.focus({ preventScroll: true });
         }
       }
       moveTitleEditCard(parent) {
@@ -9358,7 +9972,8 @@ var init_journal_timeline_view = __esm({
         });
         const top = body.createDiv({ cls: "journal-timeline-entry-top" });
         top.createEl("time", { cls: "journal-timeline-entry-iso", text: entry.date, attr: { datetime: entry.date } });
-        if (entry.favorite) top.createSpan({ cls: "journal-timeline-favorite", text: t(this.plugin.settings, "favorite") });
+        const favorite = card.createEl("button", { cls: "dayline-card-favorite", attr: { type: "button", "aria-pressed": String(entry.favorite), "aria-label": t(this.plugin.settings, entry.favorite ? "unfavorite" : "favorite") } });
+        (0, import_obsidian3.setIcon)(favorite, "star");
         if (entry.excerpt) body.createDiv({ cls: "journal-timeline-excerpt", text: entry.excerpt });
         const time = timelineEntryTime(entry, this.plugin.settings);
         if (time) {
@@ -9387,7 +10002,8 @@ var init_journal_timeline_view = __esm({
       }
       _renderThumbnail(card, entry, inputs, token) {
         this.thumbnailInputs.set(card, inputs);
-        const thumbnail = card.createDiv({ cls: "journal-timeline-thumbnail" });
+        const hasPhotos = inputs.links.some((item) => item.kind === "image");
+        const thumbnail = hasPhotos ? card.createEl("button", { cls: "journal-timeline-thumbnail", attr: { type: "button", "aria-label": t(this.plugin.settings, "photoGallery") + " \xB7 " + entry.date } }) : card.createDiv({ cls: "journal-timeline-thumbnail" });
         const image = thumbnail.createEl("img", { attr: { alt: entry.title || entry.date, loading: "lazy" } });
         if (inputs.links.length > 1) thumbnail.createSpan({ cls: "journal-timeline-thumbnail-count", text: `+${inputs.links.length - 1}` });
         this.observeThumbnail(card, thumbnail, image, entry.path, inputs, token);
@@ -9642,8 +10258,47 @@ var init_journal_timeline_view = __esm({
           );
         };
         const click = (event) => {
-          const title = event.target?.closest?.(".journal-timeline-entry-title");
+          const target = event.target;
+          const card = cardFor(target);
+          const entry = card?.dataset.path && this._thumbnailEntry(card.dataset.path);
+          if (entry && target.closest(".dayline-card-favorite")) {
+            event.stopPropagation();
+            void this.plugin.toggleJournalFavorite(entry.path).catch(() => new import_obsidian3.Notice(t(this.plugin.settings, "journalActionFailed")));
+            return;
+          }
+          if (entry && target.closest("button.journal-timeline-thumbnail")) {
+            event.stopPropagation();
+            this.plugin.openJournalPhotoLightbox(entry);
+            return;
+          }
+          const title = target.closest(".journal-timeline-entry-title");
           if (title) editTitle(event, title);
+        };
+        const contextmenu = (event) => {
+          const target = event.target;
+          const card = cardFor(target);
+          const entry = card?.dataset.path && this._thumbnailEntry(card.dataset.path);
+          if (this.plugin.capabilities?.isMobile || !entry || target.closest("input, textarea")) return;
+          event.preventDefault();
+          const menu = new import_obsidian3.Menu();
+          populateJournalMenu(menu, this.plugin.settings, buildTimelineCardMenuSpec(entry), {
+            open: () => this.openEntry(entry.path),
+            editTitle: () => {
+              const current = this.renderedCards.get(entry.path)?.card ?? card;
+              if (!current.isConnected || this.titleEdit) return;
+              const title = current.querySelector(".journal-timeline-entry-title");
+              if (title) editTitle(event, title);
+              else {
+                const editor = current.querySelector(".journal-timeline-entry-body").createEl("h3", { cls: "journal-timeline-entry-title" });
+                editor.parentNode.prepend(editor);
+                this.editTitleInline(editor, entry.path, displayedTimelineTitle(entry, isGenericJournalTitle));
+              }
+            },
+            mood: () => this.plugin.openMoodPicker(entry.path),
+            toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path),
+            chooseCover: () => this.plugin.openJournalPhotoLightbox(entry)
+          });
+          menu.showAtMouseEvent(event);
         };
         const keydown = (event) => {
           const target = event.target;
@@ -9665,6 +10320,7 @@ var init_journal_timeline_view = __esm({
         };
         list.addEventListener("click", click);
         list.addEventListener("keydown", keydown);
+        list.addEventListener("contextmenu", contextmenu);
         const release = bindOpenOnPointer(list, {
           coarsePointer,
           shouldOpen: (target) => Boolean(cardFor(target)) && !target.closest(".journal-timeline-entry-title") && shouldOpenTimelineEntryFromPointer(target),
@@ -9677,6 +10333,7 @@ var init_journal_timeline_view = __esm({
           release();
           list.removeEventListener("click", click);
           list.removeEventListener("keydown", keydown);
+          list.removeEventListener("contextmenu", contextmenu);
         }, { cancel: release.cancel });
       }
       /** Coalesce the first visibility pass and throttle subsequent scrolling. */
@@ -9713,8 +10370,8 @@ var init_journal_timeline_view = __esm({
       }
       async openEntry(path) {
         const file = this.app.vault.getAbstractFileByPath(path);
-        if (!(file instanceof import_obsidian2.TFile)) {
-          new import_obsidian2.Notice(t(this.plugin.settings, "timelineOpenFailed", { error: path }));
+        if (!(file instanceof import_obsidian3.TFile)) {
+          new import_obsidian3.Notice(t(this.plugin.settings, "timelineOpenFailed", { error: path }));
           return;
         }
         try {
@@ -9729,7 +10386,7 @@ var init_journal_timeline_view = __esm({
           }
         } catch (error) {
           console.warn("[Dayline] Open timeline entry failed:", error?.message || error);
-          new import_obsidian2.Notice(t(this.plugin.settings, "timelineOpenFailed", { error: error?.message || error }));
+          new import_obsidian3.Notice(t(this.plugin.settings, "timelineOpenFailed", { error: error?.message || error }));
         }
       }
     };
@@ -11923,11 +12580,11 @@ function splitTitleFromBody(content, indexTitle, date, explicitTitle = false) {
 function closeOnThisDayModal() {
   activeOnThisDayModal?.close();
 }
-var import_obsidian3, IMAGE_EXTENSIONS2, HEADING_LINE, OnThisDayProvider, FOCUSABLE_SELECTOR, EDITABLE_SELECTOR, activeOnThisDayModal, OnThisDayModal;
+var import_obsidian4, IMAGE_EXTENSIONS2, HEADING_LINE, OnThisDayProvider, FOCUSABLE_SELECTOR, EDITABLE_SELECTOR, activeOnThisDayModal, OnThisDayModal;
 var init_on_this_day = __esm({
   "src/on-this-day.ts"() {
     "use strict";
-    import_obsidian3 = require("obsidian");
+    import_obsidian4 = require("obsidian");
     init_date_utils();
     init_excerpt();
     init_on_this_day_entry();
@@ -12132,7 +12789,7 @@ var init_on_this_day = __esm({
           attr: { type: "button", "aria-label": localize(lang, "otd_prevDay"), title: localize(lang, "otd_prevDay") }
         });
         this.prevDayBtn = prevDayBtn;
-        (0, import_obsidian3.setIcon)(prevDayBtn, "chevron-left");
+        (0, import_obsidian4.setIcon)(prevDayBtn, "chevron-left");
         prevDayBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           void this._navigateDate(-1);
@@ -12157,7 +12814,7 @@ var init_on_this_day = __esm({
           attr: { type: "button", "aria-label": localize(lang, "otd_nextDay"), title: localize(lang, "otd_nextDay") }
         });
         this.nextDayBtn = nextDayBtn;
-        (0, import_obsidian3.setIcon)(nextDayBtn, "chevron-right");
+        (0, import_obsidian4.setIcon)(nextDayBtn, "chevron-right");
         nextDayBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           void this._navigateDate(1);
@@ -12167,7 +12824,7 @@ var init_on_this_day = __esm({
           attr: { type: "button", "aria-label": localize(lang, "otd_close"), title: localize(lang, "otd_close") }
         });
         this.closeBtn = closeBtn;
-        (0, import_obsidian3.setIcon)(closeBtn, "x");
+        (0, import_obsidian4.setIcon)(closeBtn, "x");
         closeBtn.addEventListener("click", () => this.close());
         this.bodyEl = panel.createDiv({ cls: "cal-otd-grid" });
         if (this.entries.length === 0) {
@@ -12243,7 +12900,7 @@ var init_on_this_day = __esm({
         const state = this.bodyEl.createDiv({ cls: "cal-otd-empty-state" });
         if (icon) {
           const iconEl = state.createDiv({ cls: "cal-otd-empty-icon", attr: { "aria-hidden": "true" } });
-          (0, import_obsidian3.setIcon)(iconEl, icon);
+          (0, import_obsidian4.setIcon)(iconEl, icon);
         }
         state.createDiv({ cls: "cal-otd-empty-title", text: message });
         if (detail) state.createDiv({ cls: "cal-otd-empty-detail", text: detail });
@@ -12398,9 +13055,9 @@ var init_on_this_day = __esm({
           const openNote = () => {
             this.close();
             const file = entry.path && this.app.vault.getAbstractFileByPath(entry.path);
-            Promise.resolve().then(() => file instanceof import_obsidian3.TFile ? this.plugin.openJournalFile(file) : this.app.workspace.openLinkText(entry.dateStr, this.plugin.settings.dailyFolder, false)).catch((error) => {
+            Promise.resolve().then(() => file instanceof import_obsidian4.TFile ? this.plugin.openJournalFile(file) : this.app.workspace.openLinkText(entry.dateStr, this.plugin.settings.dailyFolder, false)).catch((error) => {
               console.warn("[Dayline] Open On This Day note failed:", error?.message || error);
-              new import_obsidian3.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+              new import_obsidian4.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
             });
           };
           card.addEventListener("click", openNote);
@@ -12935,7 +13592,7 @@ __export(calendar_display_exports, {
 });
 function calendarEntryAffectsDisplay(previous, entry) {
   if (!previous || !entry) return previous !== entry;
-  if (previous.path !== entry.path || previous.date !== entry.date || previous.sourceId !== entry.sourceId || previous.sourceType !== entry.sourceType || previous.createdAt !== entry.createdAt || previous.cover !== entry.cover || previous.mood?.score !== entry.mood?.score) return true;
+  if (previous.path !== entry.path || previous.date !== entry.date || previous.sourceId !== entry.sourceId || previous.sourceType !== entry.sourceType || previous.createdAt !== entry.createdAt || previous.favorite !== entry.favorite || previous.cover !== entry.cover || previous.mood?.score !== entry.mood?.score) return true;
   const previousMedia = previous.media || [];
   const media = entry.media || [];
   if (previousMedia.length !== media.length) return true;
@@ -13026,11 +13683,11 @@ function validateJournalSources(value, dailyFolder) {
     return { ...source, id, path: path || "/", type };
   });
 }
-var import_obsidian4, clone, JournalSourceSettingsEditor;
+var import_obsidian5, clone, JournalSourceSettingsEditor;
 var init_journal_source_settings = __esm({
   "src/journal-source-settings.ts"() {
     "use strict";
-    import_obsidian4 = require("obsidian");
+    import_obsidian5 = require("obsidian");
     init_date_utils();
     init_i18n();
     init_daily_note();
@@ -13110,7 +13767,7 @@ var init_journal_source_settings = __esm({
           cls: "dayline-source-icon clickable-icon",
           attr: { type: "button", "aria-label": this.label(key), title: this.label(key) }
         });
-        (0, import_obsidian4.setIcon)(button, icon);
+        (0, import_obsidian5.setIcon)(button, icon);
         button.addEventListener("click", () => {
           if (!this.busy) callback();
         });
@@ -13254,7 +13911,7 @@ var init_journal_source_settings = __esm({
           if (!this.sources.length) list.createEl("p", { cls: "setting-item-description", text: this.label("sourceNoAdditional") });
         }
         this.addButton = list.createEl("button", { attr: { type: "button" }, cls: "dayline-source-add" });
-        (0, import_obsidian4.setIcon)(this.addButton.createSpan(), "plus");
+        (0, import_obsidian5.setIcon)(this.addButton.createSpan(), "plus");
         this.addButton.createSpan({ text: this.label("sourceAdd") });
         this.addButton.addEventListener("click", () => {
           const ids = new Set(this.sources.map((source, index) => source.id || `source-${index + 1}`));
@@ -13970,10 +14627,10 @@ async function restoreMoodMetadataBackup(plugin, confirm) {
     await plugin.moodStore.restoreBackup();
     await plugin.journalIndex.refresh(plugin.settings);
     plugin.refreshJournalViews();
-    new import_obsidian5.Notice(t(plugin.settings, "metadataRestored"));
+    new import_obsidian6.Notice(t(plugin.settings, "metadataRestored"));
     return true;
   } catch (error) {
-    new import_obsidian5.Notice(t(plugin.settings, "metadataRestoreFailed", { error: error?.message || error }));
+    new import_obsidian6.Notice(t(plugin.settings, "metadataRestoreFailed", { error: error?.message || error }));
     return false;
   }
 }
@@ -13993,7 +14650,7 @@ function shouldShowExifGeocoding(settings) {
   return settings.showExif === true;
 }
 function addExifPersistMetadataSetting(containerEl, plugin, saveSettings = () => plugin.saveSettings()) {
-  new import_obsidian5.Setting(containerEl).setName(t(plugin.settings, "s_exifPersist")).setDesc(t(plugin.settings, "s_exifPersistDesc")).addToggle((toggle) => toggle.setValue(plugin.settings.exifPersistMetadata === true).onChange(async (value) => {
+  new import_obsidian6.Setting(containerEl).setName(t(plugin.settings, "s_exifPersist")).setDesc(t(plugin.settings, "s_exifPersistDesc")).addToggle((toggle) => toggle.setValue(plugin.settings.exifPersistMetadata === true).onChange(async (value) => {
     plugin.settings.exifPersistMetadata = value === true;
     await saveSettings();
   }));
@@ -14035,11 +14692,11 @@ function restoreSettingsScroll(host, scrollTop, options = {}) {
   };
   nextFrame(retry);
 }
-var import_obsidian5, VIEW_TYPE, TIMELINE_VIEW_TYPE, SETTINGS_TEXT_COMMIT_DELAY_MS, SCROLL_EPSILON_PX, SCROLL_RESCUE_MAX_FRAMES, DEFAULT_MOOD_METADATA_PATH, COORDINATE_LIMITS, COORDINATE_RANGE_MESSAGE_KEYS, DECIMAL_NUMBER_PATTERN, SETTINGS_SECTION_IDS, SETTINGS_SECTION_LABEL_KEYS, SETTINGS_ADVANCED_GROUP_IDS, SETTINGS_ADVANCED_GROUP_LABEL_KEYS, ADVANCED_BODY_ID, SETTINGS_ACTION_ROWS, DaylineSettingsTab, FolderSuggestModal, TemplateSuggestModal;
+var import_obsidian6, VIEW_TYPE, TIMELINE_VIEW_TYPE, SETTINGS_TEXT_COMMIT_DELAY_MS, SCROLL_EPSILON_PX, SCROLL_RESCUE_MAX_FRAMES, DEFAULT_MOOD_METADATA_PATH, COORDINATE_LIMITS, COORDINATE_RANGE_MESSAGE_KEYS, DECIMAL_NUMBER_PATTERN, SETTINGS_SECTION_IDS, SETTINGS_SECTION_LABEL_KEYS, SETTINGS_ADVANCED_GROUP_IDS, SETTINGS_ADVANCED_GROUP_LABEL_KEYS, ADVANCED_BODY_ID, SETTINGS_ACTION_ROWS, DaylineSettingsTab, FolderSuggestModal, TemplateSuggestModal;
 var init_settings_tab = __esm({
   "src/settings-tab.ts"() {
     "use strict";
-    import_obsidian5 = require("obsidian");
+    import_obsidian6 = require("obsidian");
     init_i18n();
     init_geolocation();
     init_locale();
@@ -14106,7 +14763,7 @@ var init_settings_tab = __esm({
       metadataBackup: ["exportMetadataCommand", "restoreMetadataCommand"],
       dataMaintenance: ["integrityCommand", "importFrontmatterCommand"]
     };
-    DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
+    DaylineSettingsTab = class extends import_obsidian6.PluginSettingTab {
       constructor(app, plugin) {
         super(app, plugin);
         this.plugin = plugin;
@@ -14121,14 +14778,14 @@ var init_settings_tab = __esm({
         } catch (error) {
           const message = error?.message || String(error);
           console.warn("[Dayline] Settings save failed:", message);
-          new import_obsidian5.Notice(t(this.plugin.settings, "settingsSaveFailed", { error: message }));
+          new import_obsidian6.Notice(t(this.plugin.settings, "settingsSaveFailed", { error: message }));
           return false;
         }
       }
       _notifyViewRefreshFailure(error) {
         const message = error?.message || String(error);
         console.warn("[Dayline] Settings view refresh failed:", message);
-        new import_obsidian5.Notice(t(this.plugin.settings, "viewRefreshFailed", { error: message }));
+        new import_obsidian6.Notice(t(this.plugin.settings, "viewRefreshFailed", { error: message }));
       }
       _refreshCalendarView() {
         for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -14216,7 +14873,7 @@ var init_settings_tab = __esm({
         this._pendingFieldFlushes.add(flush);
       }
       _addValidatedTextField(containerEl, { name, description, placeholder, field, initialValue, parse, localizeError, apply }) {
-        const setting = new import_obsidian5.Setting(containerEl).setName(name).setDesc(description);
+        const setting = new import_obsidian6.Setting(containerEl).setName(name).setDesc(description);
         setting.addText((text) => {
           text.setPlaceholder(placeholder);
           text.setValue(String(initialValue));
@@ -14240,7 +14897,7 @@ var init_settings_tab = __esm({
         } catch (error) {
           const message = error?.message || String(error);
           console.warn("[Dayline] Mood metadata path change failed:", message);
-          new import_obsidian5.Notice(t(this.plugin.settings, "moodMetadataPathFailed"));
+          new import_obsidian6.Notice(t(this.plugin.settings, "moodMetadataPathFailed"));
         }
       }
       /**
@@ -14251,7 +14908,7 @@ var init_settings_tab = __esm({
       async _fillHeicThumbCache(setting, button) {
         const plugin = this.plugin;
         if (!plugin.heicThumbStore?.enabled) {
-          new import_obsidian5.Notice(t(plugin.settings, "heicThumbCacheGenerateDisabled"));
+          new import_obsidian6.Notice(t(plugin.settings, "heicThumbCacheGenerateDisabled"));
           return;
         }
         if (typeof plugin.fillHeicThumbCache !== "function") return;
@@ -14262,9 +14919,9 @@ var init_settings_tab = __esm({
             setting?.setDesc?.(t(plugin.settings, "heicThumbCacheGenerateProgress", { done, total }));
           });
           if (result?.skipped) {
-            new import_obsidian5.Notice(t(plugin.settings, "heicThumbCacheGenerateBusy"));
+            new import_obsidian6.Notice(t(plugin.settings, "heicThumbCacheGenerateBusy"));
           } else {
-            new import_obsidian5.Notice(t(plugin.settings, "heicThumbCacheGenerateDone", { count: result?.converted ?? 0 }));
+            new import_obsidian6.Notice(t(plugin.settings, "heicThumbCacheGenerateDone", { count: result?.converted ?? 0 }));
           }
         } finally {
           button?.setDisabled?.(false);
@@ -14280,19 +14937,19 @@ var init_settings_tab = __esm({
           const coords = await requestCurrentCoordinates();
           const { clearedLocationName } = applyDeviceLocation(settings, coords);
           if (!await this._saveSettings()) return;
-          new import_obsidian5.Notice(t(settings, clearedLocationName ? "locationUpdatedNameCleared" : "locationUpdated"));
+          new import_obsidian6.Notice(t(settings, clearedLocationName ? "locationUpdatedNameCleared" : "locationUpdated"));
           this.display();
           await this._refreshViews();
         } catch (error) {
           console.debug("[Dayline] Geolocation failed:", error?.message || error);
-          new import_obsidian5.Notice(t(settings, geolocationFailureKey(error)));
+          new import_obsidian6.Notice(t(settings, geolocationFailureKey(error)));
         } finally {
           button?.setDisabled?.(false);
           button?.setButtonText?.(t(this.plugin.settings, "locateButton"));
         }
       }
       _addSection(containerEl, id) {
-        const setting = new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, SETTINGS_SECTION_LABEL_KEYS[id])).setHeading();
+        const setting = new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, SETTINGS_SECTION_LABEL_KEYS[id])).setHeading();
         setting.settingEl.dataset.daylineSettingsSection = id;
         return setting;
       }
@@ -14303,14 +14960,14 @@ var init_settings_tab = __esm({
       async _checkForPluginUpdate() {
         const result = await checkForUpdate(this.plugin.manifest.version, PLUGIN_ID);
         if (result.status === "update") {
-          new import_obsidian5.Notice(t(this.plugin.settings, "supportUpdateAvailable", { version: result.version }));
+          new import_obsidian6.Notice(t(this.plugin.settings, "supportUpdateAvailable", { version: result.version }));
           return;
         }
         if (result.status === "current") {
-          new import_obsidian5.Notice(t(this.plugin.settings, "supportUpToDate", { version: this.plugin.manifest.version }));
+          new import_obsidian6.Notice(t(this.plugin.settings, "supportUpToDate", { version: this.plugin.manifest.version }));
           return;
         }
-        new import_obsidian5.Notice(result.error === "timed out" ? t(this.plugin.settings, "supportUpdateTimeout") : t(this.plugin.settings, "supportUpdateFailed", { error: result.error || "" }));
+        new import_obsidian6.Notice(result.error === "timed out" ? t(this.plugin.settings, "supportUpdateTimeout") : t(this.plugin.settings, "supportUpdateFailed", { error: result.error || "" }));
       }
       _addActionRow(setting, id) {
         setting.settingEl.addClass("dayline-settings-action-row");
@@ -14334,7 +14991,7 @@ var init_settings_tab = __esm({
           attr: { type: "button", "aria-controls": ADVANCED_BODY_ID }
         });
         const toggleLabel = toggle.createSpan({ cls: "dayline-settings-advanced-toggle-label" });
-        (0, import_obsidian5.setIcon)(toggle.createSpan({ cls: "dayline-settings-advanced-toggle-icon" }), "chevron-down");
+        (0, import_obsidian6.setIcon)(toggle.createSpan({ cls: "dayline-settings-advanced-toggle-icon" }), "chevron-down");
         const setOpen = (open) => {
           this._advancedOpen = open;
           body.hidden = !open;
@@ -14373,7 +15030,7 @@ var init_settings_tab = __esm({
         const _s = createSettingsLocalizer(this.plugin.settings);
         renderSettingsBrand(containerEl, { markSvg: dayline_logo_default, wordmarkSvg: dayline_wordmark_compact_default });
         this._addSection(containerEl, "general");
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "language")).setDesc(t(this.plugin.settings, "languageDesc")).addDropdown((dd) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "language")).setDesc(t(this.plugin.settings, "languageDesc")).addDropdown((dd) => {
           fillDisplayLanguageDropdown(dd, this.plugin.settings);
           return dd.setValue(this.plugin.settings.displayLanguage).onChange(async (value) => {
             this.plugin.settings.displayLanguage = value;
@@ -14384,16 +15041,16 @@ var init_settings_tab = __esm({
             this.plugin.refreshJournalViews();
           });
         });
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "weekStart")).setDesc(t(this.plugin.settings, "weekStartDesc")).addDropdown((dd) => dd.addOption("system", t(this.plugin.settings, "weekStartSystem")).addOption("monday", t(this.plugin.settings, "weekStartMonday")).addOption("sunday", t(this.plugin.settings, "weekStartSunday")).setValue(this.plugin.settings.weekStart || "system").onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "weekStart")).setDesc(t(this.plugin.settings, "weekStartDesc")).addDropdown((dd) => dd.addOption("system", t(this.plugin.settings, "weekStartSystem")).addOption("monday", t(this.plugin.settings, "weekStartMonday")).addOption("sunday", t(this.plugin.settings, "weekStartSunday")).setValue(this.plugin.settings.weekStart || "system").onChange(async (value) => {
           this.plugin.settings.weekStart = value;
           if (!await this._saveSettings()) return;
           this._refreshCalendarView();
         }));
-        this._addActionRow(new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "onboardingAriaLabel")).setDesc(t(this.plugin.settings, "onboardingReplayDesc")), "onboardingReplay").addButton((button) => button.setButtonText(t(this.plugin.settings, "onboardingReplay")).onClick(() => {
+        this._addActionRow(new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "onboardingAriaLabel")).setDesc(t(this.plugin.settings, "onboardingReplayDesc")), "onboardingReplay").addButton((button) => button.setButtonText(t(this.plugin.settings, "onboardingReplay")).onClick(() => {
           void this.plugin.startOnboardingTour({ replay: true });
         }));
         this._addSection(containerEl, "calendar-journal");
-        const sourcesSetting = new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "journalSources"));
+        const sourcesSetting = new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "journalSources"));
         sourcesSetting.settingEl.addClass("dayline-source-setting");
         this.sourceEditor ?? (this.sourceEditor = new JournalSourceSettingsEditor(this.plugin, {
           chooseFolder: (onSubmit) => new FolderSuggestModal(this.app, onSubmit).open(),
@@ -14401,67 +15058,67 @@ var init_settings_tab = __esm({
           refreshCalendar: () => this._refreshViews({ resetSource: true, throwOnError: true })
         }));
         this.sourceEditor.mount(sourcesSetting.settingEl);
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineMoodTrend")).setDesc(t(this.plugin.settings, "showTimelineMoodTrendDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineMoodTrend(this.plugin.settings)).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineMoodTrend")).setDesc(t(this.plugin.settings, "showTimelineMoodTrendDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineMoodTrend(this.plugin.settings)).onChange(async (value) => {
           this.plugin.settings.showTimelineMoodTrend = value;
           if (!await this._saveSettings()) return;
           this.plugin.refreshJournalViews();
         }));
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineTitles")).setDesc(t(this.plugin.settings, "showTimelineTitlesDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineTitles(this.plugin.settings)).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineTitles")).setDesc(t(this.plugin.settings, "showTimelineTitlesDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineTitles(this.plugin.settings)).onChange(async (value) => {
           this.plugin.settings.showTimelineTitles = value;
           if (!await this._saveSettings()) return;
           this.plugin.refreshJournalViews();
         }));
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarMood")).setDesc(t(this.plugin.settings, "showCalendarMoodDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarMood !== false).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarMood")).setDesc(t(this.plugin.settings, "showCalendarMoodDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarMood !== false).onChange(async (value) => {
           this.plugin.settings.showCalendarMood = value;
           if (!await this._saveSettings()) return;
           this.display();
           await this._refreshViews();
         }));
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWrittenMarker")).setDesc(t(this.plugin.settings, "showCalendarWrittenMarkerDesc")).addToggle((toggle) => toggle.setValue(shouldShowCalendarWrittenMarker(this.plugin.settings)).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWrittenMarker")).setDesc(t(this.plugin.settings, "showCalendarWrittenMarkerDesc")).addToggle((toggle) => toggle.setValue(shouldShowCalendarWrittenMarker(this.plugin.settings)).onChange(async (value) => {
           this.plugin.settings.showCalendarWrittenMarker = value;
           if (!await this._saveSettings()) return;
           await this._refreshViews();
         }));
         if (shouldShowCalendarMoodStyle(this.plugin.settings)) {
-          new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "calendarMoodMarker")).setDesc(t(this.plugin.settings, "calendarMoodMarkerDesc")).addDropdown((dd) => dd.addOption("dot", t(this.plugin.settings, "calendarMoodMarkerDot")).addOption("bar", t(this.plugin.settings, "calendarMoodMarkerBar")).setValue(calendarMoodMarker(this.plugin.settings)).onChange(async (value) => {
+          new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "calendarMoodMarker")).setDesc(t(this.plugin.settings, "calendarMoodMarkerDesc")).addDropdown((dd) => dd.addOption("dot", t(this.plugin.settings, "calendarMoodMarkerDot")).addOption("bar", t(this.plugin.settings, "calendarMoodMarkerBar")).setValue(calendarMoodMarker(this.plugin.settings)).onChange(async (value) => {
             this.plugin.settings.calendarMoodMarker = value === "bar" ? "bar" : "dot";
             if (!await this._saveSettings()) return;
             await this._refreshViews();
           }));
         }
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarEntryCount")).setDesc(t(this.plugin.settings, "showCalendarEntryCountDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarEntryCount !== false).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarEntryCount")).setDesc(t(this.plugin.settings, "showCalendarEntryCountDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarEntryCount !== false).onChange(async (value) => {
           this.plugin.settings.showCalendarEntryCount = value;
           if (!await this._saveSettings()) return;
           await this._refreshViews();
         }));
         if (shouldShowCalendarWeatherOptions(this.plugin.settings)) {
-          new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherCard")).setDesc(t(this.plugin.settings, "showCalendarWeatherCardDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherCard !== false).onChange(async (value) => {
+          new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherCard")).setDesc(t(this.plugin.settings, "showCalendarWeatherCardDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherCard !== false).onChange(async (value) => {
             this.plugin.settings.showCalendarWeatherCard = value;
             if (!await this._saveSettings()) return;
             this.display();
             await this._refreshViews();
           }));
           if (shouldShowWeatherLocationOption(this.plugin.settings)) {
-            new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherLocation")).setDesc(t(this.plugin.settings, "showCalendarWeatherLocationDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherLocation === true).onChange(async (value) => {
+            new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherLocation")).setDesc(t(this.plugin.settings, "showCalendarWeatherLocationDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherLocation === true).onChange(async (value) => {
               this.plugin.settings.showCalendarWeatherLocation = value;
               if (!await this._saveSettings()) return;
               await this._refreshViews();
             }));
           }
-          new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherBadge")).setDesc(t(this.plugin.settings, "showCalendarWeatherBadgeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherBadge !== false).onChange(async (value) => {
+          new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherBadge")).setDesc(t(this.plugin.settings, "showCalendarWeatherBadgeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherBadge !== false).onChange(async (value) => {
             this.plugin.settings.showCalendarWeatherBadge = value;
             if (!await this._saveSettings()) return;
             await this._refreshViews();
           }));
         }
         this._addSection(containerEl, "mood");
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "mirrorMood")).setDesc(t(this.plugin.settings, "mirrorMoodDesc")).addToggle((toggle) => toggle.setValue(Boolean(this.plugin.settings.mirrorMoodToFrontmatter)).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "mirrorMood")).setDesc(t(this.plugin.settings, "mirrorMoodDesc")).addToggle((toggle) => toggle.setValue(Boolean(this.plugin.settings.mirrorMoodToFrontmatter)).onChange(async (value) => {
           this.plugin.settings.mirrorMoodToFrontmatter = value;
           await this._saveSettings();
         }));
         const storedReminderHour = Number(this.plugin.settings.reminderHour ?? 21);
         const reminderHour = Number.isInteger(storedReminderHour) && storedReminderHour >= 0 && storedReminderHour <= 23 ? storedReminderHour : 21;
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "reminder")).setDesc(t(this.plugin.settings, "reminderDesc")).addDropdown((dd) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "reminder")).setDesc(t(this.plugin.settings, "reminderDesc")).addDropdown((dd) => {
           for (let hour = 0; hour < 24; hour++) {
             dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
           }
@@ -14478,10 +15135,10 @@ var init_settings_tab = __esm({
         }));
         const orphanCount = Object.keys(this.plugin.moodStore?.getOrphans?.() || {}).length;
         if (orphanCount > 0) {
-          new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "moodRecoveryTitle")).setDesc(t(this.plugin.settings, "moodRecoveryDescription")).addButton((button) => button.setButtonText(t(this.plugin.settings, "moodRecoveryCommand")).onClick(() => this.plugin.openMoodRecovery()));
+          new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "moodRecoveryTitle")).setDesc(t(this.plugin.settings, "moodRecoveryDescription")).addButton((button) => button.setButtonText(t(this.plugin.settings, "moodRecoveryCommand")).onClick(() => this.plugin.openMoodRecovery()));
         }
         this._addSection(containerEl, "weather");
-        new import_obsidian5.Setting(containerEl).setName(_s("s_weatherEnable")).setDesc(_s("s_weatherEnableDesc")).addToggle(
+        new import_obsidian6.Setting(containerEl).setName(_s("s_weatherEnable")).setDesc(_s("s_weatherEnableDesc")).addToggle(
           (toggle) => toggle.setValue(this.plugin.settings.weatherEnabled).onChange(async (value) => {
             this.plugin.settings.weatherEnabled = value;
             if (!await this._saveSettings()) return;
@@ -14511,25 +15168,25 @@ var init_settings_tab = __esm({
             apply: () => this._refreshViews()
           });
           if (shouldShowUseCurrentLocationButton(this.plugin.capabilities)) {
-            new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "useCurrentLocation")).setDesc(t(this.plugin.settings, "useCurrentLocationDesc")).addButton((button) => button.setButtonText(t(this.plugin.settings, "locateButton")).onClick(async () => {
+            new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "useCurrentLocation")).setDesc(t(this.plugin.settings, "useCurrentLocationDesc")).addButton((button) => button.setButtonText(t(this.plugin.settings, "locateButton")).onClick(async () => {
               await this._fillWeatherCoordinatesFromDevice(button);
             }));
           }
-          new import_obsidian5.Setting(containerEl).setName(_s("s_locationName")).setDesc(_s("s_locationNameDesc")).addText(
+          new import_obsidian6.Setting(containerEl).setName(_s("s_locationName")).setDesc(_s("s_locationNameDesc")).addText(
             (text) => text.setPlaceholder(_s("s_locationName")).setValue(String(this.plugin.settings.weatherLocationName)).onChange(async (value) => {
               this.plugin.settings.weatherLocationName = value.trim();
               if (!await this._saveSettings()) return;
               await this._refreshViews();
             })
           );
-          new import_obsidian5.Setting(containerEl).setName(_s("s_tempUnits")).setDesc(_s("s_tempUnitsDesc")).addDropdown(
+          new import_obsidian6.Setting(containerEl).setName(_s("s_tempUnits")).setDesc(_s("s_tempUnitsDesc")).addDropdown(
             (dd) => dd.addOption("metric", _s("s_celsius")).addOption("imperial", _s("s_fahrenheit")).setValue(this.plugin.settings.weatherUnits).onChange(async (value) => {
               this.plugin.settings.weatherUnits = value;
               if (!await this._saveSettings()) return;
               await this._refreshViews();
             })
           );
-          const weatherFieldsSetting = new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "weatherExtraFields")).setDesc(t(this.plugin.settings, "weatherExtraFieldsDesc"));
+          const weatherFieldsSetting = new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "weatherExtraFields")).setDesc(t(this.plugin.settings, "weatherExtraFieldsDesc"));
           weatherFieldsSetting.settingEl.addClass("dayline-weather-fields-setting");
           {
             const control = weatherFieldsSetting.controlEl.createDiv({ cls: "dayline-weather-field-options" });
@@ -14560,7 +15217,7 @@ var init_settings_tab = __esm({
               });
             }
           }
-          new import_obsidian5.Setting(containerEl).setName(_s("s_autoFetch")).setDesc(_s("s_autoFetchDesc")).addToggle(
+          new import_obsidian6.Setting(containerEl).setName(_s("s_autoFetch")).setDesc(_s("s_autoFetchDesc")).addToggle(
             (toggle) => toggle.setValue(this.plugin.settings.weatherAutoFetch).onChange(async (value) => {
               this.plugin.settings.weatherAutoFetch = value;
               await this._saveSettings();
@@ -14568,19 +15225,19 @@ var init_settings_tab = __esm({
           );
         }
         this._addSection(containerEl, "media-privacy");
-        new import_obsidian5.Setting(containerEl).setName(_s("s_exifEnable")).setDesc(_s("s_exifEnableDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showExif).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(_s("s_exifEnable")).setDesc(_s("s_exifEnableDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showExif).onChange(async (value) => {
           this.plugin.settings.showExif = value;
           if (!await this._saveSettings()) return;
           this.display();
         }));
         addExifPersistMetadataSetting(containerEl, this.plugin, () => this._saveSettings());
         if (shouldShowExifGeocoding(this.plugin.settings)) {
-          new import_obsidian5.Setting(containerEl).setName(_s("s_exifGeocode")).setDesc(_s("s_exifGeocodeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.exifReverseGeocode).onChange(async (value) => {
+          new import_obsidian6.Setting(containerEl).setName(_s("s_exifGeocode")).setDesc(_s("s_exifGeocodeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.exifReverseGeocode).onChange(async (value) => {
             this.plugin.settings.exifReverseGeocode = value;
             await this._saveSettings();
           }));
         }
-        new import_obsidian5.Setting(containerEl).setName(_s("s_previewCache")).setDesc(_s("s_previewCacheDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.imagePreviewCache !== false).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(_s("s_previewCache")).setDesc(_s("s_previewCacheDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.imagePreviewCache !== false).onChange(async (value) => {
           this.plugin.settings.imagePreviewCache = value;
           if (!await this._saveSettings()) return;
           void this._refreshViews();
@@ -14589,7 +15246,7 @@ var init_settings_tab = __esm({
           }
         }));
         this._addSection(containerEl, "on-this-day");
-        new import_obsidian5.Setting(containerEl).setName(_s("s_otdEntry")).setDesc(_s("s_otdEntryDesc")).addDropdown(
+        new import_obsidian6.Setting(containerEl).setName(_s("s_otdEntry")).setDesc(_s("s_otdEntryDesc")).addDropdown(
           (dropdown) => dropdown.addOptions({
             off: _s("s_otdEntryOff"),
             merged: _s("s_otdEntryMerged"),
@@ -14604,7 +15261,7 @@ var init_settings_tab = __esm({
           })
         );
         if (shouldShowOnThisDayExcerptSettings(this.plugin.settings)) {
-          new import_obsidian5.Setting(containerEl).setName(_s("s_otdExcerptMode")).setDesc(_s("s_otdExcerptModeDesc")).addDropdown((dropdown) => dropdown.addOptions({
+          new import_obsidian6.Setting(containerEl).setName(_s("s_otdExcerptMode")).setDesc(_s("s_otdExcerptModeDesc")).addDropdown((dropdown) => dropdown.addOptions({
             auto: _s("s_otdExcerptAuto"),
             frontmatter: _s("s_otdExcerptFrontmatter"),
             template: _s("s_otdExcerptTemplate"),
@@ -14617,14 +15274,14 @@ var init_settings_tab = __esm({
             this.display();
           }));
           if (this.plugin.settings.onThisDayExcerptMode === "frontmatter") {
-            new import_obsidian5.Setting(containerEl).setName(_s("s_otdExcerptKey")).setDesc(_s("s_otdExcerptKeyDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptKey || "excerpt").onChange(async (value) => {
+            new import_obsidian6.Setting(containerEl).setName(_s("s_otdExcerptKey")).setDesc(_s("s_otdExcerptKeyDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptKey || "excerpt").onChange(async (value) => {
               this.plugin.settings.onThisDayExcerptKey = value;
               if (!await this._saveSettings()) return;
               this.app.workspace.getLeavesOfType(VIEW_TYPE)[0]?.view?._otdProvider?.invalidate();
             }));
           }
           if (this.plugin.settings.onThisDayExcerptMode === "template") {
-            new import_obsidian5.Setting(containerEl).setName(_s("s_otdTemplate")).setDesc(_s("s_otdTemplateDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptTemplate || "{body}").onChange(async (value) => {
+            new import_obsidian6.Setting(containerEl).setName(_s("s_otdTemplate")).setDesc(_s("s_otdTemplateDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptTemplate || "{body}").onChange(async (value) => {
               this.plugin.settings.onThisDayExcerptTemplate = value;
               if (!await this._saveSettings()) return;
               this.app.workspace.getLeavesOfType(VIEW_TYPE)[0]?.view?._otdProvider?.invalidate();
@@ -14633,24 +15290,24 @@ var init_settings_tab = __esm({
         }
         const advancedEl = this._addAdvancedSection(containerEl);
         this._addAdvancedGroup(advancedEl, "calendar-journal", (groupEl) => {
-          new import_obsidian5.Setting(groupEl).setName(_s("s_thumbnailFilter")).setDesc(_s("s_thumbnailFilterDesc")).addDropdown((dd) => dd.addOption("all", _s("s_thumbnailAll")).addOption("date-prefixed", _s("s_thumbnailDate")).setValue(this.plugin.settings.thumbnailFilter).onChange(async (value) => {
+          new import_obsidian6.Setting(groupEl).setName(_s("s_thumbnailFilter")).setDesc(_s("s_thumbnailFilterDesc")).addDropdown((dd) => dd.addOption("all", _s("s_thumbnailAll")).addOption("date-prefixed", _s("s_thumbnailDate")).setValue(this.plugin.settings.thumbnailFilter).onChange(async (value) => {
             this.plugin.settings.thumbnailFilter = value;
             if (!await this._saveSettings()) return;
             this._refreshCalendarView();
           }));
-          this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "journalTools")).setDesc(t(this.plugin.settings, "journalToolsDesc")), "journalTools").addButton((button) => button.setButtonText(t(this.plugin.settings, "openTimeline")).onClick(() => this.plugin.activateTimeline())).addButton((button) => button.setButtonText(t(this.plugin.settings, "detectImports")).onClick(async () => {
+          this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "journalTools")).setDesc(t(this.plugin.settings, "journalToolsDesc")), "journalTools").addButton((button) => button.setButtonText(t(this.plugin.settings, "openTimeline")).onClick(() => this.plugin.activateTimeline())).addButton((button) => button.setButtonText(t(this.plugin.settings, "detectImports")).onClick(async () => {
             const result = await this.plugin.journalIndex.detectSources(this.plugin.settings);
-            new import_obsidian5.Notice(t(this.plugin.settings, "detectImportsResult", result));
+            new import_obsidian6.Notice(t(this.plugin.settings, "detectImportsResult", result));
           }));
         });
         if (shouldShowWeatherSettings(this.plugin.settings)) {
           this._addAdvancedGroup(advancedEl, "weather", (groupEl) => {
-            new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "weatherTimezone")).setDesc(t(this.plugin.settings, "weatherTimezoneDesc")).addText((text) => text.setPlaceholder(t(this.plugin.settings, "timezonePlaceholder")).setValue(String(this.plugin.settings.weatherTimezone || "auto")).onChange(async (value) => {
+            new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "weatherTimezone")).setDesc(t(this.plugin.settings, "weatherTimezoneDesc")).addText((text) => text.setPlaceholder(t(this.plugin.settings, "timezonePlaceholder")).setValue(String(this.plugin.settings.weatherTimezone || "auto")).onChange(async (value) => {
               this.plugin.settings.weatherTimezone = value.trim() || "auto";
               if (!await this._saveSettings()) return;
               await this._refreshViews();
             }));
-            new import_obsidian5.Setting(groupEl).setName(_s("s_cacheTtl")).setDesc(_s("s_cacheTtlDesc")).addText(
+            new import_obsidian6.Setting(groupEl).setName(_s("s_cacheTtl")).setDesc(_s("s_cacheTtlDesc")).addText(
               (text) => text.setPlaceholder("2").setValue(String(this.plugin.settings.weatherTtlHours)).onChange(async (value) => {
                 const n = parseInt(value, 10);
                 this.plugin.settings.weatherTtlHours = isNaN(n) || n < 1 ? 2 : n;
@@ -14658,7 +15315,7 @@ var init_settings_tab = __esm({
                 await this._refreshViews();
               })
             );
-            new import_obsidian5.Setting(groupEl).setName(_s("s_backfill")).setDesc(_s("s_backfillDesc")).addButton((btn) => btn.setButtonText(_s("s_backfillBtn")).onClick(async () => {
+            new import_obsidian6.Setting(groupEl).setName(_s("s_backfill")).setDesc(_s("s_backfillDesc")).addButton((btn) => btn.setButtonText(_s("s_backfillBtn")).onClick(async () => {
               const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
               if (leaf?.view) leaf.view.startWeatherBackfill();
             }));
@@ -14680,7 +15337,7 @@ var init_settings_tab = __esm({
           });
           heicPathSetting.controlEl.addClass("dayline-settings-path-control");
           if (shouldShowHeicThumbCacheGenerate(this.plugin.capabilities)) {
-            const generateRow = new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "heicThumbCacheGenerate")).setDesc(t(this.plugin.settings, "heicThumbCacheGenerateDesc"));
+            const generateRow = new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "heicThumbCacheGenerate")).setDesc(t(this.plugin.settings, "heicThumbCacheGenerateDesc"));
             generateRow.addButton((button) => button.setButtonText(t(this.plugin.settings, "heicThumbCacheGenerate")).onClick(async () => {
               await this._fillHeicThumbCache(generateRow, button);
             }));
@@ -14698,13 +15355,13 @@ var init_settings_tab = __esm({
             apply: () => this._reloadMoodMetadataStore()
           });
           moodPathSetting.controlEl.addClass("dayline-settings-path-control");
-          this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "moodExport")).setDesc(t(this.plugin.settings, "moodExportDesc")), "moodExport").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodCsvCommand")).onClick(() => this.plugin.exportMood("csv"))).addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodJsonCommand")).onClick(() => this.plugin.exportMood("json")));
-          this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "metadataBackup")).setDesc(t(this.plugin.settings, "metadataBackupDesc")), "metadataBackup").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMetadataCommand")).onClick(async () => {
+          this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "moodExport")).setDesc(t(this.plugin.settings, "moodExportDesc")), "moodExport").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodCsvCommand")).onClick(() => this.plugin.exportMood("csv"))).addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodJsonCommand")).onClick(() => this.plugin.exportMood("json")));
+          this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "metadataBackup")).setDesc(t(this.plugin.settings, "metadataBackupDesc")), "metadataBackup").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMetadataCommand")).onClick(async () => {
             try {
               const path = await this.plugin.moodStore.exportTo();
-              new import_obsidian5.Notice(t(this.plugin.settings, "metadataExported", { path }));
+              new import_obsidian6.Notice(t(this.plugin.settings, "metadataExported", { path }));
             } catch (error) {
-              new import_obsidian5.Notice(t(this.plugin.settings, "metadataExportFailed", { error: error?.message || error }));
+              new import_obsidian6.Notice(t(this.plugin.settings, "metadataExportFailed", { error: error?.message || error }));
             }
           })).addButton((button) => {
             button.buttonEl?.addClass("mod-warning");
@@ -14713,9 +15370,9 @@ var init_settings_tab = __esm({
               await restoreMoodMetadataBackup(this.plugin, (message) => ownerWindow?.confirm(message) ?? false);
             });
           });
-          this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "dataMaintenance")).setDesc(t(this.plugin.settings, "dataMaintenanceDesc")), "dataMaintenance").addButton((button) => button.setButtonText(t(this.plugin.settings, "integrityCommand")).onClick(async () => {
+          this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "dataMaintenance")).setDesc(t(this.plugin.settings, "dataMaintenanceDesc")), "dataMaintenance").addButton((button) => button.setButtonText(t(this.plugin.settings, "integrityCommand")).onClick(async () => {
             const result = await this.plugin.moodStore.checkIntegrity();
-            new import_obsidian5.Notice(result.valid ? t(this.plugin.settings, "metadataValid") : t(this.plugin.settings, "metadataIntegrityIssues", {
+            new import_obsidian6.Notice(result.valid ? t(this.plugin.settings, "metadataValid") : t(this.plugin.settings, "metadataIntegrityIssues", {
               metadata: result.invalidMetadata.length,
               records: result.invalidRecords.length,
               orphans: result.invalidOrphans.length,
@@ -14728,7 +15385,7 @@ var init_settings_tab = __esm({
             );
             await this.plugin.journalIndex.refresh(this.plugin.settings);
             this.plugin.refreshJournalViews();
-            new import_obsidian5.Notice(t(this.plugin.settings, "importedMoods", { count }));
+            new import_obsidian6.Notice(t(this.plugin.settings, "importedMoods", { count }));
           }));
         });
         this._addSection(containerEl, SUPPORT_SECTION_ID);
@@ -14741,13 +15398,13 @@ var init_settings_tab = __esm({
         if (keepScroll) restoreSettingsScroll(scrollHost, previousScrollTop);
       }
     };
-    FolderSuggestModal = class extends import_obsidian5.SuggestModal {
+    FolderSuggestModal = class extends import_obsidian6.SuggestModal {
       constructor(app, onSubmit) {
         super(app);
         this.onSubmit = onSubmit;
       }
       getSuggestions(query) {
-        const folders = this.app.vault.getAllLoadedFiles().filter((f) => f instanceof import_obsidian5.TFolder);
+        const folders = this.app.vault.getAllLoadedFiles().filter((f) => f instanceof import_obsidian6.TFolder);
         if (!query) return folders;
         return folders.filter(
           (f) => f.path.toLowerCase().includes(query.toLowerCase())
@@ -14760,7 +15417,7 @@ var init_settings_tab = __esm({
         this.onSubmit(folder.path);
       }
     };
-    TemplateSuggestModal = class extends import_obsidian5.SuggestModal {
+    TemplateSuggestModal = class extends import_obsidian6.SuggestModal {
       constructor(app, onSubmit) {
         super(app);
         this.onSubmit = onSubmit;
@@ -30592,6 +31249,19 @@ var init_media_service = __esm({
           video.load();
         }
       }
+      async loadFullImage(attachment) {
+        if (this.disposed || attachment.kind !== "image") return null;
+        if (attachment.extension === "heic" || attachment.extension === "heif") {
+          const file = this.resolveFile(attachment);
+          if (!file) return null;
+          if (!this.capabilities?.isMobile && this.route("heic") !== "disabled") {
+            const result = await this.heicCache?.getThumbnail?.(file);
+            if (result?.dataUrl) return result.dataUrl;
+          }
+          return (await this.heicThumbStore?.read?.(file))?.url ?? null;
+        }
+        return this.resourceUrl(attachment);
+      }
       async loadCover(attachment) {
         if (this.disposed || attachment.kind === "unknown" || attachment.external && attachment.kind !== "image") return null;
         if (attachment.kind !== "image" && this.route("mediaCover") === "disabled") return null;
@@ -32104,11 +32774,11 @@ __export(weather_temperature_modal_exports, {
   WEATHER_TEMPERATURE_MODAL_CLASS: () => WEATHER_TEMPERATURE_MODAL_CLASS,
   WeatherTemperatureModal: () => WeatherTemperatureModal
 });
-var import_obsidian6, WEATHER_TEMPERATURE_MODAL_CLASS, WEATHER_RAIL_MIN_C, WEATHER_RAIL_MAX_C, WEATHER_RAIL_TICKS_C, WeatherTemperatureModal;
+var import_obsidian7, WEATHER_TEMPERATURE_MODAL_CLASS, WEATHER_RAIL_MIN_C, WEATHER_RAIL_MAX_C, WEATHER_RAIL_TICKS_C, WeatherTemperatureModal;
 var init_weather_temperature_modal = __esm({
   "src/weather-temperature-modal.ts"() {
     "use strict";
-    import_obsidian6 = require("obsidian");
+    import_obsidian7 = require("obsidian");
     init_i18n();
     init_mood_modal_viewport();
     init_weather_manual();
@@ -32116,7 +32786,7 @@ var init_weather_temperature_modal = __esm({
     WEATHER_RAIL_MIN_C = -20;
     WEATHER_RAIL_MAX_C = 45;
     WEATHER_RAIL_TICKS_C = [-20, 0, 20, 40];
-    WeatherTemperatureModal = class _WeatherTemperatureModal extends import_obsidian6.Modal {
+    WeatherTemperatureModal = class _WeatherTemperatureModal extends import_obsidian7.Modal {
       constructor(app, options = {}) {
         super(app);
         this.settings = options.settings || {};
@@ -32556,6 +33226,335 @@ var init_thumbnail_service = __esm({
           if (result) return result;
         }
         return null;
+      }
+    };
+  }
+});
+
+// src/media-lightbox-modal.ts
+var media_lightbox_modal_exports = {};
+__export(media_lightbox_modal_exports, {
+  MediaLightboxModal: () => MediaLightboxModal
+});
+var import_obsidian8, MediaLightboxModal;
+var init_media_lightbox_modal = __esm({
+  "src/media-lightbox-modal.ts"() {
+    "use strict";
+    import_obsidian8 = require("obsidian");
+    init_i18n();
+    init_locale();
+    init_media_service();
+    MediaLightboxModal = class extends import_obsidian8.Modal {
+      constructor(app, plugin, photos, initialIndex = 0, release) {
+        super(app);
+        this.plugin = plugin;
+        this.photos = photos;
+        this.release = release;
+        __publicField(this, "revision", 0);
+        __publicField(this, "position");
+        __publicField(this, "touchStart");
+        __publicField(this, "saving", false);
+        __publicField(this, "candidate");
+        this.photos = photos.map((photo) => ({ ...photo }));
+        this.position = Math.max(0, Math.min(photos.length - 1, initialIndex));
+        this.scope.register([], "Escape", () => {
+          this.close();
+          return false;
+        });
+        this.scope.register([], "ArrowLeft", () => {
+          this.move(-1);
+          return false;
+        });
+        this.scope.register([], "ArrowRight", () => {
+          this.move(1);
+          return false;
+        });
+      }
+      onOpen() {
+        this.modalEl.addClass("dayline-lightbox");
+        this.renderPhoto();
+      }
+      onClose() {
+        this.revision++;
+        this.touchStart = void 0;
+        this.cancelDecode();
+        this.contentEl.empty();
+        this.release?.();
+      }
+      cancelDecode() {
+        if (!this.candidate) return;
+        this.candidate.onload = this.candidate.onerror = null;
+        this.candidate.removeAttribute("src");
+        this.candidate = void 0;
+      }
+      move(delta) {
+        const next = this.position + delta;
+        if (this.saving || next < 0 || next >= this.photos.length) return;
+        this.position = next;
+        this.renderPhoto();
+      }
+      renderPhoto() {
+        const revision = ++this.revision;
+        const photo = this.photos[this.position];
+        const { settings, mediaService } = this.plugin;
+        this.contentEl.empty();
+        this.cancelDecode();
+        if (!photo) return;
+        this.setTitle(formatMemoryDate(photo.date, settings));
+        this.titleEl.createSpan({ cls: "dayline-lightbox-position", text: " \xB7 " + String(this.position + 1) + " / " + String(this.photos.length), attr: { "aria-live": "polite" } });
+        const stage = this.contentEl.createDiv({ cls: "dayline-lightbox-stage" });
+        const image = stage.createEl("img", { attr: { alt: photo.title } });
+        const status = stage.createDiv({ cls: "dayline-lightbox-status", attr: { role: "status" } });
+        const navigation = stage.createDiv({ cls: "dayline-lightbox-nav" });
+        for (const [delta, key, icon] of [[-1, "previousPhoto", "chevron-left"], [1, "nextPhoto", "chevron-right"]]) {
+          const button = navigation.createEl("button", { attr: { type: "button", "aria-label": t(settings, key) } });
+          (0, import_obsidian8.setIcon)(button, icon);
+          button.disabled = !this.photos[this.position + delta];
+          button.onclick = () => this.move(delta);
+        }
+        this.touchStart = void 0;
+        stage.addEventListener("touchstart", (event) => {
+          this.touchStart = event.touches.length === 1 ? event.touches[0] : void 0;
+        }, { passive: true });
+        stage.addEventListener("touchcancel", () => {
+          this.touchStart = void 0;
+        });
+        stage.addEventListener("touchend", (event) => {
+          const start = this.touchStart;
+          this.touchStart = void 0;
+          const end = event.changedTouches[0];
+          if (!start || !end) return;
+          const horizontal = end.clientX - start.clientX;
+          if (Math.abs(horizontal) > Math.max(48, Math.abs(end.clientY - start.clientY))) this.move(horizontal > 0 ? -1 : 1);
+        }, { passive: true });
+        const footer = this.contentEl.createDiv({ cls: "dayline-lightbox-footer" });
+        const info = footer.createDiv({ cls: "dayline-lightbox-info" });
+        info.createEl("strong", { text: photo.title });
+        const exif = info.createDiv({ cls: "dayline-lightbox-exif" });
+        const actions = footer.createDiv({ cls: "dayline-modal-actions" });
+        const action = (icon) => {
+          const button = actions.createEl("button", { type: "button" });
+          (0, import_obsidian8.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), icon);
+          return button;
+        };
+        const cover = action("image");
+        const coverLabel = cover.createSpan();
+        const favorite = action("star");
+        const favoriteLabel = favorite.createSpan();
+        const open = action("book-open");
+        open.addClass("mod-cta");
+        open.createSpan({ text: t(settings, "openOriginalJournal") });
+        const syncActions = () => {
+          cover.disabled = photo.isCover;
+          coverLabel.setText(t(settings, photo.isCover ? "currentCover" : "setJournalCover"));
+          favorite.disabled = false;
+          favorite.setAttribute("aria-pressed", String(photo.isFavorite));
+          favorite.setAttribute("aria-label", t(settings, photo.isFavorite ? "unfavorite" : "favorite"));
+          favoriteLabel.setText(t(settings, photo.isFavorite ? "favorited" : "favorite"));
+        };
+        syncActions();
+        const mutate = async (write) => {
+          if (this.saving) return;
+          this.saving = cover.disabled = favorite.disabled = true;
+          try {
+            await write();
+          } catch {
+            new import_obsidian8.Notice(t(settings, "journalActionFailed"));
+          } finally {
+            this.saving = false;
+            if (this.revision === revision) syncActions();
+          }
+        };
+        cover.onclick = () => {
+          void mutate(async () => {
+            await this.plugin.setJournalCover(photo.entryPath, photo.attachment.link);
+            for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isCover = item.id === photo.id;
+          });
+        };
+        favorite.onclick = () => {
+          void mutate(async () => {
+            const value = await this.plugin.toggleJournalFavorite(photo.entryPath);
+            for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isFavorite = value;
+          });
+        };
+        open.onclick = () => {
+          this.close();
+          void this.plugin.openJournalPath(photo.entryPath).catch(() => new import_obsidian8.Notice(t(settings, "journalActionFailed")));
+        };
+        image.onerror = () => {
+          if (revision === this.revision) status.setText(t(settings, "photoUnavailable"));
+        };
+        image.onload = () => {
+          status.empty();
+        };
+        const preview = mediaService.loadCover(photo.attachment).catch(() => null);
+        void preview.then(async (coverResult) => {
+          if (revision !== this.revision) return;
+          if (coverResult?.url) image.src = coverResult.url;
+          const full = await mediaService.loadFullImage(photo.attachment).catch(() => null);
+          if (revision !== this.revision) return;
+          if (full && full !== coverResult?.url) {
+            const candidate = this.candidate = createEl("img");
+            candidate.onload = () => {
+              if (revision === this.revision) image.src = full;
+            };
+            candidate.onerror = () => {
+              if (!coverResult?.url && revision === this.revision) status.setText(t(settings, "photoUnavailable"));
+            };
+            candidate.src = full;
+          } else if (!coverResult?.url) status.setText(t(settings, "photoUnavailable"));
+        });
+        if (settings.showExif) void mediaService.getMetadata(photo.attachment).then((metadata) => {
+          if (this.revision !== revision || !settings.showExif) return;
+          const fields = formatMediaMetadataForDisplay(metadata) ?? [];
+          for (const field of fields) {
+            if (!settings.exifReverseGeocode && /gps|place/.test(field.key)) continue;
+            if (field.key === "exif_software" || field.key === "exif_date") continue;
+            const label = localize(getDisplayLanguage(settings), field.key);
+            exif.createSpan({ text: field.key === "exif_iso" ? "ISO " + field.value : field.value, attr: { title: label, "aria-label": label + " " + field.value } });
+          }
+        }).catch(() => void 0);
+      }
+    };
+  }
+});
+
+// src/random-memory-modal.ts
+var random_memory_modal_exports = {};
+__export(random_memory_modal_exports, {
+  RandomMemoryModal: () => RandomMemoryModal
+});
+var import_obsidian9, RandomMemoryModal;
+var init_random_memory_modal = __esm({
+  "src/random-memory-modal.ts"() {
+    "use strict";
+    import_obsidian9 = require("obsidian");
+    init_i18n();
+    init_journal_gallery();
+    init_on_this_day();
+    init_excerpt();
+    init_mood();
+    RandomMemoryModal = class extends import_obsidian9.Modal {
+      constructor(app, plugin, deck, today, release) {
+        super(app);
+        this.plugin = plugin;
+        this.deck = deck;
+        this.today = today;
+        this.release = release;
+        __publicField(this, "revision", 0);
+        this.scope.register([], "r", () => {
+          this.draw();
+          return false;
+        });
+        this.scope.register([], " ", () => {
+          this.draw();
+          return false;
+        });
+      }
+      onOpen() {
+        this.modalEl.addClass("dayline-memory");
+        this.setTitle(t(this.plugin.settings, "randomMemory"));
+        const icon = this.titleEl.createSpan({ attr: { "aria-hidden": "true" } });
+        (0, import_obsidian9.setIcon)(icon, "dices");
+        this.titleEl.prepend(icon);
+        this.draw();
+      }
+      onClose() {
+        this.revision++;
+        this.contentEl.empty();
+        this.release();
+      }
+      draw() {
+        const revision = ++this.revision;
+        const entry = this.deck.next();
+        const { settings, mediaService } = this.plugin;
+        this.contentEl.empty();
+        if (!entry) {
+          this.contentEl.createEl("p", { text: t(settings, "noRandomMemories") });
+          return;
+        }
+        const card = this.contentEl.createDiv({ cls: "dayline-memory-card" });
+        const meta = card.createDiv({ cls: "dayline-memory-meta" });
+        const days = Math.round((Date.parse(this.today) - Date.parse(entry.date)) / 864e5);
+        const unit = days >= 365 ? "year" : days >= 30 ? "month" : "day";
+        const relative = new Intl.RelativeTimeFormat(LOCALE_TAGS[getDisplayLanguage(settings)], { numeric: "auto" });
+        const amount = Math.floor(days / (unit === "year" ? 365 : unit === "month" ? 30 : 1));
+        if (entry.mood) meta.createSpan({ cls: "dayline-memory-mood" }).style.backgroundColor = getMoodColor(entry.mood.score);
+        meta.createEl("time", { text: formatMemoryDate(entry.date, settings), attr: { datetime: entry.date } });
+        meta.createSpan({ text: relative.format(-amount, unit) });
+        const photos = collectJournalPhotos(entry);
+        if (photos.length) {
+          const image = card.createEl("img", { cls: "dayline-memory-cover", attr: { alt: "" } });
+          image.onerror = () => image.remove();
+          void mediaService.loadFirstCover(photos.map((item) => item.attachment), photos.find((item) => item.isCover)?.attachment).then((cover) => {
+            if (revision !== this.revision) return;
+            if (cover?.url) image.src = cover.url;
+            else image.remove();
+          }).catch(() => {
+            if (revision === this.revision) image.remove();
+          });
+        }
+        const { title, body } = splitTitleFromBody(entry.searchText ?? entry.excerpt, entry.title, entry.date, entry.explicitTitle);
+        const excerpt = extractExcerpt(body);
+        if (title) card.createEl("h3", { text: title });
+        if (excerpt) card.createEl("p", { text: excerpt });
+        const actions = this.contentEl.createDiv({ cls: "dayline-modal-actions" });
+        const next = actions.createEl("button", { type: "button" });
+        (0, import_obsidian9.setIcon)(next.createSpan(), "shuffle");
+        next.createSpan({ text: t(settings, "nextMemory") });
+        next.onclick = () => {
+          this.draw();
+          this.contentEl.querySelector(".dayline-modal-actions button")?.focus();
+        };
+        const open = actions.createEl("button", { cls: "mod-cta", type: "button" });
+        (0, import_obsidian9.setIcon)(open.createSpan(), "book-open");
+        open.createSpan({ text: t(settings, "openOriginalJournal") });
+        open.onclick = () => {
+          this.close();
+          void this.plugin.openJournalPath(entry.path).catch(() => new import_obsidian9.Notice(t(settings, "journalActionFailed")));
+        };
+      }
+    };
+  }
+});
+
+// src/random-memory.ts
+var random_memory_exports = {};
+__export(random_memory_exports, {
+  RandomMemoryDeck: () => RandomMemoryDeck,
+  collectRandomMemoryCandidates: () => collectRandomMemoryCandidates
+});
+function collectRandomMemoryCandidates(entries, todayDate) {
+  return entries.filter((entry) => entry.date < todayDate && (entry.excerpt.trim() || journalEntryMatchesMediaFilter(entry, "image")));
+}
+var RandomMemoryDeck;
+var init_random_memory = __esm({
+  "src/random-memory.ts"() {
+    "use strict";
+    init_journal_timeline_filters();
+    RandomMemoryDeck = class {
+      constructor(entries, random = Math.random) {
+        this.entries = entries;
+        this.random = random;
+        __publicField(this, "queue", []);
+        __publicField(this, "previousPath");
+      }
+      next() {
+        if (!this.queue.length) {
+          this.queue = [...this.entries];
+          for (let index = this.queue.length - 1; index > 0; index--) {
+            const swap = Math.floor(this.random() * (index + 1));
+            [this.queue[index], this.queue[swap]] = [this.queue[swap], this.queue[index]];
+          }
+          const last2 = this.queue.length - 1;
+          if (last2 > 0 && this.queue[last2].path === this.previousPath) {
+            const swap = Math.floor(this.random() * last2);
+            [this.queue[last2], this.queue[swap]] = [this.queue[swap], this.queue[last2]];
+          }
+        }
+        const entry = this.queue.pop();
+        this.previousPath = entry?.path;
+        return entry;
       }
     };
   }
@@ -36988,9 +37987,9 @@ var init_mobile_diagnostics = __esm({
 });
 
 // src/plugin.ts
-var { Plugin, ItemView: ItemView2, TFile: TFile3, Notice: Notice5, Modal: Modal3, Menu, setIcon: setIcon6, Platform, normalizePath } = require("obsidian");
+var { Plugin, ItemView: ItemView2, TFile: TFile3, Notice: Notice8, Modal: Modal5, Menu: Menu2, setIcon: setIcon8, Platform, normalizePath } = require("obsidian");
 var { PLUGIN_ID: PLUGIN_ID3, LEGACY_PLUGIN_IDS: LEGACY_PLUGIN_IDS2 } = (init_plugin_identity(), __toCommonJS(plugin_identity_exports));
-var { JournalIndex: JournalIndex2, startJournalIndexLoad: startJournalIndexLoad2, waitForJournalIndexStartup: waitForJournalIndexStartup2 } = (init_journal_index(), __toCommonJS(journal_index_exports));
+var { JournalIndex: JournalIndex2, asBoolean: asBoolean2, startJournalIndexLoad: startJournalIndexLoad2, waitForJournalIndexStartup: waitForJournalIndexStartup2 } = (init_journal_index(), __toCommonJS(journal_index_exports));
 var { subscribeJournalMetadataRefresh: subscribeJournalMetadataRefresh2 } = (init_journal_metadata_refresh(), __toCommonJS(journal_metadata_refresh_exports));
 var { MoodStore: MoodStore2 } = (init_mood_store(), __toCommonJS(mood_store_exports));
 var { MoodPickerModal: MoodPickerModal2, MoodRecoveryModal: MoodRecoveryModal2 } = (init_mood_picker_modal(), __toCommonJS(mood_picker_modal_exports));
@@ -37047,6 +38046,12 @@ var { formatDateParts: formatDateParts2, getClockPartsInTimeZone: getClockPartsI
 var { parseDailyNotePath: parseDailyNotePath2, resolveDailyNoteConfig: resolveDailyNoteConfig2, resolveDailyNotePath: resolveDailyNotePath2, resolveDailyNoteTarget: resolveDailyNoteTarget2 } = (init_daily_note(), __toCommonJS(daily_note_exports));
 var { ThumbnailService: ThumbnailService2, collectHeicAttachments: collectHeicAttachments2 } = (init_thumbnail_service(), __toCommonJS(thumbnail_service_exports));
 var { MediaService: MediaService2, formatMediaMetadataForDisplay: formatMediaMetadataForDisplay2 } = (init_media_service(), __toCommonJS(media_service_exports));
+var { MediaLightboxModal: MediaLightboxModal2 } = (init_media_lightbox_modal(), __toCommonJS(media_lightbox_modal_exports));
+var { RandomMemoryModal: RandomMemoryModal2 } = (init_random_memory_modal(), __toCommonJS(random_memory_modal_exports));
+var { RandomMemoryDeck: RandomMemoryDeck2, collectRandomMemoryCandidates: collectRandomMemoryCandidates2 } = (init_random_memory(), __toCommonJS(random_memory_exports));
+var { collectJournalPhotos: collectJournalPhotos2 } = (init_journal_gallery(), __toCommonJS(journal_gallery_exports));
+var { buildCalendarCellMenuSpec: buildCalendarCellMenuSpec2 } = (init_context_menu_actions(), __toCommonJS(context_menu_actions_exports));
+var { populateJournalMenu: populateJournalMenu2 } = (init_journal_menu(), __toCommonJS(journal_menu_exports));
 var { aggregateCalendarDays: aggregateCalendarDays2, withWeatherOnlyDays: withWeatherOnlyDays2 } = (init_calendar_summary(), __toCommonJS(calendar_summary_exports));
 var { cachedMonthsReferencingMedia: cachedMonthsReferencingMedia2 } = (init_calendar_media_refresh(), __toCommonJS(calendar_media_refresh_exports));
 var { MEDIA_EXTENSIONS: MEDIA_EXTENSIONS2, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, classifyMediaLink: classifyMediaLink2, createMediaAttachment: createMediaAttachment2, normalizeMediaLink: normalizeMediaLink2 } = (init_media_links(), __toCommonJS(media_links_exports));
@@ -37177,6 +38182,7 @@ function _mergeCacheByKey(diskValue, localValue) {
 }
 var DaylinePlugin = class extends Plugin {
   async onload() {
+    this._unloading = false;
     this._dataWriteQueue = Promise.resolve();
     this._journalWriteQueue = new SerialTaskQueue2();
     this._weatherSaveTimer = null;
@@ -37309,6 +38315,16 @@ var DaylinePlugin = class extends Plugin {
         name: t2(this.settings, "openTimelineCommand"),
         callback: () => this.activateTimeline()
       }),
+      openPhotoGallery: this.addCommand({
+        id: "open-photo-gallery",
+        name: t2(this.settings, "openPhotoGallery"),
+        callback: () => this.openTimelineGallery()
+      }),
+      randomMemory: this.addCommand({
+        id: "open-random-memory",
+        name: t2(this.settings, "randomMemory"),
+        callback: () => this.openRandomMemory()
+      }),
       newDailyCommand: this.addCommand({
         id: "new-daily-note",
         name: t2(this.settings, "newDailyCommand"),
@@ -37398,6 +38414,9 @@ var DaylinePlugin = class extends Plugin {
   }
   /** Remove all note overlays and clear state on unload. */
   async onunload() {
+    this._unloading = true;
+    this.randomMemoryModal?.close();
+    this.lightboxModal?.close();
     window.clearTimeout(this._weatherSaveTimer);
     window.clearTimeout(this._weatherCleanupTimer);
     window.clearTimeout(this._geocoderSaveTimer);
@@ -37455,7 +38474,7 @@ var DaylinePlugin = class extends Plugin {
     }
   }
   _showDaylineMenu(event) {
-    const menu = new Menu();
+    const menu = new Menu2();
     menu.addItem((item) => item.setTitle(t2(this.settings, "calendarTitle")).setIcon("calendar-days").setChecked(this.viewVisibilityController.isOpen("calendar")).onClick(() => {
       this.viewVisibilityController.toggle("calendar").then(() => this._syncDaylineRibbon()).catch((error) => console.warn("[Dayline] Calendar visibility toggle failed:", error?.message || error));
     }));
@@ -37511,10 +38530,10 @@ var DaylinePlugin = class extends Plugin {
       } else {
         throw new Error("clipboard is unavailable");
       }
-      new Notice5(t2(this.settings, "diagnosticsCopied"));
+      new Notice8(t2(this.settings, "diagnosticsCopied"));
     } catch (error) {
       console.warn("[Dayline] Could not copy mobile diagnostics:", error?.message || error);
-      new Notice5(t2(this.settings, "diagnosticsCopyFailed"));
+      new Notice8(t2(this.settings, "diagnosticsCopyFailed"));
     }
   }
   _removeCapabilityClasses() {
@@ -37711,7 +38730,7 @@ var DaylinePlugin = class extends Plugin {
     } catch (error) {
       this._recordMobileDiagnostic("mobile-view-open-failed");
       console.warn("[Dayline] Failed to open mobile Dayline:", error?.message || error);
-      new Notice5(t2(this.settings, "openNoteFailed", { error: error?.message || error }));
+      new Notice8(t2(this.settings, "openNoteFailed", { error: error?.message || error }));
       return false;
     }
   }
@@ -37724,6 +38743,54 @@ var DaylinePlugin = class extends Plugin {
     const opened = await this.activateTimeline();
     if (!opened) return;
     this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW2)[0]?.view?.setDateFilter?.(date);
+  }
+  async openTimelineGallery() {
+    const open = (leaf) => {
+      const view = leaf?.view;
+      view?.setViewMode?.("gallery");
+    };
+    if (this._usesPhoneDaylineMode()) {
+      await this._activateMobileMode("timeline", ({ leaf }) => open(leaf));
+    } else if (await this.activateTimeline()) {
+      open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW2)[0]);
+    }
+  }
+  async openRandomMemory() {
+    try {
+      await this.ensureJournalIndexReady();
+      if (this.randomMemoryModal || this._unloading) return;
+      const today = _daylineDate(this.settings);
+      const deck = new RandomMemoryDeck2(collectRandomMemoryCandidates2(this.journalIndex.getEntries(), today));
+      this.randomMemoryModal = new RandomMemoryModal2(this.app, this, deck, today, () => {
+        this.randomMemoryModal = null;
+      });
+      this.randomMemoryModal.open();
+    } catch {
+      this.randomMemoryModal = null;
+      new Notice8(t2(this.settings, "journalActionFailed"));
+    }
+  }
+  openPhotoLightbox(photos, position2 = 0) {
+    if (!photos.length) return;
+    this.lightboxModal?.close();
+    this.lightboxModal = new MediaLightboxModal2(this.app, this, photos, position2, () => {
+      this.lightboxModal = null;
+    });
+    try {
+      this.lightboxModal.open();
+    } catch {
+      this.lightboxModal = null;
+      new Notice8(t2(this.settings, "journalActionFailed"));
+    }
+  }
+  openJournalPhotoLightbox(entry) {
+    const photos = collectJournalPhotos2(entry);
+    this.openPhotoLightbox(photos, photos.findIndex((photo) => photo.isCover));
+  }
+  async openJournalPath(path) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile3)) throw new Error("Journal unavailable");
+    await this.openJournalFile(file);
   }
   async openJournalFile(file) {
     const workspace = this.app.workspace;
@@ -37755,7 +38822,7 @@ var DaylinePlugin = class extends Plugin {
       await this.journalIndex.refreshFile(file.path, this.settings);
     } catch (error) {
       console.warn("[Dayline] Create daily note failed:", error?.message || error);
-      new Notice5(t2(this.settings, "createNoteFailed", { error: error?.message || error }));
+      new Notice8(t2(this.settings, "createNoteFailed", { error: error?.message || error }));
     }
   }
   /* ============================================================
@@ -38114,23 +39181,51 @@ var DaylinePlugin = class extends Plugin {
     const activeIsJournal = activeFile?.extension === "md" && sources.some((source) => source.dailyNoteConfig ? parseDailyNotePath2(source.dailyNoteConfig, activeFile.path) : isPathInFolder2(activeFile.path, source.path));
     const path = activeIsJournal ? activeFile.path : resolveDailyNotePath2(this.app, this.settings, _daylineDate(this.settings));
     if (!path) {
-      new Notice5(t2(this.settings, "sourceDailyUnavailable"));
+      new Notice8(t2(this.settings, "sourceDailyUnavailable"));
       return;
     }
     void this.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
   }
-  async saveJournalTitle(path, title) {
+  async updateJournalFrontmatter(path, update) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile3)) throw new Error(`Journal file not found: ${path}`);
+    if (!(file instanceof TFile3) || file.extension !== "md") throw new Error(`Journal file not found: ${path}`);
     const sources = this.journalIndex.resolveSources(this.settings);
-    const isJournal = sources.some((source) => source.dailyNoteConfig ? parseDailyNotePath2(source.dailyNoteConfig, path) : isPathInFolder2(path, source.path));
+    const isJournal = sources.some((source) => source.enabled !== false && (source.dailyNoteConfig ? parseDailyNotePath2(source.dailyNoteConfig, file.path) : isPathInFolder2(file.path, source.path)));
     if (!isJournal) throw new Error(`Not a journal file: ${path}`);
-    await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+    await this.app.fileManager.processFrontMatter(file, update);
+    await this.journalIndex.refreshFile(file.path, this.settings);
+  }
+  async toggleJournalFavorite(path) {
+    let favorite = false;
+    await this.updateJournalFrontmatter(path, (frontmatter) => {
+      const keys = Object.keys(frontmatter).filter((key) => ["favorite", "starred", "pinned"].includes(key.toLowerCase()));
+      favorite = !keys.some((key) => asBoolean2(frontmatter[key]));
+      if (favorite) {
+        for (const key of keys) if (key.toLowerCase() === "favorite") delete frontmatter[key];
+        frontmatter.favorite = true;
+      } else {
+        for (const key of keys) {
+          if (key.toLowerCase() === "favorite" || asBoolean2(frontmatter[key])) delete frontmatter[key];
+        }
+      }
+    });
+    return favorite;
+  }
+  async setJournalCover(path, attachmentLink) {
+    const raw = attachmentLink.trim();
+    const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, "");
+    if (createMediaAttachment2(link, path)?.kind !== "image") throw new Error("Invalid journal cover");
+    await this.updateJournalFrontmatter(path, (frontmatter) => {
+      for (const key of Object.keys(frontmatter)) if (key !== "cover" && key.toLowerCase() === "cover") delete frontmatter[key];
+      frontmatter.cover = link;
+    });
+  }
+  async saveJournalTitle(path, title) {
+    await this.updateJournalFrontmatter(path, (frontmatter) => {
       const value = String(title || "").trim();
       if (value) frontmatter.title = value;
       else delete frontmatter.title;
     });
-    await this.journalIndex.refreshFile(file.path, this.settings);
   }
   /**
    * Ensure the file behind a mood edit exists. A journal path that is exactly
@@ -38164,7 +39259,7 @@ var DaylinePlugin = class extends Plugin {
    */
   _warnIfMoodStoreReadOnly() {
     if (!this._moodStoreIsReadOnly()) return false;
-    new Notice5(t2(this.settings, "moodMetadataReadOnly"));
+    new Notice8(t2(this.settings, "moodMetadataReadOnly"));
     return true;
   }
   /**
@@ -38211,7 +39306,7 @@ var DaylinePlugin = class extends Plugin {
         const file = await this._ensureMoodJournalFile(targetPath);
         await this.moodStore.set(file.path, score, labels, this.settings, note);
         await this.journalIndex.refreshFile(file.path, this.settings);
-        new Notice5(`${t2(this.settings, "moodSaved")}: ${file.path}`);
+        new Notice8(`${t2(this.settings, "moodSaved")}: ${file.path}`);
       }
     });
     modal.open();
@@ -38237,11 +39332,11 @@ ${path}`)) return false;
       const deleted = await this.moodStore.deleteRecord(path, true, visibleMood);
       if (!deleted) return false;
       await this.journalIndex.refreshFile(path, this.settings);
-      new Notice5(t2(this.settings, "moodDeleted"));
+      new Notice8(t2(this.settings, "moodDeleted"));
       return true;
     } catch (error) {
       console.warn("[Dayline] Delete mood failed:", error?.message || error);
-      new Notice5(t2(this.settings, "moodDeleteFailed", { error: error?.message || error }));
+      new Notice8(t2(this.settings, "moodDeleteFailed", { error: error?.message || error }));
       return false;
     }
   }
@@ -38251,9 +39346,9 @@ ${path}`)) return false;
       const content = format === "csv" ? serializeMoodCsv2(metadata) : serializeMoodJson2(metadata);
       const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       const path = await saveMoodExport2(this.app, content, `dayline-moods-${stamp}.${format === "csv" ? "csv" : "json"}`);
-      new Notice5(t2(this.settings, "moodExported", { path }));
+      new Notice8(t2(this.settings, "moodExported", { path }));
     } catch (error) {
-      new Notice5(t2(this.settings, "moodExportFailed", { error: error?.message || error }));
+      new Notice8(t2(this.settings, "moodExportFailed", { error: error?.message || error }));
     }
   }
   refreshJournalViews() {
@@ -38274,7 +39369,7 @@ ${path}`)) return false;
     if (!(clock.hour >= reminderHour)) return;
     if (this._hasJournalEntryForDate(date)) return;
     this._lastReminderDate = date;
-    new Notice5(t2(this.settings, "dailyReminder"));
+    new Notice8(t2(this.settings, "dailyReminder"));
   }
   /**
    * Whether the day's journal already exists. The phone index is built lazily,
@@ -38439,7 +39534,7 @@ ${path}`)) return false;
       await this._journalWriteQueue.add(() => this.moodStore.rename(oldPath, file.path));
     } catch (error) {
       console.warn("[Dayline] rename mood metadata failed:", error?.message || error);
-      new Notice5(t2(this.settings, "moodMetadataRenameFailed", { error: error?.message || error }));
+      new Notice8(t2(this.settings, "moodMetadataRenameFailed", { error: error?.message || error }));
       return;
     }
     this.journalIndex.renameFile(oldPath, file.path);
@@ -38582,7 +39677,7 @@ ${path}`)) return false;
     return this._journalWriteQueue.add(task).catch((error) => {
       console.warn(`[Dayline] ${label} failed:`, error?.message || error);
       const detail = error?.message || error;
-      new Notice5(formatNotice ? formatNotice(detail) : `${label}: ${detail}`);
+      new Notice8(formatNotice ? formatNotice(detail) : `${label}: ${detail}`);
     });
   }
   /** Remove all overlay elements from markdown view containers. */
@@ -38616,7 +39711,7 @@ ${path}`)) return false;
     const calendarLeaf = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0];
     const provider = calendarLeaf?.view?._otdProvider;
     if (!provider) {
-      new Notice5(t2(this.settings, "calendarViewRequired"));
+      new Notice8(t2(this.settings, "calendarViewRequired"));
       return;
     }
     const token = ++this._otdRequestToken;
@@ -38625,7 +39720,7 @@ ${path}`)) return false;
       new OnThisDayModal2(this.app, this, provider, month, day, entries).open();
     }).catch((err) => {
       console.warn("[Dayline] On This Day load failed:", err?.message || err);
-      new Notice5(t2(this.settings, "onThisDayLoadFailed", { error: err?.message || err }));
+      new Notice8(t2(this.settings, "onThisDayLoadFailed", { error: err?.message || err }));
     });
   }
   /* ----- Shared EXIF Tooltip (used by calendar view + note-image hover) ----- */
@@ -38975,7 +40070,7 @@ ${path}`)) return false;
   async refreshActiveWeather() {
     const calendar = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0]?.view;
     if (!calendar) {
-      new Notice5(t2(this.settings, "calendarViewRequired"));
+      new Notice8(t2(this.settings, "calendarViewRequired"));
       return;
     }
     try {
@@ -38992,7 +40087,7 @@ ${path}`)) return false;
   setActiveDateWeatherTemperature() {
     const calendar = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0]?.view;
     if (!calendar) {
-      new Notice5(t2(this.settings, "calendarViewRequired"));
+      new Notice8(t2(this.settings, "calendarViewRequired"));
       return;
     }
     calendar.openTemperatureEditor(calendar.activeDate || _daylineDate(this.settings));
@@ -39015,7 +40110,7 @@ ${path}`)) return false;
       leaf = workspace.getLeftLeaf(false);
     }
     if (!leaf) {
-      new Notice5(t2(this.settings, "calendarLeafCreateFailed"));
+      new Notice8(t2(this.settings, "calendarLeafCreateFailed"));
       return;
     }
     await leaf.setViewState({ type: VIEW_TYPE2, active: true });
@@ -39109,7 +40204,7 @@ var CalendarView = class extends ItemView2 {
       },
       groupLabel: t2(this.plugin.settings, "daylineViewGroupLabel"),
       onSelect: (mode) => mode === "timeline" ? this.plugin.activateTimeline() : this.plugin.activateView(),
-      setIcon: setIcon6
+      setIcon: setIcon8
     });
   }
   /* ----- Lifecycle ----- */
@@ -39159,7 +40254,7 @@ var CalendarView = class extends ItemView2 {
         refresh.catch((error) => {
           console.warn("[Dayline] Initial calendar month load failed:", error?.message || error);
           this.monthCache.delete(this._monthKey(this.displayMonth));
-          new Notice5(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+          new Notice8(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
         });
       },
       (error) => {
@@ -39292,7 +40387,7 @@ var CalendarView = class extends ItemView2 {
         } catch (error) {
           console.warn("[Dayline] Calendar image refresh failed:", error?.message || error);
           this.monthCache.delete(this._monthKey(this.displayMonth));
-          new Notice5(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+          new Notice8(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
         }
       })();
     }, 300);
@@ -39347,7 +40442,7 @@ var CalendarView = class extends ItemView2 {
         this._syncOnThisDayHeaderBadge();
       }).catch((error) => {
         console.warn("[Dayline] On This Day index refresh failed:", error?.message || error);
-        new Notice5(t2(this.plugin.settings, "onThisDayLoadFailed", { error: error?.message || error }));
+        new Notice8(t2(this.plugin.settings, "onThisDayLoadFailed", { error: error?.message || error }));
       });
     }
   }
@@ -39538,7 +40633,7 @@ var CalendarView = class extends ItemView2 {
       cls: "cal-nav cal-icon-button",
       attr: { type: "button", "data-calendar-focus": "previous", "aria-label": t2(this.plugin.settings, "previousMonth"), title: t2(this.plugin.settings, "previousMonth") }
     });
-    setIcon6(prevBtn, "chevron-left");
+    setIcon8(prevBtn, "chevron-left");
     prevBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       prevBtn.focus({ preventScroll: true });
@@ -39548,7 +40643,7 @@ var CalendarView = class extends ItemView2 {
       cls: "cal-nav cal-icon-button",
       attr: { type: "button", "data-calendar-focus": "next", "aria-label": t2(this.plugin.settings, "nextMonth"), title: t2(this.plugin.settings, "nextMonth") }
     });
-    setIcon6(nextBtn, "chevron-right");
+    setIcon8(nextBtn, "chevron-right");
     nextBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       nextBtn.focus({ preventScroll: true });
@@ -39561,7 +40656,7 @@ var CalendarView = class extends ItemView2 {
         cls: "cal-icon-button cal-today-button",
         attr: { type: "button", "data-calendar-focus": "today", "aria-label": t2(this.plugin.settings, "today"), title: t2(this.plugin.settings, "today") }
       });
-      setIcon6(todayBtn, "calendar-check");
+      setIcon8(todayBtn, "calendar-check");
       todayBtn.addEventListener("click", (event) => {
         event.stopPropagation();
         todayBtn.focus({ preventScroll: true });
@@ -39670,7 +40765,14 @@ var CalendarView = class extends ItemView2 {
         };
       }
       const numberOptions = { cls: "cal-day-num", text: String(d) };
-      const fingerprint = cover ? null : JSON.stringify([cellOptions, countOptions, badgeOptions, moodOptions, numberOptions]);
+      const fingerprint = cover ? null : JSON.stringify([
+        cellOptions,
+        countOptions,
+        badgeOptions,
+        moodOptions,
+        numberOptions,
+        dateEntry.entries?.map((entry) => [entry.favorite, entry.cover])
+      ]);
       const previous = previousCells?.get(dateStr);
       if (fingerprint && previous?.fingerprint === fingerprint && previous.cell !== focusedCell) {
         grid.appendChild(previous.cell);
@@ -39750,6 +40852,31 @@ var CalendarView = class extends ItemView2 {
     };
     const controller = new grid.ownerDocument.defaultView.AbortController();
     const { signal } = controller;
+    grid.addEventListener("contextmenu", (event) => {
+      if (this.plugin.capabilities?.isMobile) return;
+      const cell = cellOf(event.target);
+      const date = cell?.dataset.calendarFocus?.slice(4);
+      const painted = this._gridCells.get(date);
+      if (!painted || painted.cell !== cell) return;
+      const summary = painted.dateEntry;
+      const entry = summary.entries.find((item) => item.path === summary.primaryEntryPath) ?? summary.entries[0];
+      const actions = buildCalendarCellMenuSpec2(summary, date);
+      event.preventDefault();
+      const menu = new Menu2();
+      populateJournalMenu2(menu, this.plugin.settings, actions, {
+        open: () => this._openGridCell(painted.cell),
+        createNote: () => this.plugin.createDailyNoteForDate(date).then((file) => this.plugin.openJournalFile(file)),
+        mood: () => {
+          const path = entry?.path || resolveDailyNotePath2(this.app, this.plugin.settings, date);
+          if (path) return this.plugin.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
+          new Notice8(t2(this.plugin.settings, "sourceDailyUnavailable"));
+        },
+        toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path),
+        chooseCover: () => this.plugin.openJournalPhotoLightbox(entry),
+        viewInTimeline: () => this.plugin.openTimelineForDate(date)
+      });
+      menu.showAtMouseEvent(event);
+    }, { signal });
     grid.addEventListener("pointerdown", (event) => {
       if (event.target?.closest?.(".cal-mood-button")) event.stopPropagation();
     }, { signal });
@@ -39812,7 +40939,7 @@ var CalendarView = class extends ItemView2 {
       cls: "cal-icon-button cal-jump-apply",
       attr: { type: "button", "data-calendar-focus": "jump-apply", "aria-label": t2(this.plugin.settings, "apply"), title: t2(this.plugin.settings, "apply") }
     });
-    setIcon6(apply, "check");
+    setIcon8(apply, "check");
     const applyJump = () => {
       apply.focus({ preventScroll: true });
       const nextYear = Math.max(1, Math.min(9999, Number.parseInt(yearInput.value, 10) || this.displayMonth.getFullYear()));
@@ -39843,7 +40970,7 @@ var CalendarView = class extends ItemView2 {
     return this.buildMonthCache(targetMonth).then(() => this.render()).catch((error) => {
       console.warn("[Dayline] Calendar month jump failed:", error?.message || error);
       this.monthCache.delete(this._monthKey(targetMonth));
-      new Notice5(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+      new Notice8(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
     });
   }
   /* ----- EXIF Tooltip (delegates to plugin) ----- */
@@ -39945,7 +41072,7 @@ var CalendarView = class extends ItemView2 {
         title: t2(this.plugin.settings, "weatherEditTemperature")
       }
     });
-    setIcon6(editBtn, "pencil");
+    setIcon8(editBtn, "pencil");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openTemperatureEditor(cardDate);
@@ -39960,7 +41087,7 @@ var CalendarView = class extends ItemView2 {
       cls: "cal-weather-refresh",
       attr: { "aria-label": _l(lang, "refresh"), title: _l(lang, "refresh") }
     });
-    setIcon6(refreshBtn, "refresh-cw");
+    setIcon8(refreshBtn, "refresh-cw");
     refreshBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this._performRefresh(cardDate, refreshBtn).catch((err) => {
@@ -40007,7 +41134,7 @@ var CalendarView = class extends ItemView2 {
         title: label
       }
     });
-    setIcon6(btn, "history");
+    setIcon8(btn, "history");
     const mmdd = dateStr.slice(5);
     if (this._otdDotCache?.has(mmdd)) {
       btn.createDiv({ cls: "cal-otd-header-badge", attr: { "aria-hidden": "true" } });
@@ -40047,7 +41174,7 @@ var CalendarView = class extends ItemView2 {
     });
     const photo = strip.querySelector(".cal-otd-strip-photo");
     const chevron = strip.querySelector(".cal-otd-strip-chevron");
-    if (chevron) setIcon6(chevron, "chevron-right");
+    if (chevron) setIcon8(chevron, "chevron-right");
     if (photo && preview.image) {
       const notePath = preview.imageNotePath || resolveDailyNotePath2(this.app, this.plugin.settings, preview.imageDateStr || dateStr);
       this.plugin.thumbnailService?.load(preview.image, notePath).then((result) => {
@@ -40055,7 +41182,7 @@ var CalendarView = class extends ItemView2 {
       }).catch((error) => console.warn("[Dayline] On This Day thumbnail load failed:", error?.message || error));
     } else if (photo) {
       photo.classList.add("is-empty");
-      setIcon6(photo, "history");
+      setIcon8(photo, "history");
     }
     this._bindOnThisDayOpener(strip, dateStr);
   }
@@ -40250,10 +41377,10 @@ var CalendarView = class extends ItemView2 {
       onSubmit: (celsius, time) => {
         if (celsius == null) {
           this.weather.setManualTemperature(targetDate, null);
-          new Notice5(t2(settings, "weatherTemperatureCleared", { date: targetDate }));
+          new Notice8(t2(settings, "weatherTemperatureCleared", { date: targetDate }));
         } else {
           this.weather.setManualTemperature(targetDate, celsius, time);
-          new Notice5(t2(settings, "weatherTemperatureSaved", { date: targetDate }));
+          new Notice8(t2(settings, "weatherTemperatureSaved", { date: targetDate }));
         }
         this.render();
         this._syncNoteOverlays();
@@ -40313,9 +41440,9 @@ var CalendarView = class extends ItemView2 {
       this.render();
       const lang = getDisplayLanguage2(this.plugin.settings);
       if (snap) {
-        new Notice5(_l(lang, "weatherUpdated", dateStr));
+        new Notice8(_l(lang, "weatherUpdated", dateStr));
       } else {
-        new Notice5(_l(lang, "noDataFor", dateStr));
+        new Notice8(_l(lang, "noDataFor", dateStr));
       }
     } catch (err) {
       if (isCurrent()) {
@@ -40323,7 +41450,7 @@ var CalendarView = class extends ItemView2 {
         this._weatherLoading = false;
         this._updateWeatherCardUI();
         const lang = getDisplayLanguage2(this.plugin.settings);
-        new Notice5(_l(lang, "refreshFailed", err.message || t2(this.plugin.settings, "unknownError")));
+        new Notice8(_l(lang, "refreshFailed", err.message || t2(this.plugin.settings, "unknownError")));
       } else {
         abandonLoadingState();
       }
@@ -40393,7 +41520,7 @@ var CalendarView = class extends ItemView2 {
     return this.buildMonthCache(newMonth).then(() => this.render()).catch((error) => {
       console.warn("[Dayline] Calendar month load failed:", error?.message || error);
       this.monthCache.delete(this._monthKey(newMonth));
-      new Notice5(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+      new Notice8(t2(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
     });
   }
   /** Move keyboard focus `step` days from `dateStr`, turning the month when the target leaves it. */
@@ -40419,7 +41546,7 @@ var CalendarView = class extends ItemView2 {
       return current?.date === dateStr ? current : entry;
     }).sort((a, b) => Number(b.path === primaryPath) - Number(a.path === primaryPath));
     const doc = cell.ownerDocument || document;
-    const menu = new Menu();
+    const menu = new Menu2();
     for (const entry of entries) {
       const mood = this.plugin.moodStore?.get(entry.path) || entry.mood;
       const name = entry.title || String(entry.path).split("/").pop().replace(/\.md$/i, "");
@@ -40437,7 +41564,7 @@ var CalendarView = class extends ItemView2 {
       try {
         path = resolveDailyNoteTarget2(this.app, this.plugin.settings, dateStr).path;
       } catch (error) {
-        new Notice5(t2(this.plugin.settings, error.message));
+        new Notice8(t2(this.plugin.settings, error.message));
         return;
       }
     }
@@ -40449,7 +41576,7 @@ var CalendarView = class extends ItemView2 {
         this._triggerWeatherAfterOpen(dateStr);
       }).catch((error) => {
         console.warn("[Dayline] Open note failed:", error?.message || error);
-        new Notice5(t2(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+        new Notice8(t2(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
       });
     };
     if (file instanceof TFile3) {
@@ -40461,7 +41588,7 @@ var CalendarView = class extends ItemView2 {
           window.setTimeout(() => this._triggerWeatherAfterOpen(dateStr), 500);
         }).catch((error) => {
           console.warn("[Dayline] Create daily note failed:", error?.message || error);
-          new Notice5(t2(this.plugin.settings, "createNoteFailed", { error: error?.message || error }));
+          new Notice8(t2(this.plugin.settings, "createNoteFailed", { error: error?.message || error }));
         });
       }).open();
     }
@@ -40795,7 +41922,7 @@ var CalendarView = class extends ItemView2 {
     button.type = "button";
     button.setAttribute("aria-label", t2(this.plugin.settings, "mediaMetadata"));
     button.title = t2(this.plugin.settings, "mediaMetadata");
-    setIcon6(button, "info");
+    setIcon8(button, "info");
     const onPointerDown = (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -40958,7 +42085,7 @@ var CalendarView = class extends ItemView2 {
       cls: "cal-overlay-edit-temp",
       attr: { "aria-label": editLabel, title: editLabel }
     });
-    setIcon6(editBtn, "pencil");
+    setIcon8(editBtn, "pencil");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openTemperatureEditor(dateStr, snap);
@@ -40968,7 +42095,7 @@ var CalendarView = class extends ItemView2 {
       cls: "cal-overlay-refresh",
       attr: { "aria-label": refreshLabel, title: refreshLabel }
     });
-    setIcon6(refreshBtn, "refresh-cw");
+    setIcon8(refreshBtn, "refresh-cw");
     refreshBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this._performOverlayRefresh(dateStr, refreshBtn, overlay).catch((err) => {
@@ -41090,16 +42217,16 @@ var CalendarView = class extends ItemView2 {
     const missingDates = dateStrs.filter((date) => !this.weather.hasCachedSnapshot(date));
     const lang = getDisplayLanguage2(this.plugin.settings);
     if (missingDates.length === 0) {
-      new Notice5(_l(lang, "s_backfillAllDone"));
+      new Notice8(_l(lang, "s_backfillAllDone"));
       return;
     }
-    new Notice5(_l(lang, "s_backfillStarted", missingDates.length));
+    new Notice8(_l(lang, "s_backfillStarted", missingDates.length));
     await this.weather.bulkBackfill(missingDates, (done, total) => {
       if (done % 5 === 0 || done === total) {
-        new Notice5(_l(lang, "s_backfillProgress", done, total));
+        new Notice8(_l(lang, "s_backfillProgress", done, total));
       }
     });
-    new Notice5(_l(lang, "s_backfillDone", missingDates.length));
+    new Notice8(_l(lang, "s_backfillDone", missingDates.length));
     this.render();
   }
 };
@@ -41126,7 +42253,7 @@ var MobileDaylineView = class extends ItemView2 {
       this.redirectTimer = null;
       this.plugin._redirectLegacyMobileDaylineLeaf(this.leaf).catch((error) => {
         console.warn("[Dayline] Could not migrate legacy mobile view:", error?.message || error);
-        new Notice5(t2(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+        new Notice8(t2(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
       }).finally(() => {
         this.redirecting = false;
       });
@@ -41137,7 +42264,7 @@ var MobileDaylineView = class extends ItemView2 {
     this.redirectTimer = null;
   }
 };
-var CreateNoteModal = class extends Modal3 {
+var CreateNoteModal = class extends Modal5 {
   constructor(app, settings, dateStr, onConfirm) {
     super(app);
     this.settings = settings;
