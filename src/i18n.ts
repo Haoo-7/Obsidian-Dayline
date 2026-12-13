@@ -3506,18 +3506,58 @@ export const LOCALE_TAGS: Record<DisplayLanguage, string> = {
   ru: 'ru-RU',
 };
 
+/**
+ * Intl objects are the most expensive thing these helpers construct: building a
+ * `DateTimeFormat` initializes an ICU formatter, which measures tens of
+ * microseconds against well under one for formatting with an existing one. The
+ * calendar and timeline build a fresh formatter per day cell and per card, so
+ * every construction site below goes through a per-key cache.
+ */
+function cachedFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const key = `${locale}\u0000${JSON.stringify(options)}`;
+  let formatter = cache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    cache.set(key, formatter);
+  }
+  return formatter;
+}
+
+const JOURNAL_DATE_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+const CALENDAR_MONTH_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+const WEEKDAY_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+const PLURAL_RULES = new Map<string, Intl.PluralRules>();
+
+let cachedIntlLocale: { resolved: boolean; value: string | undefined } = { resolved: false, value: undefined };
+
 function systemLocale(): string | undefined {
   const navigatorLocale = typeof navigator !== 'undefined' ? navigator.language : undefined;
   if (navigatorLocale) return navigatorLocale;
+  if (cachedIntlLocale.resolved) return cachedIntlLocale.value;
   try {
-    return new Intl.DateTimeFormat().resolvedOptions().locale;
+    cachedIntlLocale = { resolved: true, value: new Intl.DateTimeFormat().resolvedOptions().locale };
   } catch {
-    return undefined;
+    cachedIntlLocale = { resolved: true, value: undefined };
   }
+  return cachedIntlLocale.value;
 }
+
+// `t()` resolves the display language on every lookup, so the branch chain below
+// runs hundreds of times per render. The host locale is stable for a given
+// `navigator.language`, but the value is keyed rather than memoized outright
+// because a host can report a different locale later.
+const SYSTEM_DISPLAY_LANGUAGES = new Map<string, DisplayLanguage>();
 
 function resolveSystemDisplayLanguage(): DisplayLanguage {
   const locale = systemLocale()?.toLowerCase() || '';
+  const cached = SYSTEM_DISPLAY_LANGUAGES.get(locale);
+  if (cached) return cached;
+
+  let resolved: DisplayLanguage;
   if (
     locale === 'zh-tw' ||
     locale === 'zh-hk' ||
@@ -3525,17 +3565,28 @@ function resolveSystemDisplayLanguage(): DisplayLanguage {
     locale.startsWith('zh-tw') ||
     locale.startsWith('zh-hk')
   ) {
-    return 'zh-tw';
+    resolved = 'zh-tw';
+  } else if (locale.startsWith('zh')) {
+    resolved = 'zh';
+  } else if (locale.startsWith('ja')) {
+    resolved = 'ja';
+  } else if (locale.startsWith('ko')) {
+    resolved = 'ko';
+  } else if (locale.startsWith('fr')) {
+    resolved = 'fr';
+  } else if (locale.startsWith('de')) {
+    resolved = 'de';
+  } else if (locale.startsWith('es')) {
+    resolved = 'es';
+  } else if (locale.startsWith('ru')) {
+    resolved = 'ru';
+  } else if (locale.startsWith('en')) {
+    resolved = 'en';
+  } else {
+    resolved = locale ? 'en' : 'zh';
   }
-  if (locale.startsWith('zh')) return 'zh';
-  if (locale.startsWith('ja')) return 'ja';
-  if (locale.startsWith('ko')) return 'ko';
-  if (locale.startsWith('fr')) return 'fr';
-  if (locale.startsWith('de')) return 'de';
-  if (locale.startsWith('es')) return 'es';
-  if (locale.startsWith('ru')) return 'ru';
-  if (locale.startsWith('en')) return 'en';
-  return locale ? 'en' : 'zh';
+  SYSTEM_DISPLAY_LANGUAGES.set(locale, resolved);
+  return resolved;
 }
 
 export function normalizeDisplayLanguageSetting(settings: LanguageSettings = {}): DisplayLanguageSetting {
@@ -3575,7 +3626,13 @@ const PLURAL_KEY_SUFFIX: Record<Intl.LDMLPluralRule, string> = {
 /** Plural category for a count, falling back to the one-vs-many split. */
 function pluralCategory(lang: DisplayLanguage, count: number): Intl.LDMLPluralRule {
   try {
-    return new Intl.PluralRules(LOCALE_TAGS[lang] || LOCALE_TAGS.en).select(count);
+    const locale = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
+    let rules = PLURAL_RULES.get(locale);
+    if (!rules) {
+      rules = new Intl.PluralRules(locale);
+      PLURAL_RULES.set(locale, rules);
+    }
+    return rules.select(count);
   } catch {
     // Older embedded Chromium may not expose Intl.PluralRules.
     return count === 1 ? 'one' : 'other';
@@ -3604,7 +3661,12 @@ export function t(settings: LanguageSettings, key: string, values: Record<string
   const lang = getDisplayLanguage(settings);
   let value = selectString(lang, key, values);
   // `replaceAll`: a template may use the same placeholder more than once.
-  for (const [name, replacement] of Object.entries(values)) value = value.replaceAll(`{${name}}`, String(replacement));
+  // Iterating the keys avoids the pair array `Object.entries` allocates for
+  // every one of the hundreds of lookups a render performs.
+  for (const name in values) {
+    if (!Object.prototype.hasOwnProperty.call(values, name)) continue;
+    value = value.replaceAll(`{${name}}`, String(values[name]));
+  }
   return value;
 }
 
@@ -3621,24 +3683,28 @@ export function feelingLabel(settings: LanguageSettings, id: string): string {
 }
 
 export function formatJournalDate(date: string, settings: LanguageSettings): string {
-  const value = new Date(`${date}T12:00:00`);
+  // A journal date is a calendar day, not an instant. Building it at UTC noon
+  // and formatting in UTC keeps the weekday attached to the date the note is
+  // named after, whatever timezone the host is in — and keeps it correct when a
+  // formatter cached earlier was constructed under a different zone.
+  const value = new Date(`${date}T12:00:00Z`);
   const lang = getDisplayLanguage(settings);
   if (lang === 'zh') {
-    const parts = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', weekday: 'short' }).formatToParts(value);
+    const parts = cachedFormatter(JOURNAL_DATE_FORMATTERS, 'zh-CN', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'UTC' }).formatToParts(value);
     const month = parts.find((part) => part.type === 'month')?.value ?? '';
     const day = parts.find((part) => part.type === 'day')?.value ?? '';
     const weekday = (parts.find((part) => part.type === 'weekday')?.value ?? '').replace('周', '');
     return `${month}月${day}日 周${weekday}`;
   }
   if (lang === 'zh-tw') {
-    const parts = new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short' }).formatToParts(value);
+    const parts = cachedFormatter(JOURNAL_DATE_FORMATTERS, 'zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'UTC' }).formatToParts(value);
     const month = parts.find((part) => part.type === 'month')?.value ?? '';
     const day = parts.find((part) => part.type === 'day')?.value ?? '';
     const weekday = (parts.find((part) => part.type === 'weekday')?.value ?? '').replace(/^(?:星期|週)/, '');
     return `${month}月${day}日 週${weekday}`;
   }
   const localeTag = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
-  return new Intl.DateTimeFormat(localeTag, { month: 'short', day: 'numeric', weekday: 'short' }).format(value);
+  return cachedFormatter(JOURNAL_DATE_FORMATTERS, localeTag, { month: 'short', day: 'numeric', weekday: 'short', timeZone: 'UTC' }).format(value);
 }
 
 /**
@@ -3663,7 +3729,7 @@ export function formatCalendarMonth(
 ): string {
   const lang = getDisplayLanguage(settings);
   const locale = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
-  return new Intl.DateTimeFormat(locale, {
+  return cachedFormatter(CALENDAR_MONTH_FORMATTERS, locale, {
     year: 'numeric',
     month: 'long',
     timeZone: 'UTC',
@@ -3694,14 +3760,22 @@ export function getCalendarGridOffset(year: number, monthIndex: number, settings
   return (rawSundayIndex - resolveWeekStart(settings) + 7) % 7;
 }
 
+const WEEKDAY_LABELS = new Map<string, string[]>();
+
 export function getCalendarWeekdays(settings: LanguageSettings = {}): string[] {
   const lang = getDisplayLanguage(settings);
   const locale = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
-  const formatter = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const start = resolveWeekStart(settings);
+  const cacheKey = `${locale}\u0000${start}`;
+  const cached = WEEKDAY_LABELS.get(cacheKey);
+  if (cached) return cached.slice();
+
+  const formatter = cachedFormatter(WEEKDAY_FORMATTERS, locale, { weekday: 'short', timeZone: 'UTC' });
   const sundayFirst = Array.from({ length: 7 }, (_, index) => {
     const label = formatter.format(new Date(Date.UTC(2021, 7, 1 + index)));
     return (locale === 'zh-CN' || locale === 'zh-TW') ? label.replace(/^(?:星期|周|週)/, '') : label;
   });
-  const start = resolveWeekStart(settings);
-  return sundayFirst.slice(start).concat(sundayFirst.slice(0, start));
+  const weekdays = sundayFirst.slice(start).concat(sundayFirst.slice(0, start));
+  WEEKDAY_LABELS.set(cacheKey, weekdays);
+  return weekdays.slice();
 }

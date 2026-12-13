@@ -21,16 +21,17 @@ vi.mock('obsidian', () => ({
 
 import { TFile } from 'obsidian';
 import { JournalTimelineView } from '../src/journal-timeline-view';
+import { createMediaAttachment } from '../src/media-links';
 import { filterJournalEntries } from '../src/journal-timeline-filters';
 
-function pointerEvent(type, clientX = 0, clientY = 0, pointerId = 1) {
+function pointerEvent(type, clientX = 0, clientY = 0, pointerId = 1, primary = true) {
   const event = new window.Event(type, { bubbles: true, cancelable: true });
   Object.defineProperties(event, {
     button: { value: 0 },
     clientX: { value: clientX },
     clientY: { value: clientY },
     pointerId: { value: pointerId },
-    isPrimary: { value: true },
+    isPrimary: { value: primary },
   });
   return event;
 }
@@ -478,6 +479,40 @@ describe('timeline rendered behavior', () => {
       ? input : view.contentEl.querySelector('.journal-timeline-entry-title'));
   });
 
+  it('reuses the card nodes of an unchanged list instead of rebuilding them', () => {
+    const { view } = makeView([makeEntry(1), makeEntry(2), makeEntry(3)]);
+    view.render();
+    const list = view.contentEl.querySelector('.journal-timeline-list');
+    const before = [...list.querySelectorAll('.journal-timeline-entry')];
+    expect(before).toHaveLength(3);
+
+    // A re-render with the same entries must keep the same nodes: that is what
+    // lets a loaded thumbnail and its observers survive an index event.
+    view.renderList(list);
+    const after = [...list.querySelectorAll('.journal-timeline-entry')];
+    expect(after).toEqual(before);
+    for (let index = 0; index < before.length; index++) expect(after[index]).toBe(before[index]);
+  });
+
+  it('rebuilds a card whose rendered fields changed', () => {
+    const entries = [makeEntry(1), makeEntry(2)];
+    const { view } = makeView(entries);
+    view.render();
+    const list = view.contentEl.querySelector('.journal-timeline-list');
+    const first = list.querySelector('.journal-timeline-entry');
+    const second = list.querySelectorAll('.journal-timeline-entry')[1];
+
+    // The index stub closes over this array, so an edit lands as a replacement.
+    entries[0] = { ...entries[0], title: 'Changed' };
+    view.renderList(list);
+
+    const cards = list.querySelectorAll('.journal-timeline-entry');
+    expect(cards[0]).not.toBe(first);
+    expect(cards[0].querySelector('.journal-timeline-entry-title').textContent).toBe('Changed');
+    // The untouched neighbour keeps its node.
+    expect(cards[1]).toBe(second);
+  });
+
   it('keeps a retained editing card thumbnail loadable after a results refresh', async () => {
     let callback;
     globalThis.IntersectionObserver = class {
@@ -496,5 +531,468 @@ describe('timeline rendered behavior', () => {
     callback([{ isIntersecting: true, target: thumbnail }]);
     await Promise.resolve();
     expect(thumbnail.querySelector('img').getAttribute('src')).toBe('cover.jpg');
+  });
+
+  it.each(['Enter', ' '])('routes %s once and keeps nested controls and title edits out of card activation', (key) => {
+    const entries = [makeEntry(1), makeEntry(2)];
+    const { view } = makeView(entries);
+    view.openEntry = vi.fn();
+    view.plugin.openMoodPicker = vi.fn();
+    view.render();
+    view.render();
+    const card = view.contentEl.querySelector('article');
+    const title = card.querySelector('h3');
+    const button = card.createEl('button');
+    const press = (node, value = key) => node.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
+    expect(press(button)).toBe(true);
+    press(button, 'm');
+    button.dispatchEvent(pointerEvent('pointerdown'));
+    expect(press(card)).toBe(false);
+    press(card, 'm');
+    const bubbled = vi.fn();
+    view.contentEl.addEventListener('keydown', bubbled);
+    entries[0] = { ...entries[0], title: 'Newer than the displayed title' };
+    expect(press(title)).toBe(false);
+    expect(bubbled).not.toHaveBeenCalled();
+    expect(title.querySelector('input').value).toBe('Entry 1');
+    title.dispatchEvent(pointerEvent('pointerdown'));
+    expect(view.openEntry.mock.calls).toEqual([[entries[0].path]]);
+    expect(view.plugin.openMoodPicker.mock.calls).toEqual([[entries[0].path]]);
+  });
+
+  it('captures the pressed card across unrelated presses, cancels stale taps and rebinds the pointer mode', () => {
+    const entries = [makeEntry(1), makeEntry(2)];
+    const { view } = makeView(entries);
+    view.openEntry = vi.fn();
+    view.plugin.capabilities.coarsePointer = true;
+    view.render();
+    const [a, b] = view.contentEl.querySelectorAll('article');
+    const up = () => window.dispatchEvent(pointerEvent('pointerup'));
+    a.dispatchEvent(pointerEvent('pointerdown'));
+    b.querySelector('h3').dispatchEvent(pointerEvent('pointerdown', 0, 0, 2));
+    up();
+    const secondary = pointerEvent('pointerdown', 0, 0, 2, false);
+    a.dispatchEvent(pointerEvent('pointerdown'));
+    b.dispatchEvent(secondary);
+    b.dispatchEvent(pointerEvent('pointerup'));
+    expect(view.openEntry.mock.calls).toEqual([[entries[0].path], [entries[0].path]]);
+    view.openEntry.mockClear();
+    a.dispatchEvent(pointerEvent('pointerdown'));
+    view.render();
+    up();
+    b.dispatchEvent(pointerEvent('pointerdown'));
+    b.remove();
+    up();
+    expect(view.openEntry).not.toHaveBeenCalled();
+    view.plugin.capabilities.coarsePointer = false;
+    view.render();
+    view.contentEl.querySelector('article').dispatchEvent(pointerEvent('pointerdown'));
+    expect(view.openEntry).toHaveBeenCalledOnce();
+    view.plugin.capabilities.coarsePointer = true;
+    view.render();
+    const card = view.contentEl.querySelector('article');
+    card.dispatchEvent(pointerEvent('pointerdown'));
+    view.onClose();
+    up();
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(view.openEntry).toHaveBeenCalledOnce();
+  });
+
+  it('invalidates explicit titles, adjacent day groups, settings and delimiter-containing text', () => {
+    const entries = [{ ...makeEntry(1), title: 'Freewrite' }, makeEntry(2)];
+    const { view } = makeView(entries);
+    const first = () => view.contentEl.querySelector('article');
+    view.render();
+    expect(first().querySelector('h3').classList.contains('is-placeholder')).toBe(true);
+    entries[0] = { ...entries[0], explicitTitle: true };
+    view.render();
+    expect(first().querySelector('h3').textContent).toBe('Freewrite');
+    entries[1] = { ...entries[1], date: entries[0].date };
+    view.render();
+    expect(first().classList.contains('has-same-day-next')).toBe(true);
+    expect(first().nextElementSibling.querySelector('.journal-timeline-entry-day')).toBeNull();
+    entries[0] = { ...entries[0], title: 'A\u0001B', excerpt: 'C' };
+    view.render();
+    entries[0] = { ...entries[0], title: 'A', excerpt: 'B\u0001C' };
+    view.render();
+    expect(first().querySelector('h3').textContent).toBe('A');
+    view.plugin.settings.showTimelineTitles = false;
+    view.render();
+    expect(first().querySelector('h3')).toBeNull();
+  });
+
+  it('retries missing and failed thumbnails and refreshes loaded media after invalidation', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    try {
+      const entries = [{ ...makeEntry(1), attachments: ['cover.jpg'] }];
+      const { view } = makeView(entries);
+      const loader = view.plugin.mediaService.loadFirstCover;
+      loader.mockResolvedValueOnce(null).mockResolvedValue({ url: 'cover.jpg' });
+      const img = () => view.contentEl.querySelector('article img');
+      view.render();
+      await Promise.resolve();
+      expect(img()).toBeNull();
+      view.render();
+      await Promise.resolve();
+      expect(loader).toHaveBeenCalledTimes(2);
+      img().dispatchEvent(new window.Event('error'));
+      view.render();
+      await Promise.resolve();
+      expect(loader).toHaveBeenCalledTimes(3);
+      img().dispatchEvent(new window.Event('load'));
+      const loaded = img();
+      view.render();
+      expect(img()).toBe(loaded);
+      loader.mockResolvedValue({ url: 'fresh.jpg' });
+      view._onMediaChanged();
+      await vi.waitFor(() => expect(img()?.getAttribute('src')).toBe('fresh.jpg'));
+      view.onClose();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('rechecks only a loaded fallback, coalescing paints until the actual first candidate wins', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    try {
+      const entries = [1, 2, 3, 4].map(makeEntry);
+      const [fallback, explicit, single] = entries;
+      fallback.media = ['front.png', 'backup.jpg'].map(link => createMediaAttachment(link, fallback.path));
+      explicit.cover = '![[Photo%20A.heic|200]]';
+      explicit.media = [createMediaAttachment('second.png', explicit.path)];
+      single.media = [createMediaAttachment('single.jpg', single.path)];
+      const { view } = makeView(entries);
+      const loader = view.plugin.mediaService.loadFirstCover;
+      const backup = { url: 'backup.jpg', attachment: fallback.media[1] };
+      loader.mockResolvedValueOnce(backup).mockImplementation(async (links, cover) => {
+        const attachment = cover || links[0];
+        return { url: 'preview.jpg', attachment: { ...attachment } };
+      });
+      view.render();
+      await Promise.resolve();
+      const cards = [...view.contentEl.querySelectorAll('article')];
+      const images = cards.map(card => card.querySelector('img'));
+      images.forEach(img => img?.dispatchEvent(new window.Event('load')));
+      expect(loader).toHaveBeenCalledTimes(3);
+      expect(loader.mock.calls[1][0].map(item => item.normalizedLink)).toEqual(['second.png', 'Photo A.heic']);
+      expect(loader.mock.calls[1][1].normalizedLink).toBe('Photo A.heic');
+      loader.mockResolvedValueOnce(backup);
+      view.render();
+      await Promise.resolve();
+      expect(loader).toHaveBeenCalledTimes(4);
+      expect(cards.map(card => card.querySelector('img'))).toEqual(images);
+      let release;
+      loader.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+      view.render();
+      view.render();
+      expect(loader).toHaveBeenCalledTimes(5);
+      expect(cards[0].querySelector('img')).toBe(images[0]);
+      release({ url: 'front.png', attachment: { ...fallback.media[0] } });
+      await Promise.resolve();
+      const preferred = cards[0].querySelector('img');
+      preferred.dispatchEvent(new window.Event('load'));
+      images[0].dispatchEvent(new window.Event('error'));
+      view.render();
+      expect(preferred.getAttribute('src')).toBe('front.png');
+      expect(loader).toHaveBeenCalledTimes(5);
+      cards.forEach((card, i) => {
+        expect(view.contentEl.querySelectorAll('article')[i]).toBe(card);
+        expect(card.querySelector('img')).toBe(i ? images[i] : preferred);
+      });
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('ignores a late fallback recheck after media invalidation and retries a failed draft image', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    try {
+      const entry = { ...makeEntry(1), attachments: ['first.jpg', 'other.jpg'] };
+      const { view } = makeView([entry]);
+      view.plugin.mediaService = undefined;
+      let release;
+      const loader = view.plugin.thumbnailService.loadFirst
+        .mockResolvedValueOnce({ url: 'other.jpg', index: 1 })
+        .mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
+        .mockResolvedValue({ url: 'fresh.jpg', index: 0 });
+      const image = () => view.contentEl.querySelector('article img');
+      view.render();
+      await Promise.resolve();
+      image().dispatchEvent(new window.Event('load'));
+      view.contentEl.querySelector('article h3').click();
+      const input = view.titleEdit.input;
+      input.value = 'Draft';
+      view.render();
+      view.render();
+      expect(loader).toHaveBeenCalledTimes(2);
+      view._onMediaChanged();
+      view.render();
+      await Promise.resolve();
+      image().dispatchEvent(new window.Event('error'));
+      expect(image()).toBeNull();
+      view.render();
+      await Promise.resolve();
+      const fresh = image();
+      fresh.dispatchEvent(new window.Event('load'));
+      release({ url: 'obsolete.jpg', index: 0 });
+      await Promise.resolve();
+      view.render();
+      expect(loader).toHaveBeenCalledTimes(4);
+      expect(image()).toBe(fresh);
+      expect(fresh.getAttribute('src')).toBe('fresh.jpg');
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('Draft');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('updates only draft media when explicit priority, order, source or presence changes', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    try {
+      const entries = [makeEntry(1)];
+      const { view } = makeView(entries);
+      const loader = view.plugin.mediaService.loadFirstCover.mockImplementation(async (links, cover) => {
+        const attachment = cover || links[0];
+        return { url: attachment.sourcePath + '/' + attachment.normalizedLink, attachment };
+      });
+      view.render();
+      const card = view.contentEl.querySelector('article');
+      card.querySelector('h3').click();
+      const input = view.titleEdit.input;
+      input.value = 'Draft text';
+      input.setSelectionRange(2, 5);
+      const image = () => card.querySelector('img');
+      const change = async (names, cover = undefined, owner = 'one.md') => {
+        entries[0] = { ...entries[0], cover, media: names.map(name => createMediaAttachment(name, owner)) };
+        view.render();
+        await Promise.resolve();
+        expect(document.activeElement).toBe(input);
+        expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(['Draft text', 2, 5]);
+        expect(view.contentEl.querySelector('article')).toBe(card);
+        return image();
+      };
+      expect(image()).toBeNull();
+      const names = ['a.jpg', 'b.jpg'];
+      const first = await change(names);
+      expect(first.getAttribute('src')).toBe('one.md/a.jpg');
+      first.dispatchEvent(new window.Event('load'));
+      entries[0] = { ...entries[0], title: 'Another title' };
+      expect(await change(names)).toBe(first);
+      expect(loader).toHaveBeenCalledOnce();
+      const explicit = await change(names, 'b.jpg');
+      expect(explicit.getAttribute('src')).toBe(entries[0].path + '/b.jpg');
+      const originalOrder = await change(names);
+      expect(originalOrder.getAttribute('src')).toBe('one.md/a.jpg');
+      const reverse = await change(['b.jpg', 'a.jpg']);
+      expect(reverse.getAttribute('src')).toBe('one.md/b.jpg');
+      const relocated = await change(['b.jpg', 'a.jpg'], undefined, 'two.md');
+      expect(relocated.getAttribute('src')).toBe('two.md/b.jpg');
+      reverse.dispatchEvent(new window.Event('load'));
+      reverse.dispatchEvent(new window.Event('error'));
+      expect(image()).toBe(relocated);
+      expect(relocated.parentElement.classList.contains('is-loaded')).toBe(false);
+      expect(await change([])).toBeNull();
+      relocated.dispatchEvent(new window.Event('error'));
+      expect(card.classList.contains('has-thumbnail')).toBe(false);
+      expect(card.querySelector('.journal-timeline-thumbnail-count')).toBeNull();
+      expect((await change(['c.jpg'])).getAttribute('src')).toBe('one.md/c.jpg');
+      expect(loader).toHaveBeenCalledTimes(6);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('drops a draft visibility callback when the index has published a new cover before paint', async () => {
+    let observe;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) { observe = target => callback([{ isIntersecting: true, target }]); }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    try {
+      const entries = [{ ...makeEntry(1), cover: 'old.jpg' }];
+      const { view } = makeView(entries);
+      const loader = view.plugin.mediaService.loadFirstCover.mockResolvedValue({ url: 'new.jpg' });
+      view.render();
+      const card = view.contentEl.querySelector('article');
+      card.querySelector('h3').click();
+      const old = card.querySelector('.journal-timeline-thumbnail');
+      const notifyOld = observe;
+      entries[0] = { ...entries[0], cover: 'new.jpg' };
+      notifyOld(old);
+      view.render();
+      notifyOld(old);
+      expect(loader).not.toHaveBeenCalled();
+      observe(card.querySelector('.journal-timeline-thumbnail'));
+      await Promise.resolve();
+      expect(loader).toHaveBeenCalledOnce();
+      expect(loader.mock.calls[0][1].normalizedLink).toBe('new.jpg');
+      expect(card.querySelector('img').getAttribute('src')).toBe('new.jpg');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('preserves the draft, selection and exact order at every position across the page boundary', () => {
+    const entries = Array.from({ length: 54 }, (_, index) => makeEntry(index));
+    const { view } = makeView(entries);
+    view.render();
+    const draft = entries[10];
+    view.contentEl.querySelectorAll('article')[10].querySelector('h3').click();
+    const input = view.titleEdit.input;
+    input.value = 'Draft';
+    input.setSelectionRange(1, 3);
+    for (const position of [0, 28, 53, 1]) {
+      entries.splice(entries.indexOf(draft), 1);
+      entries.reverse();
+      entries.splice(position, 0, draft);
+      view.render();
+      expect([...view.contentEl.querySelectorAll('article')].map(card => card.dataset.path))
+        .toEqual(entries.slice(0, view.visibleEntryLimit).map(entry => entry.path));
+      expect(document.activeElement).toBe(input);
+      expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(['Draft', 1, 3]);
+    }
+  });
+
+  it('keeps the displayed media source current when only the owner changes, ignoring late covers and decode errors', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    try {
+      const media = { link: 'photo.jpg', normalizedLink: 'photo.jpg', kind: 'image', sourcePath: 'a.md' };
+      const entries = [{ ...makeEntry(1), media: [media] }];
+      const { view } = makeView(entries);
+      let resolve;
+      const loader = view.plugin.mediaService.loadFirstCover;
+      loader.mockImplementationOnce(() => new Promise(done => { resolve = done; }))
+        .mockImplementation(async links => ({ url: links[0].sourcePath + '.jpg' }));
+      const image = () => view.contentEl.querySelector('article img');
+      view.render();
+      const pending = image();
+      view.render();
+      await Promise.resolve();
+      const decoding = image();
+      expect(decoding).not.toBe(pending);
+      view.render();
+      await Promise.resolve();
+      expect(image()).not.toBe(decoding);
+      image().dispatchEvent(new window.Event('load'));
+      entries[0] = { ...entries[0], media: [{ ...media, sourcePath: 'b.md' }] };
+      view.render();
+      await Promise.resolve();
+      resolve({ url: 'obsolete.jpg' });
+      await Promise.resolve();
+      decoding.dispatchEvent(new window.Event('error'));
+      expect(pending.hasAttribute('src')).toBe(false);
+      expect(image().getAttribute('src')).toBe('b.md.jpg');
+      expect(loader).toHaveBeenCalledTimes(4);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('stops title clicks and cancels pending gestures on blur, pointercancel and a loading repaint', () => {
+    const { view } = makeView([makeEntry(1)]);
+    view.plugin.capabilities.coarsePointer = true;
+    view.openEntry = vi.fn();
+    view.render();
+    const card = view.contentEl.querySelector('article');
+    const bubbled = vi.fn();
+    view.contentEl.addEventListener('click', bubbled);
+    const title = card.querySelector('h3');
+    title.click();
+    // A second click on the editing heading (outside its input) is still owned by the title.
+    title.click();
+    expect(bubbled).not.toHaveBeenCalled();
+    title.querySelector('input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    for (const type of ['blur', 'pointercancel', 'loading']) {
+      view.contentEl.querySelector('article').dispatchEvent(pointerEvent('pointerdown'));
+      if (type === 'loading') {
+        view.index.isReady = false;
+        view.render();
+      } else window.dispatchEvent(pointerEvent(type));
+      window.dispatchEvent(pointerEvent('pointerup'));
+    }
+    expect(view.openEntry).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('keeps a filtered failed draft interactive without claiming its controls (coarse=%s)', async coarsePointer => {
+    const entry = makeEntry(1);
+    const { view } = makeView([entry, { ...makeEntry(2), title: 'Other' }]);
+    view.plugin.capabilities.coarsePointer = coarsePointer;
+    view.openEntry = vi.fn();
+    view.plugin.openMoodPicker = vi.fn();
+    view.plugin.saveJournalTitle = vi.fn().mockRejectedValue(new Error('disk full'));
+    const press = (node, key) => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const down = node => node.dispatchEvent(pointerEvent('pointerdown'));
+    const up = () => window.dispatchEvent(pointerEvent('pointerup'));
+    view.render();
+    const card = view.contentEl.querySelector('article');
+    card.querySelector('h3').click();
+    const input = card.querySelector('input');
+    input.value = 'Pending text';
+    press(input, 'Enter');
+    await Promise.resolve();
+    const error = card.querySelector('[role=alert]');
+    expect(error.textContent).toContain('disk full');
+    input.setSelectionRange(2, 7);
+    view.filter.query = 'Other';
+    view.render();
+    const pending = view.contentEl.querySelector('.journal-timeline-pending-edit');
+    expect(pending.querySelector('article')).toBe(card);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 7]);
+    const [retry, cancel] = card.querySelectorAll('button');
+    for (const control of [input, retry, cancel]) {
+      expect(press(control, ' ')).toBe(true);
+      press(control, 'm');
+      if (control !== input) expect(press(control, 'Enter')).toBe(true);
+      down(control);
+      up();
+    }
+    const impostor = pending.createEl('article', { cls: 'journal-timeline-entry', attr: { 'data-path': 'unrelated.md' } });
+    press(impostor, 'Enter');
+    down(impostor);
+    up();
+    expect(view.openEntry).not.toHaveBeenCalled();
+    expect(view.plugin.openMoodPicker).not.toHaveBeenCalled();
+    card.focus();
+    view.filter.query = 'nothing matches';
+    view.render();
+    expect(document.activeElement).toBe(card);
+    press(card, 'M');
+    press(card, 'Enter');
+    press(card, ' ');
+    const body = card.querySelector('.journal-timeline-excerpt');
+    down(body);
+    expect.soft(view.openEntry).toHaveBeenCalledTimes(coarsePointer ? 2 : 3);
+    up();
+    expect.soft(view.plugin.openMoodPicker.mock.calls).toEqual([[entry.path]]);
+    expect(view.openEntry.mock.calls).toEqual([[entry.path], [entry.path], [entry.path]]);
+    expect(card.querySelector('[role=alert]')).toBe(error);
+    expect(input.value).toBe('Pending text');
+    expect(view.plugin.saveJournalTitle).toHaveBeenCalledOnce();
+    if (coarsePointer) down(body);
+    view.filter.query = '';
+    view.render();
+    up();
+    expect(view.openEntry).toHaveBeenCalledTimes(3);
+    expect(document.activeElement).toBe(card);
+    expect(pending.isConnected).toBe(false);
+    view.render();
+    press(card, 'Enter');
+    expect(view.openEntry).toHaveBeenCalledTimes(4);
+    view.filter.query = 'nothing matches';
+    view.render();
+    retry.click();
+    await Promise.resolve();
+    expect(view.plugin.saveJournalTitle).toHaveBeenCalledTimes(2);
+    expect(card.querySelector('[role=alert]').textContent).toContain('disk full');
+    card.querySelectorAll('button')[1].click();
+    expect(view.contentEl.querySelector('.journal-timeline-pending-edit')).toBeNull();
+    expect(view.openEntry).toHaveBeenCalledTimes(4);
+    view.filter.query = '';
+    view.render();
+    view.contentEl.querySelector('article h3').click();
+    const closingCard = view.titleEdit.card;
+    view.filter.query = 'nothing matches';
+    view.render();
+    if (coarsePointer) down(closingCard);
+    view.onClose();
+    up();
+    press(closingCard, 'M');
+    press(closingCard, 'Enter');
+    down(closingCard);
+    up();
+    expect(view.openEntry).toHaveBeenCalledTimes(4);
+    expect(view.plugin.openMoodPicker).toHaveBeenCalledOnce();
   });
 });

@@ -16,6 +16,21 @@ import * as onThisDayEntry from '../src/on-this-day-entry';
 import * as viewVisibility from '../src/view-visibility-controller';
 import * as weatherCache from '../src/weather-cache';
 import { subscribeJournalMetadataRefresh } from '../src/journal-metadata-refresh';
+import * as daylineMobile from '../src/dayline-mobile';
+import { JournalTimelineView, JOURNAL_TIMELINE_VIEW } from '../src/journal-timeline-view';
+import { MediaService } from '../src/media-service';
+import { PreviewCache } from '../src/preview-cache';
+import { JournalIndex } from '../src/journal-index';
+
+vi.mock('obsidian', () => ({
+  ItemView: class {
+    contentEl = document.body.appendChild(document.createElement('div'));
+    containerEl = this.contentEl;
+  },
+  TFile: class {},
+  Notice: class {},
+  setIcon() {},
+}));
 
 /* ------------------------------------------------------------------------ *
  * Minimal Obsidian harness (same pattern as tests/dayline-mobile.test.ts):
@@ -725,4 +740,259 @@ describe('live capability re-detection (U-11)', () => {
     expect(plugin._applyCapabilityClasses).toHaveBeenCalled();
     expect(plugin._mobileQuickEntry.sync).toHaveBeenCalled();
   });
+});
+
+describe('mobile shared HEIC arrival', () => {
+  it.each(['normal', 'editing', 'edit during refresh', 'pending request'])('refreshes the preferred cover once (%s)', async scenario => {
+    vi.useFakeTimers();
+    const plugin = makePlugin({
+      './dayline-mobile': daylineMobile,
+      './journal-timeline-view': { JOURNAL_TIMELINE_VIEW },
+    }, { heicThumbCachePath: '.dayline/thumbs', displayLanguage: 'en' });
+    plugin.capabilities = { isMobile: true, isPhoneLayout: false, routes: { heic: 'disabled' } };
+    const path = 'Daily/2026-08-05.md';
+    const entry = {
+      path, date: '2026-08-05', title: 'Morning', cover: 'cover.heic',
+      attachments: ['fallback.jpg'], media: [mediaLinks.createMediaAttachment('fallback.jpg', path)], tags: [],
+    };
+    plugin.journalIndex = { isReady: true, getEntries: () => [entry], filter: () => [entry], getEntry: () => entry };
+    const store = plugin.heicThumbStore = {
+      enabled: true, read: vi.fn(async () => null), invalidateIndex: vi.fn(),
+    };
+    plugin.app.metadataCache = { getFirstLinkpathDest: link => new HarnessTFile(link) };
+    plugin.app.vault = { getResourcePath: file => 'resource://' + file.path };
+    const service = plugin.mediaService = new MediaService(plugin.app, undefined, {
+      capabilities: plugin.capabilities, heicThumbStore: store,
+    });
+    const invalidate = vi.spyOn(service, 'invalidate');
+    let finishOldRead;
+    if (scenario === 'pending request') {
+      store.read.mockImplementationOnce(() => new Promise(resolve => { finishOldRead = resolve; }));
+    }
+    const calendar = { render: vi.fn(), _onMediaChanged: vi.fn() };
+    const view = new JournalTimelineView({}, plugin);
+    plugin.app.workspace.getLeavesOfType = type => type === JOURNAL_TIMELINE_VIEW
+      ? [{ view }] : type === 'calendar-sidebar-view' ? [{ view: calendar }] : [];
+    try {
+      view.render();
+      await vi.advanceTimersByTimeAsync(0);
+      const image = () => view.contentEl.querySelector('article img');
+      const fallback = image();
+      if (scenario === 'pending request') {
+        expect(finishOldRead).toBeTypeOf('function');
+        expect(fallback.hasAttribute('src')).toBe(false);
+      } else {
+        expect(fallback.getAttribute('src')).toBe('resource://fallback.jpg');
+        fallback.dispatchEvent(new Event('load'));
+      }
+      const edit = () => {
+        view.contentEl.querySelector('article h3').click();
+        const input = view.contentEl.querySelector('article input');
+        input.value = 'Draft';
+        return input;
+      };
+      let input = scenario === 'editing' || scenario === 'pending request' ? edit() : null;
+      const paint = vi.spyOn(view, 'render');
+      store.read.mockResolvedValue({ url: 'resource://preferred.jpg' });
+      const file = new HarnessTFile('.dayline/thumbs/cover.jpg');
+      plugin._notifyCalendarImageChange(file);
+      plugin._handleHeicThumbCacheChange(file);
+      plugin._handleHeicThumbCacheChange(new HarnessTFile('.dayline/thumbs/index.json'));
+      await vi.advanceTimersByTimeAsync(3000);
+      if (scenario === 'edit during refresh') input = edit();
+      if (scenario === 'pending request') {
+        finishOldRead(null);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fallback.hasAttribute('src')).toBe(false);
+        view.scheduleRender();
+      }
+      await vi.advanceTimersByTimeAsync(500);
+      expect(store.invalidateIndex).toHaveBeenCalledOnce();
+      expect(invalidate).toHaveBeenCalledOnce();
+      expect(calendar.render).toHaveBeenCalledOnce();
+      expect(calendar._onMediaChanged).not.toHaveBeenCalled();
+      expect(paint).toHaveBeenCalledOnce();
+      const preferred = await service.loadFirstCover(entry.media, mediaLinks.createMediaAttachment(entry.cover, path));
+      expect(preferred.url).toBe('resource://preferred.jpg');
+      expect(image().getAttribute('src')).toBe(preferred.url);
+      fallback.dispatchEvent(new Event('error'));
+      expect(image().getAttribute('src')).toBe(preferred.url);
+      if (input) {
+        expect(document.activeElement).toBe(input);
+        expect(input.value).toBe('Draft');
+      }
+    } finally {
+      view.onClose();
+      view.contentEl.remove();
+      service.dispose();
+    }
+  });
+});
+
+describe('HEIC sync overlapping a stale adapter read', () => {
+  it.each(['normal', 'editing', 'filtered failed draft'].flatMap(mode =>
+    [50, 150].map(delay => ({ mode, delay }))))('recovers on a later paint ($mode, old read at +$delay ms)', exerciseSync);
+
+  it.each(['editing', 'filtered failed draft'].flatMap(mode =>
+    ['before lookup', 'during readBinary'].map(change => ({ mode, change }))))(
+    'honors a reindexed cover ($mode, $change)', exerciseSync);
+
+  async function exerciseSync({ mode, delay = 150, change }) {
+    vi.useFakeTimers();
+    const dir = '.dayline/thumbs';
+    const indexPath = dir + '/index.json';
+    const thumbPath = dir + '/preferred.jpg';
+    const plugin = makePlugin({
+      './dayline-mobile': daylineMobile,
+      './journal-timeline-view': { JOURNAL_TIMELINE_VIEW },
+    }, { heicThumbCachePath: dir, displayLanguage: 'en' });
+    plugin.capabilities = { isMobile: true, isPhoneLayout: false, routes: { heic: 'disabled' } };
+    const path = 'Daily/2026-08-05.md';
+    const note = new HarnessTFile(path);
+    const frontmatter = { title: 'Morning', cover: 'cover.heic' };
+    plugin.saveJournalTitle = vi.fn().mockRejectedValue(new Error('disk full'));
+    const files = new Map([frontmatter.cover, 'fallback.jpg'].map(name =>
+      [name, Object.assign(new HarnessTFile(name), { stat: { size: 42, mtime: 1 } })]));
+    let index = JSON.stringify({ version: 1, entries: {} });
+    let release, releaseBinary;
+    const adapter = {
+      exists: async name => name === indexPath || name === thumbPath,
+      read: vi.fn(async name => {
+        if (name !== indexPath) throw Error(name);
+        const snapshot = index;
+        if (!release) await new Promise(resolve => { release = resolve; });
+        return snapshot;
+      }),
+      readBinary: vi.fn(async name => {
+        if (name !== thumbPath) throw Error(name);
+        if (change === 'during readBinary') await new Promise(resolve => { releaseBinary = resolve; });
+        return new Uint8Array([255, 216, 255, 217]).buffer;
+      }),
+      writeBinary: vi.fn(),
+    };
+    plugin.app.metadataCache = {
+      getFirstLinkpathDest: name => files.get(name),
+      getFileCache: () => ({ frontmatter, embeds: [{ link: 'fallback.jpg' }] }),
+    };
+    plugin.app.vault = {
+      adapter, getResourcePath: file => 'resource://' + file.path,
+      getMarkdownFiles: () => [note], getAbstractFileByPath: name => name === path ? note : files.get(name),
+      cachedRead: async () => '![[fallback.jpg]]',
+    };
+    const journal = plugin.journalIndex = new JournalIndex(plugin.app);
+    await journal.refresh(plugin.settings);
+    const entry = journal.getEntry(path);
+    expect(entry.cover).toBe('cover.heic');
+    plugin.ensureJournalIndexReady = async () => {};
+    const store = plugin.heicThumbStore = new heicThumbStore.HeicThumbStore(plugin.app, {
+      getDir: () => dir, allowWrites: () => false,
+    });
+    const preview = new PreviewCache(plugin.app, store, { allowGenerate: () => false });
+    const service = plugin.mediaService = new MediaService(plugin.app, undefined, {
+      capabilities: plugin.capabilities, heicThumbStore: store, previewCache: preview,
+    });
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL() { return 'blob:preferred'; }
+      static revokeObjectURL() {}
+    });
+    let view;
+    try {
+      plugin._handleHeicThumbCacheChange(new HarnessTFile(thumbPath));
+      await vi.advanceTimersByTimeAsync(2900);
+      view = new JournalTimelineView({}, plugin);
+      plugin.app.workspace.getLeavesOfType = type => type === JOURNAL_TIMELINE_VIEW ? [{ view }] : [];
+      await view.onOpen();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(adapter.read.mock.calls).toEqual([[indexPath]]);
+      let card = view.contentEl.querySelector('article');
+      const image = () => view.contentEl.querySelector('article img');
+      let input, error, retry;
+      const edit = async () => {
+        card = view.contentEl.querySelector('article');
+        card.querySelector('h3').click();
+        input = card.querySelector('input');
+        input.value = 'Unpublished';
+        if (mode === 'filtered failed draft') {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          await vi.advanceTimersByTimeAsync(0);
+          error = card.querySelector('[role=alert]');
+          retry = card.querySelector('button');
+          expect(error.textContent).toContain('disk full');
+          view.filter.query = 'excluded';
+          view.render();
+          expect(view.contentEl.querySelector('.journal-timeline-pending-edit article')).toBe(card);
+        }
+        input.setSelectionRange(2, 6, 'backward');
+      };
+      if (!change && mode !== 'normal') await edit();
+      index = JSON.stringify({ version: 1, entries: {
+        [heicThumbStore.sourceKey(entry.cover)]: {
+          path: entry.cover, size: 42, mtime: 1, file: 'preferred.jpg', bytes: 4, createdAt: 1, width: 1, height: 1,
+        },
+      } });
+      plugin._handleHeicThumbCacheChange(new HarnessTFile(indexPath));
+      await vi.advanceTimersByTimeAsync(100 + delay);
+      release();
+      await vi.advanceTimersByTimeAsync(200);
+      const fallback = image();
+      expect(fallback.getAttribute('src')).toBe('resource://fallback.jpg');
+      fallback.dispatchEvent(new Event('load'));
+      if (change) await edit();
+      const paint = vi.spyOn(view, 'render');
+      await vi.advanceTimersByTimeAsync(61000);
+      expect(paint).not.toHaveBeenCalled();
+      expect(adapter.read).toHaveBeenCalledTimes(1);
+      expect(adapter.readBinary).not.toHaveBeenCalled();
+      const lookup = vi.spyOn(service, 'loadFirstCover');
+      if (change === 'during readBinary' || !change) {
+        view.render();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(adapter.read.mock.calls).toEqual([[indexPath], [indexPath]]);
+        expect(adapter.readBinary.mock.calls).toEqual([[thumbPath]]);
+      }
+      if (change) {
+        paint.mockClear();
+        frontmatter.cover = 'fallback.jpg';
+        await journal.refreshFile(path, plugin.settings);
+        expect(journal.getEntry(path).cover).toBe('fallback.jpg');
+        if (change === 'during readBinary') {
+          releaseBinary();
+          // Settle the old lookup before the subscription's scheduled paint.
+          expect((await lookup.mock.results[0].value).url).toBe('blob:preferred');
+          expect(paint).not.toHaveBeenCalled();
+          expect(image().getAttribute('src')).toBe('resource://fallback.jpg');
+        }
+        await vi.advanceTimersByTimeAsync(0);
+        expect(paint).toHaveBeenCalledOnce();
+      }
+      const expected = change ? 'resource://fallback.jpg' : 'blob:preferred';
+      expect(image().getAttribute('src')).toBe(expected);
+      if (change === 'before lookup') expect(adapter.readBinary).not.toHaveBeenCalled();
+      expect(adapter.writeBinary).not.toHaveBeenCalled();
+      fallback.dispatchEvent(new Event('error'));
+      expect(image().getAttribute('src')).toBe(expected);
+      if (input) {
+        expect(document.activeElement).toBe(input);
+        expect([input.value, input.selectionStart, input.selectionEnd, input.selectionDirection])
+          .toEqual(['Unpublished', 2, 6, 'backward']);
+        expect(view.contentEl.querySelector('article')).toBe(card);
+      }
+      if (retry) {
+        expect(card.querySelector('[role=alert]')).toBe(error);
+        expect(card.querySelector('button')).toBe(retry);
+        retry.click();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(plugin.saveJournalTitle).toHaveBeenCalledTimes(2);
+      }
+    } finally {
+      release?.();
+      releaseBinary?.();
+      view?.onClose();
+      view?.contentEl.remove();
+      service.dispose();
+      preview.dispose();
+      store.dispose();
+      vi.unstubAllGlobals();
+    }
+  }
 });

@@ -9,6 +9,8 @@ interface JournalMetadataRefreshOptions {
   registerEvent: (eventRef: unknown) => void;
   journalIndex: JournalIndex;
   getSettings: () => JournalIndexSettings;
+  /** Runs for every Markdown change, before the reindex is attempted. */
+  onAnyChange?: (file: any) => void;
   onError: (error: unknown, file: any) => void;
 }
 
@@ -18,11 +20,17 @@ export function subscribeJournalMetadataRefresh({
   registerEvent,
   journalIndex,
   getSettings,
+  onAnyChange,
   onError,
 }: JournalMetadataRefreshOptions): void {
   if (typeof metadataCache?.on !== 'function') return;
   const eventRef = metadataCache.on('changed', async (file) => {
     if (!file?.path || String(file.extension).toLowerCase() !== 'md') return;
+    try {
+      onAnyChange?.(file);
+    } catch (error) {
+      onError(error, file);
+    }
     try {
       await journalIndex.refreshFile(file.path, getSettings());
     } catch (error) {

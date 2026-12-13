@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { extractExcerpt, isGenericJournalTitle, renderExcerptTemplate } from '../src/excerpt';
 
 describe('excerpt utilities', () => {
+  it('recognizes each specialized line even when no other special marker is present', () => {
+    for (const line of [
+      'DATAVIEWJS list', 'dV.table([])', 'Input[x]', 'viEW[x]', 'Button[x]',
+      '# 2026 / q3', '# Metabind', '# task', '## HABITS', '# Tip',
+      '# Relevant  project', '## Daily note', '# Journal Entry', '#a #b',
+    ]) {
+      expect(extractExcerpt(line + '\n\nKeep this'), line).toBe('Keep this');
+    }
+  });
+
   it('removes frontmatter and markdown syntax', () => {
     expect(extractExcerpt('---\ntags: x\n---\n# Hello\n![[photo.jpg]]\nA **short** note.')).toBe('Hello A short note.');
   });

@@ -4,6 +4,16 @@ import type { PreviewCacheLike } from './preview-cache';
 export const IMAGE_EXTENSIONS = IMAGE_TYPES;
 export const HEIC_EXTENSIONS = ['heic', 'heif'];
 
+const IMAGE_EXTENSION_SET: ReadonlySet<string> = new Set(IMAGE_TYPES);
+const HEIC_EXTENSION_SET: ReadonlySet<string> = new Set(HEIC_EXTENSIONS);
+
+function isExternalLink(normalized: string): boolean {
+  // `startsWith` on a lowercased copy allocated a string per link; the scheme is
+  // short enough to compare in place.
+  const head = normalized.slice(0, 8).toLowerCase();
+  return head === 'https://' || head.startsWith('http://');
+}
+
 /**
  * Every HEIC/HEIF image a journal entry references: its media attachments plus
  * the frontmatter `cover` link, which the index stores separately from `media`.
@@ -50,7 +60,7 @@ export class ThumbnailService {
   }
 
   isImageFile(file: any): boolean {
-    return Boolean(file?.extension && IMAGE_EXTENSIONS.includes(String(file.extension).toLowerCase()));
+    return Boolean(file?.extension && IMAGE_EXTENSION_SET.has(String(file.extension).toLowerCase()));
   }
 
   isImageLink(link: string): boolean {
@@ -58,18 +68,22 @@ export class ThumbnailService {
   }
 
   resolve(link: string, sourcePath: string): any {
-    const normalized = normalizeMediaLink(link);
-    if (normalized.toLowerCase().startsWith('http://') || normalized.toLowerCase().startsWith('https://')) return null;
+    return this.resolveNormalized(normalizeMediaLink(link), sourcePath);
+  }
+
+  /** `resolve` for a link the caller already normalized. */
+  resolveNormalized(normalized: string, sourcePath: string): any {
+    if (isExternalLink(normalized)) return null;
     const file = this.app.metadataCache.getFirstLinkpathDest(normalized, sourcePath);
     return this.isImageFile(file) ? file : null;
   }
 
   async load(link: string, sourcePath: string, index = 0): Promise<ThumbnailResult | null> {
     const normalized = normalizeMediaLink(link);
-    if (normalized.toLowerCase().startsWith('http://') || normalized.toLowerCase().startsWith('https://')) {
+    if (isExternalLink(normalized)) {
       return this.isImageLink(normalized) ? { url: normalized, path: normalized, index } : null;
     }
-    const file = this.resolve(normalized, sourcePath);
+    const file = this.resolveNormalized(normalized, sourcePath);
     if (!file) return null;
     try {
       // A cached preview (including the JPEG a desktop converted for a HEIC)
@@ -78,7 +92,7 @@ export class ThumbnailService {
       if (preview?.url) return { url: preview.url, path: file.path, index };
       const ext = String(file.extension).toLowerCase();
       let url = null;
-      if (HEIC_EXTENSIONS.includes(ext)) {
+      if (HEIC_EXTENSION_SET.has(ext)) {
         url = (await this.heicCache?.getThumbnail(file))?.dataUrl || null;
         // Mobile never decodes: fall back to the JPEG the desktop wrote into
         // the shared cache, when it has synced.
@@ -92,6 +106,11 @@ export class ThumbnailService {
     }
   }
 
+  /**
+   * Try links in order. The first one that resolves to an image file is the only
+   * one worth any IO, so resolution (a synchronous metadata lookup) runs for
+   * every link first and the store read happens once.
+   */
   async loadFirst(links: string[], sourcePath: string): Promise<ThumbnailResult | null> {
     for (let index = 0; index < links.length; index++) {
       const result = await this.load(links[index], sourcePath, index);

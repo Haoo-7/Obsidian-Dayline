@@ -52,6 +52,18 @@ function shiftDate(date: string, days: number): string {
   return dateOnly(value);
 }
 
+/**
+ * Days since the epoch for an ISO date, using `Date.UTC` directly.
+ *
+ * The streak walks call this once per indexed date, and building a `Date` from a
+ * string plus a `setDate` plus a reformat is the expensive way to answer "is
+ * this the day after that one". Day numbers make the comparison arithmetic.
+ */
+function dayNumber(date: string): number {
+  return Math.round(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))
+    / 86400000);
+}
+
 function uniqueDates(entries: JournalEntry[]): string[] {
   return Array.from(new Set(entries.map((entry) => entry.date))).sort();
 }
@@ -72,19 +84,18 @@ export function buildRecentMoodTrend(
   timezone = 'auto',
 ): JournalMoodTrendPoint[] {
   const count = Math.max(0, Math.floor(days));
-  const moodByDate = new Map<string, number>();
-  const moodEntries = entries
-    .filter((entry) => Boolean(entry.mood))
-    .slice()
-    .sort((a, b) => a.date.localeCompare(b.date)
-      || String(a.mood?.updatedAt || '').localeCompare(String(b.mood?.updatedAt || ''))
-      || a.path.localeCompare(b.path));
-  for (const entry of moodEntries) moodByDate.set(entry.date, entry.mood!.score);
   const start = shiftDate(getTodayDate(timezone, today), -(count - 1));
-  return Array.from({ length: count }, (_, index) => {
-    const date = shiftDate(start, index);
-    return { date, score: moodByDate.get(date) };
-  });
+  const dates = Array.from({ length: count }, (_, index) => shiftDate(start, index));
+  // Only dates in the requested window can contribute. Keep the last entry
+  // in the old stable (updatedAt, path) order, including exact ties.
+  const selected = new Map<string, JournalEntry | undefined>(dates.map(date => [date, undefined]));
+  for (const entry of entries) {
+    if (!selected.has(entry.date) || !entry.mood) continue;
+    const previous = selected.get(entry.date);
+    if (!previous || (String(entry.mood.updatedAt || '').localeCompare(String(previous.mood?.updatedAt || ''))
+      || entry.path.localeCompare(previous.path)) >= 0) selected.set(entry.date, entry);
+  }
+  return dates.map(date => ({ date, score: selected.get(date)?.mood?.score }));
 }
 
 /** Aggregate entries into deterministic month, quarter, and year buckets. */
@@ -114,39 +125,57 @@ export function aggregateJournalPeriods(entries: JournalEntry[], period: 'month'
   }));
 }
 
+/**
+ * The streak and month figures the timeline's summary line actually shows.
+ *
+ * `calculateJournalStats` also builds three period aggregations, four mood
+ * reports and a label trend, none of which the collapsed summary displays, so
+ * the timeline uses this instead of paying for the whole report on every save.
+ */
+export function calculateJournalStreakSummary(
+  entries: JournalEntry[],
+  today = new Date(),
+  settings: JournalStatsSettings = {},
+): Pick<JournalStats, 'currentStreak' | 'longestStreak' | 'monthRecordedDays' | 'monthCompletionRate'> {
+  // "Today" must come from the configured timezone, not the host clock, so the
+  // streak and month figures agree with the dates the calendar and weather use.
+  const todayString = getTodayDate(settings.weatherTimezone || 'auto', today);
+  const dates = uniqueDates(entries);
+  const yesterday = shiftDate(todayString, -1);
+  const monthPrefix = todayString.slice(0, 7);
+  let recordedThisMonth = 0;
+  let currentStreak = 0;
+  let longestStreak = 0;
+  let run = 0;
+  let previousDay: number | undefined;
+  for (const date of dates) {
+    const day = dayNumber(date);
+    run = previousDay !== undefined && day - previousDay === 1 ? run + 1 : 1;
+    longestStreak = Math.max(longestStreak, run);
+    previousDay = day;
+    // Ascending unique dates let today's run supersede yesterday's. Future
+    // notes count towards the longest streak but cannot extend the current one.
+    if (date === yesterday || date === todayString) currentStreak = run;
+    if (date.startsWith(monthPrefix) && date <= todayString) recordedThisMonth++;
+  }
+  // Divide by the days elapsed so far, not the whole month: writing on the 1st,
+  // 2nd, and 3rd is a complete month-to-date record, not 10%.
+  const elapsedDaysThisMonth = Number(todayString.slice(8, 10)) || 1;
+  return {
+    currentStreak,
+    longestStreak,
+    monthRecordedDays: recordedThisMonth,
+    monthCompletionRate: Math.round((recordedThisMonth / elapsedDaysThisMonth) * 100),
+  };
+}
+
 export function calculateJournalStats(
   entries: JournalEntry[],
   today = new Date(),
   settings: JournalStatsSettings = {},
 ): JournalStats {
-  // "Today" must come from the configured timezone, not the host clock, so the
-  // streak and month figures agree with the dates the calendar and weather use.
-  const todayString = getTodayDate(settings.weatherTimezone || 'auto', today);
-  const dates = uniqueDates(entries);
-  const dateSet = new Set(dates);
-  let currentStreak = 0;
-  let cursor = todayString;
-  if (!dateSet.has(cursor)) cursor = shiftDate(cursor, -1);
-  while (dateSet.has(cursor)) {
-    currentStreak++;
-    cursor = shiftDate(cursor, -1);
-  }
-
-  let longestStreak = 0;
-  let run = 0;
-  let previous: string | undefined;
-  for (const date of dates) {
-    run = previous && shiftDate(previous, 1) === date ? run + 1 : 1;
-    longestStreak = Math.max(longestStreak, run);
-    previous = date;
-  }
-
-  const monthPrefix = todayString.slice(0, 7);
-  const recordedThisMonth = dates.filter((date) => date.startsWith(monthPrefix) && date <= todayString).length;
-  // Divide by the days elapsed so far, not the whole month: writing on the 1st,
-  // 2nd, and 3rd is a complete month-to-date record, not 10%.
-  const elapsedDaysThisMonth = Number(todayString.slice(8, 10)) || 1;
-  const monthCompletionRate = Math.round((recordedThisMonth / elapsedDaysThisMonth) * 100);
+  const summary = calculateJournalStreakSummary(entries, today, settings);
+  const { currentStreak, longestStreak, monthRecordedDays: recordedThisMonth, monthCompletionRate } = summary;
   const moodDistribution: Record<string, number> = {};
   const labelCounts: Record<string, number> = {};
   for (const entry of entries) {

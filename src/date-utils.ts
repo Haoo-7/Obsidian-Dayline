@@ -43,6 +43,16 @@ export function parseDateFromFilename(filename: string): string | null {
 }
 
 export function normalizeVaultPath(path: string): string {
+  // Most vault paths are already normalized. The four replacements below are
+  // no-ops for them, but each still allocates a string and runs a regex, and
+  // this function is called several times per file per index rebuild.
+  if (
+    !path.includes('\\')
+    && !path.includes('//')
+    && !path.endsWith('/')
+    && path.charCodeAt(0) !== 47 /* "/" */
+    && !path.startsWith('./')
+  ) return path;
   return path.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/\/{2,}/g, '/').replace(/\/$/, '');
 }
 
@@ -90,15 +100,44 @@ export function formatDateParts(year: number, month: number, day: number): strin
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+// Constructing an `Intl.DateTimeFormat` initializes an ICU formatter, which is
+// far more expensive than formatting with one. "Today" and the clock parts are
+// read on every calendar and timeline render, so keep one formatter per zone.
+const DATE_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+const CLOCK_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatterFor(timezone: string): Intl.DateTimeFormat {
+  let formatter = DATE_FORMATTERS.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    DATE_FORMATTERS.set(timezone, formatter);
+  }
+  return formatter;
+}
+
+function clockFormatterFor(timezone: string): Intl.DateTimeFormat {
+  let formatter = CLOCK_FORMATTERS.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    CLOCK_FORMATTERS.set(timezone, formatter);
+  }
+  return formatter;
+}
+
 export function formatDateInTimeZone(date: Date, timezone = 'auto'): string {
   if (timezone && timezone !== 'auto') {
     try {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).formatToParts(date);
+      const parts = dateFormatterFor(timezone).formatToParts(date);
       const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
       if (values.year && values.month && values.day) return `${values.year}-${values.month}-${values.day}`;
     } catch {
@@ -120,12 +159,7 @@ export function getClockPartsInTimeZone(
     return { hour: date.getHours(), minute: date.getMinutes() };
   }
   try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: timezone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(date);
+    const parts = clockFormatterFor(timezone).formatToParts(date);
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     return { hour: Number(values.hour), minute: Number(values.minute) };
   } catch {
@@ -138,10 +172,27 @@ export function monthKey(year: number, month: number): string {
 }
 
 export function imageBasename(link: string): string {
-  return link.split(/[\\/]/).pop()?.split('|', 1)[0] ?? '';
+  const slash = link.lastIndexOf('/') >= link.lastIndexOf('\\')
+    ? link.lastIndexOf('/')
+    : link.lastIndexOf('\\');
+  const filename = slash >= 0 ? link.slice(slash + 1) : link;
+  const pipe = filename.indexOf('|');
+  return pipe >= 0 ? filename.slice(0, pipe) : filename;
 }
+
+// The date-prefix pattern is rebuilt for every attachment of every day in a
+// month, but there are only as many distinct dates as the visible grid holds.
+const DATE_PREFIX_PATTERNS = new Map<string, RegExp>();
+const DATE_PREFIX_PATTERN_LIMIT = 512;
 
 export function matchesDatePrefixedImage(link: string, date: string): boolean {
   const basename = imageBasename(link);
-  return basename === date || new RegExp(`^${date.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[ _-])`).test(basename);
+  if (basename === date) return true;
+  let pattern = DATE_PREFIX_PATTERNS.get(date);
+  if (!pattern) {
+    pattern = new RegExp(`^${date.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[ _-])`);
+    if (DATE_PREFIX_PATTERNS.size >= DATE_PREFIX_PATTERN_LIMIT) DATE_PREFIX_PATTERNS.clear();
+    DATE_PREFIX_PATTERNS.set(date, pattern);
+  }
+  return pattern.test(basename);
 }

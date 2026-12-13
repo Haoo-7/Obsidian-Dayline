@@ -96,6 +96,7 @@ function parseDateFromFilename(filename) {
   return parseDiaryDate(`${match[1]}-${match[2]}-${match[3]}.md`)?.date ?? null;
 }
 function normalizeVaultPath(path) {
+  if (!path.includes("\\") && !path.includes("//") && !path.endsWith("/") && path.charCodeAt(0) !== 47 && !path.startsWith("./")) return path;
   return path.replace(/\\/g, "/").replace(/^\.?\//, "").replace(/\/{2,}/g, "/").replace(/\/$/, "");
 }
 function isPathInFolder(path, folder) {
@@ -123,15 +124,36 @@ function formatDate(date) {
 function formatDateParts(year, month, day) {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+function dateFormatterFor(timezone) {
+  let formatter = DATE_FORMATTERS.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    });
+    DATE_FORMATTERS.set(timezone, formatter);
+  }
+  return formatter;
+}
+function clockFormatterFor(timezone) {
+  let formatter = CLOCK_FORMATTERS.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+    CLOCK_FORMATTERS.set(timezone, formatter);
+  }
+  return formatter;
+}
 function formatDateInTimeZone(date, timezone = "auto") {
   if (timezone && timezone !== "auto") {
     try {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: timezone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      }).formatToParts(date);
+      const parts = dateFormatterFor(timezone).formatToParts(date);
       const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
       if (values.year && values.month && values.day) return `${values.year}-${values.month}-${values.day}`;
     } catch {
@@ -147,12 +169,7 @@ function getClockPartsInTimeZone(date, timezone = "auto") {
     return { hour: date.getHours(), minute: date.getMinutes() };
   }
   try {
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: timezone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23"
-    }).formatToParts(date);
+    const parts = clockFormatterFor(timezone).formatToParts(date);
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     return { hour: Number(values.hour), minute: Number(values.minute) };
   } catch {
@@ -163,41 +180,99 @@ function monthKey(year, month) {
   return `${year}-${month}`;
 }
 function imageBasename(link) {
-  return link.split(/[\\/]/).pop()?.split("|", 1)[0] ?? "";
+  const slash = link.lastIndexOf("/") >= link.lastIndexOf("\\") ? link.lastIndexOf("/") : link.lastIndexOf("\\");
+  const filename = slash >= 0 ? link.slice(slash + 1) : link;
+  const pipe = filename.indexOf("|");
+  return pipe >= 0 ? filename.slice(0, pipe) : filename;
 }
 function matchesDatePrefixedImage(link, date) {
   const basename = imageBasename(link);
-  return basename === date || new RegExp(`^${date.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[ _-])`).test(basename);
+  if (basename === date) return true;
+  let pattern = DATE_PREFIX_PATTERNS.get(date);
+  if (!pattern) {
+    pattern = new RegExp(`^${date.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[ _-])`);
+    if (DATE_PREFIX_PATTERNS.size >= DATE_PREFIX_PATTERN_LIMIT) DATE_PREFIX_PATTERNS.clear();
+    DATE_PREFIX_PATTERNS.set(date, pattern);
+  }
+  return pattern.test(basename);
 }
-var DATE_FILENAME, DATE_PREFIX;
+var DATE_FILENAME, DATE_PREFIX, DATE_FORMATTERS, CLOCK_FORMATTERS, DATE_PREFIX_PATTERNS, DATE_PREFIX_PATTERN_LIMIT;
 var init_date_utils = __esm({
   "src/date-utils.ts"() {
     "use strict";
     DATE_FILENAME = /^(\d{4})-(\d{2})-(\d{2})\.md$/;
     DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})(?=$|[ _-])/;
+    DATE_FORMATTERS = /* @__PURE__ */ new Map();
+    CLOCK_FORMATTERS = /* @__PURE__ */ new Map();
+    DATE_PREFIX_PATTERNS = /* @__PURE__ */ new Map();
+    DATE_PREFIX_PATTERN_LIMIT = 512;
   }
 });
 
 // src/excerpt.ts
+function has(text, ...needles) {
+  for (const needle of needles) {
+    if (text.includes(needle)) return true;
+  }
+  return false;
+}
 function stripFrontmatter(content) {
   return content.replace(FRONTMATTER, "");
 }
 function freewriteSection(content) {
-  const match = /(?:^|\n)#{1,6}\s*[^\n]*\bfreewrite\b[^\n]*(?:\n|$)([\s\S]*?)(?=\n#{1,6}\s+|$)/i.exec(content);
+  const match = FREEWRITE_SECTION.exec(content);
   return match ? match[1] : content;
 }
 function cleanMarkdown(content) {
-  let text = stripFrontmatter(content).replace(FENCED_BLOCK, " ");
+  let text = content.startsWith("---") ? stripFrontmatter(content) : content;
+  if (has(text, "```", "~~~")) text = text.replace(FENCED_BLOCK, " ");
   text = freewriteSection(text);
-  text = text.replace(/<!--[\s\S]*?-->/g, " ").replace(/%%[\s\S]*?%%/g, " ").replace(/<div[^>]*class=["'][^"']*(?:dataview|metadata|callout)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, " ").replace(/^\s*(?:dataviewjs?|dv\.|INPUT\[|VIEW\[|BUTTON\[).*$/gim, " ").replace(/^\s*[-*+]\s+\[[ xX]\].*$/gm, " ").replace(/^\s*(?:[-*_]\s*){3,}$/gm, " ").replace(/^\s*#{0,6}\s*[<❮].*\d{4}-\d{2}-\d{2}.*[>❯].*$/gm, " ").replace(/^\s*#{1,6}\s*.*\b\d{4}\s*\/\s*Q[1-4]\b.*$/gim, " ").replace(/^\s*#{1,6}\s*(?:dataview|meta\s*bind|tasks?|habits?|tips?|relevant\s+project)\b.*$/gim, " ").replace(/^\s*(?:#[-\w\\]+\s*){2,}$/gm, " ").replace(/^\s*#{1,6}\s*(?:daily note|journal entry|freewrite)\s*$/gim, " ").replace(/!\[\[[^\]]*\]\]/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, target, label) => label || target).replace(/`[^`]*`/g, " ").replace(/^\s*#{1,6}\s+/gm, "").replace(/^\s*[-*+]\s+/gm, "").replace(/^\s*>\s?/gm, "").replace(/^\s*\[![^\]]+\][-+]?\s*/gim, " ").replace(/<[^>]+>/g, " ").replace(/[*_~]+/g, "").replace(/^\s*https?:\/\/\S+\s*$/gm, " ");
-  return text.split(/\n\s*\n/).map((paragraph) => paragraph.replace(/\s+/g, " ").trim()).filter((paragraph) => paragraph && !/^\d{4}-\d{2}-\d{2}$/.test(paragraph)).join(" ").trim();
+  if (has(text, "<!--")) text = text.replace(HTML_COMMENT, " ");
+  if (has(text, "%%")) text = text.replace(OBSIDIAN_COMMENT, " ");
+  if (has(text, "<")) text = text.replace(DATAVIEW_DIV, " ");
+  const special = SPECIAL_LINE.test(text);
+  if (special) text = text.replace(DATAVIEW_LINES, " ");
+  if (has(text, "[ ]", "[x]", "[X]")) text = text.replace(CHECKBOX_LINES, " ");
+  text = text.replace(HORIZONTAL_RULE, " ");
+  if (has(text, "<", "\u276E")) text = text.replace(DATE_HEADING, " ");
+  if (special) {
+    text = text.replace(QUARTER_HEADING, " ");
+    text = text.replace(META_HEADING, " ");
+  }
+  if (/#[-\w\\]/.test(text)) text = text.replace(TAG_LINE, " ");
+  if (special) text = text.replace(GENERIC_HEADING, " ");
+  if (has(text, "![[")) text = text.replace(WIKI_EMBED, " ");
+  if (has(text, "![")) text = text.replace(MARKDOWN_EMBED, " ");
+  if (has(text, "](")) text = text.replace(MARKDOWN_LINK, "$1");
+  if (has(text, "[[")) text = text.replace(WIKI_LINK, (_match, target, label) => label || target);
+  if (has(text, "`")) text = text.replace(INLINE_CODE, " ");
+  if (has(text, "#")) text = text.replace(HEADING_MARK, "");
+  if (has(text, "-", "*", "+")) text = text.replace(LIST_MARK, "");
+  if (has(text, ">")) text = text.replace(QUOTE_MARK, "");
+  if (has(text, "[!")) text = text.replace(CALLOUT_MARK, " ");
+  if (has(text, "<")) text = text.replace(HTML_TAG, " ");
+  if (has(text, "*", "_", "~")) text = text.replace(EMPHASIS_MARK, "");
+  if (has(text, "http")) text = text.replace(BARE_URL, " ");
+  const paragraphs = [];
+  for (const paragraph of text.split(PARAGRAPH_BREAK)) {
+    const collapsed = NEEDS_COLLAPSE.test(paragraph) ? paragraph.replace(WHITESPACE_RUN, " ").trim() : paragraph;
+    if (collapsed && !ISO_DATE_PARAGRAPH.test(collapsed)) paragraphs.push(collapsed);
+  }
+  return paragraphs.join(" ").trim();
 }
 function extractExcerpt(content, maxLength = 160) {
   const text = cleanMarkdown(content);
   if (!text) return null;
-  const characters = Array.from(text);
-  if (characters.length <= maxLength) return text;
-  return `${characters.slice(0, maxLength).join("").trimEnd()}...`;
+  if (text.length <= maxLength) return text;
+  const length = text.length;
+  let units = 0;
+  let points = 0;
+  while (points < maxLength && units < length) {
+    units += text.codePointAt(units) > 65535 ? 2 : 1;
+    points++;
+  }
+  if (units >= length) return text;
+  return `${text.slice(0, units).trimEnd()}...`;
 }
 function isGenericJournalTitle(title, date) {
   const normalized = title.trim().replace(/\s+/g, " ").toLowerCase();
@@ -219,13 +294,42 @@ function renderExcerptTemplate(template, date, year, frontmatter, body) {
   });
   return result.trim() || null;
 }
-var FRONTMATTER, FENCED_BLOCK, GENERIC_TITLES;
+var FRONTMATTER, FENCED_BLOCK, GENERIC_TITLES, HTML_COMMENT, OBSIDIAN_COMMENT, DATAVIEW_DIV, DATAVIEW_LINES, CHECKBOX_LINES, HORIZONTAL_RULE, DATE_HEADING, QUARTER_HEADING, META_HEADING, TAG_LINE, GENERIC_HEADING, SPECIAL_LINE, WIKI_EMBED, MARKDOWN_EMBED, MARKDOWN_LINK, WIKI_LINK, INLINE_CODE, HEADING_MARK, LIST_MARK, QUOTE_MARK, CALLOUT_MARK, HTML_TAG, EMPHASIS_MARK, BARE_URL, FREEWRITE_SECTION, PARAGRAPH_BREAK, WHITESPACE_RUN, ISO_DATE_PARAGRAPH, NEEDS_COLLAPSE;
 var init_excerpt = __esm({
   "src/excerpt.ts"() {
     "use strict";
     FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
     FENCED_BLOCK = /^\s*(```|~~~)[\s\S]*?^\s*\1\s*$/gm;
     GENERIC_TITLES = /* @__PURE__ */ new Set(["daily note", "daily", "journal entry", "entry", "untitled", "freewrite"]);
+    HTML_COMMENT = /<!--[\s\S]*?-->/g;
+    OBSIDIAN_COMMENT = /%%[\s\S]*?%%/g;
+    DATAVIEW_DIV = /<div[^>]*class=["'][^"']*(?:dataview|metadata|callout)[^"']*["'][^>]*>[\s\S]*?<\/div>/gi;
+    DATAVIEW_LINES = /^\s*(?:dataviewjs?|dv\.|INPUT\[|VIEW\[|BUTTON\[).*$/gim;
+    CHECKBOX_LINES = /^\s*[-*+]\s+\[[ xX]\].*$/gm;
+    HORIZONTAL_RULE = /^\s*(?:[-*_]\s*){3,}$/gm;
+    DATE_HEADING = /^\s*#{0,6}\s*[<❮].*\d{4}-\d{2}-\d{2}.*[>❯].*$/gm;
+    QUARTER_HEADING = /^\s*#{1,6}\s*.*\b\d{4}\s*\/\s*Q[1-4]\b.*$/gim;
+    META_HEADING = /^\s*#{1,6}\s*(?:dataview|meta\s*bind|tasks?|habits?|tips?|relevant\s+project)\b.*$/gim;
+    TAG_LINE = /^\s*(?:#[-\w\\]+\s*){2,}$/gm;
+    GENERIC_HEADING = /^\s*#{1,6}\s*(?:daily note|journal entry|freewrite)\s*$/gim;
+    SPECIAL_LINE = /dataview|dv\.|input\[|view\[|button\[|q[1-4]|meta|task|habit|tip|relevant|daily|journal|freewrite/i;
+    WIKI_EMBED = /!\[\[[^\]]*\]\]/g;
+    MARKDOWN_EMBED = /!\[[^\]]*\]\([^)]*\)/g;
+    MARKDOWN_LINK = /\[([^\]]+)\]\([^)]*\)/g;
+    WIKI_LINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+    INLINE_CODE = /`[^`]*`/g;
+    HEADING_MARK = /^\s*#{1,6}\s+/gm;
+    LIST_MARK = /^\s*[-*+]\s+/gm;
+    QUOTE_MARK = /^\s*>\s?/gm;
+    CALLOUT_MARK = /^\s*\[![^\]]+\][-+]?\s*/gim;
+    HTML_TAG = /<[^>]+>/g;
+    EMPHASIS_MARK = /[*_~]+/g;
+    BARE_URL = /^\s*https?:\/\/\S+\s*$/gm;
+    FREEWRITE_SECTION = /(?:^|\n)#{1,6}\s*[^\n]*\bfreewrite\b[^\n]*(?:\n|$)([\s\S]*?)(?=\n#{1,6}\s+|$)/i;
+    PARAGRAPH_BREAK = /\n\s*\n/;
+    WHITESPACE_RUN = /\s+/g;
+    ISO_DATE_PARAGRAPH = /^\d{4}-\d{2}-\d{2}$/;
+    NEEDS_COLLAPSE = /[^\S ]|\s\s|^\s|\s$/;
   }
 });
 
@@ -252,41 +356,74 @@ function decode(value) {
     return value;
   }
 }
-function normalizeMediaLink(value) {
-  if (typeof value !== "string") return "";
-  let link = value.trim();
-  if (!link) return "";
-  const wikilink = /^!?\[\[([\s\S]*?)\]\]$/.exec(link);
+function normalizeMediaLinkUncached(trimmed, original) {
+  let link = trimmed;
+  const wikilink = WIKILINK.exec(link);
   if (wikilink) link = wikilink[1];
   else if (link.startsWith("!")) link = link.slice(1).trim();
-  if (wikilink || value.trim().startsWith("[[") || value.trim().startsWith("![[")) {
+  if (wikilink || original.startsWith("[[") || original.startsWith("![[")) {
     link = link.split("|", 1)[0];
   }
   const normalized = link.trim();
-  return /^https?:\/\//i.test(normalized) ? normalized : decode(normalized);
+  return EXTERNAL_URL.test(normalized) ? normalized : decode(normalized);
+}
+function normalizeMediaLink(value) {
+  if (typeof value !== "string") return "";
+  const original = value.trim();
+  if (!original) return "";
+  if (!original.startsWith("!") && !original.startsWith("[[") && !original.includes("%")) return original;
+  const cached = NORMALIZED_LINK_CACHE.get(original);
+  if (cached !== void 0) return cached;
+  const normalized = normalizeMediaLinkUncached(original, original);
+  if (NORMALIZED_LINK_CACHE.size >= NORMALIZED_LINK_CACHE_LIMIT) {
+    NORMALIZED_LINK_CACHE.delete(NORMALIZED_LINK_RING[normalizedLinkCursor]);
+  }
+  NORMALIZED_LINK_RING[normalizedLinkCursor] = original;
+  normalizedLinkCursor = (normalizedLinkCursor + 1) % NORMALIZED_LINK_CACHE_LIMIT;
+  NORMALIZED_LINK_CACHE.set(original, normalized);
+  return normalized;
+}
+function httpPathname(link) {
+  const schemeEnd = link.indexOf("://");
+  const relative = link.slice(schemeEnd >= 0 ? schemeEnd + 3 : 0);
+  if (relative.startsWith("/") || relative.includes("\\")) {
+    try {
+      return new URL(link).pathname;
+    } catch {
+      return link;
+    }
+  }
+  const separator = relative.search(AUTHORITY_END);
+  if (separator < 0) return "/";
+  const first = relative[separator];
+  if (first === "?" || first === "#") return "/";
+  return relative.slice(separator).replace(/\\/g, "/");
 }
 function extensionFromLink(link) {
   let path = link;
-  try {
-    if (/^https?:\/\//i.test(link)) path = new URL(link).pathname;
-  } catch {
-  }
-  path = path.split(/[?#]/, 1)[0];
-  const filename = path.split(/[\\/]/).pop() || "";
+  if (EXTERNAL_URL.test(link)) path = httpPathname(link);
+  const queryStart = path.search(QUERY_OR_HASH);
+  if (queryStart >= 0) path = path.slice(0, queryStart);
+  const separator = path.lastIndexOf("/") >= path.lastIndexOf("\\") ? path.lastIndexOf("/") : path.lastIndexOf("\\");
+  const filename = separator >= 0 ? path.slice(separator + 1) : path;
   const dot = filename.lastIndexOf(".");
   return dot >= 0 ? filename.slice(dot + 1).toLowerCase() : "";
+}
+function kindFromExtension(extension) {
+  if (!extension) return "unknown";
+  if (IMAGE_EXTENSION_SET.has(extension)) return "image";
+  if (VIDEO_EXTENSION_SET.has(extension)) return "video";
+  if (AUDIO_EXTENSION_SET.has(extension)) return "audio";
+  return "unknown";
 }
 function classifyMediaLink(value) {
   const normalized = normalizeMediaLink(value);
   const extension = extensionFromLink(normalized);
-  if (!extension) return { kind: "unknown" };
-  if (IMAGE_EXTENSIONS.includes(extension)) return { kind: "image", extension };
-  if (VIDEO_EXTENSIONS.includes(extension)) return { kind: "video", extension };
-  if (AUDIO_EXTENSIONS.includes(extension)) return { kind: "audio", extension };
-  return { kind: "unknown", extension };
+  const kind = kindFromExtension(extension);
+  return extension ? { kind, extension } : { kind };
 }
 function isExternalMediaLink(value) {
-  return /^https?:\/\//i.test(normalizeMediaLink(value));
+  return EXTERNAL_URL.test(normalizeMediaLink(value));
 }
 function isDisplayableMedia(attachment) {
   return attachment.kind === "image" || attachment.kind === "video" || attachment.kind === "audio";
@@ -295,15 +432,16 @@ function createMediaAttachment(value, sourcePath = "") {
   const link = typeof value === "string" ? value.trim() : "";
   const normalizedLink = normalizeMediaLink(value);
   if (!link || !normalizedLink) return null;
-  const classified = classifyMediaLink(normalizedLink);
-  return {
+  const extension = extensionFromLink(normalizedLink);
+  const attachment = {
     link,
     normalizedLink,
     sourcePath,
-    kind: classified.kind,
-    extension: classified.extension,
-    external: isExternalMediaLink(normalizedLink)
+    kind: kindFromExtension(extension),
+    external: EXTERNAL_URL.test(normalizedLink)
   };
+  if (extension) attachment.extension = extension;
+  return attachment;
 }
 function mediaAttachmentsFromLinks(values, sourcePath = "") {
   const result = [];
@@ -343,7 +481,7 @@ function dedupeMediaLinks(values) {
   }
   return result;
 }
-var IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, AUDIO_EXTENSIONS, MEDIA_EXTENSIONS;
+var IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, AUDIO_EXTENSIONS, MEDIA_EXTENSIONS, IMAGE_EXTENSION_SET, VIDEO_EXTENSION_SET, AUDIO_EXTENSION_SET, WIKILINK, EXTERNAL_URL, QUERY_OR_HASH, AUTHORITY_END, NORMALIZED_LINK_CACHE, NORMALIZED_LINK_CACHE_LIMIT, NORMALIZED_LINK_RING, normalizedLinkCursor;
 var init_media_links = __esm({
   "src/media-links.ts"() {
     "use strict";
@@ -363,6 +501,17 @@ var init_media_links = __esm({
     VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "webm", "mkv", "ogv", "3gp"];
     AUDIO_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus"];
     MEDIA_EXTENSIONS = [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS];
+    IMAGE_EXTENSION_SET = new Set(IMAGE_EXTENSIONS);
+    VIDEO_EXTENSION_SET = new Set(VIDEO_EXTENSIONS);
+    AUDIO_EXTENSION_SET = new Set(AUDIO_EXTENSIONS);
+    WIKILINK = /^!?\[\[([\s\S]*?)\]\]$/;
+    EXTERNAL_URL = /^https?:\/\//i;
+    QUERY_OR_HASH = /[?#]/;
+    AUTHORITY_END = /[/\\?#]/;
+    NORMALIZED_LINK_CACHE = /* @__PURE__ */ new Map();
+    NORMALIZED_LINK_CACHE_LIMIT = 8192;
+    NORMALIZED_LINK_RING = new Array(NORMALIZED_LINK_CACHE_LIMIT);
+    normalizedLinkCursor = 0;
   }
 });
 
@@ -374,7 +523,7 @@ function normalizeJournalText(value) {
     text = text.normalize("NFKC");
   } catch {
   }
-  return text.toLocaleLowerCase().replace(/\s+/gu, " ").trim();
+  return text.toLocaleLowerCase().replace(/\s{2,}|[^\S ]/gu, " ").trim();
 }
 function valuesFromTag(value) {
   if (Array.isArray(value)) return value.flatMap(valuesFromTag);
@@ -496,10 +645,45 @@ function locationFilterLabel(location) {
   ].filter(Boolean);
   return coordinates.join(", ") || MISSING_LOCATION_FILTER;
 }
+function derivedFor(entry) {
+  let derived = ENTRY_DERIVED.get(entry);
+  if (!derived) {
+    derived = {};
+    ENTRY_DERIVED.set(entry, derived);
+  }
+  return derived;
+}
+function locationFor(entry) {
+  var _a;
+  return (_a = derivedFor(entry)).locationKey ?? (_a.locationKey = locationFilterKey(entry.location));
+}
+function tagsFor(entry) {
+  const derived = derivedFor(entry);
+  if (derived.normalizedTags) return derived.normalizedTags;
+  const tags = /* @__PURE__ */ new Set();
+  for (const tag of entry.tags || []) tags.add(normalizeJournalTag(tag));
+  derived.normalizedTags = tags;
+  return tags;
+}
+function mediaFor(entry) {
+  const derived = derivedFor(entry);
+  if (derived.media) return derived.media;
+  const displayable = (entry.media || []).filter(isDisplayableMedia);
+  if (entry.cover) {
+    const cover = createMediaAttachment(entry.cover, entry.path);
+    if (cover && isDisplayableMedia(cover) && !displayable.some((item) => item.normalizedLink === cover.normalizedLink)) {
+      displayable.push(cover);
+    }
+  }
+  const displayableKinds = /* @__PURE__ */ new Set();
+  for (const item of displayable) displayableKinds.add(item.kind);
+  derived.media = { displayable, displayableKinds };
+  return derived.media;
+}
 function buildJournalLocationOptions(entries) {
   const options = /* @__PURE__ */ new Map();
   for (const entry of entries) {
-    const value = locationFilterKey(entry.location);
+    const value = locationFor(entry);
     if (options.has(value)) continue;
     options.set(value, {
       value,
@@ -511,8 +695,7 @@ function buildJournalLocationOptions(entries) {
 function buildJournalTagOptions(entries) {
   const options = /* @__PURE__ */ new Map();
   for (const entry of entries) {
-    for (const rawTag of entry.tags || []) {
-      const value = normalizeJournalTag(rawTag);
+    for (const value of tagsFor(entry)) {
       if (!value || options.has(value)) continue;
       options.set(value, { value, label: `#${value}` });
     }
@@ -520,25 +703,21 @@ function buildJournalTagOptions(entries) {
   return Array.from(options.values());
 }
 function displayableJournalMedia(entry) {
-  const result = (entry.media || []).filter(isDisplayableMedia).slice();
-  if (entry.cover) {
-    const cover = createMediaAttachment(entry.cover, entry.path);
-    if (cover && isDisplayableMedia(cover) && !result.some((item) => item.normalizedLink === cover.normalizedLink)) {
-      result.push(cover);
-    }
-  }
-  return result;
+  return mediaFor(entry).displayable.slice();
 }
 function journalEntryMatchesMediaFilter(entry, filter = "all") {
   if (filter === "all") return true;
-  const media = displayableJournalMedia(entry);
-  if (filter === "any") return media.length > 0;
-  if (filter === "none") return media.length === 0;
-  return media.some((item) => item.kind === filter);
+  const derived = mediaFor(entry);
+  if (filter === "any") return derived.displayable.length > 0;
+  if (filter === "none") return derived.displayable.length === 0;
+  return derived.displayableKinds.has(filter);
 }
 function fallbackSearchText(entry) {
-  if (entry.normalizedSearchText) return entry.normalizedSearchText;
-  return normalizeJournalText(entry.searchText || buildJournalSearchText({
+  const indexed = entry.normalizedSearchText;
+  if (indexed) return indexed;
+  const derived = derivedFor(entry);
+  if (derived.searchText !== void 0) return derived.searchText;
+  derived.searchText = normalizeJournalText(entry.searchText || buildJournalSearchText({
     path: entry.path,
     title: entry.title,
     excerpt: entry.excerpt,
@@ -553,33 +732,53 @@ function fallbackSearchText(entry) {
     uuid: entry.uuid,
     frontmatter: entry.frontmatter
   }));
+  return derived.searchText;
 }
-function journalEntryMatchesFilter(entry, filter = {}) {
+function compileJournalFilter(filter = {}) {
+  const terms = normalizeJournalText(filter.query).split(" ").filter(Boolean);
+  terms.sort((a, b) => b.length - a.length);
+  const compiled = {
+    favoriteOnly: Boolean(filter.favoriteOnly),
+    terms
+  };
+  if (filter.from) compiled.from = filter.from;
+  if (filter.to) compiled.to = filter.to;
+  if (filter.sourceId) compiled.sourceId = filter.sourceId;
+  if (filter.moodScore !== void 0) compiled.moodScore = filter.moodScore;
+  if (filter.media) compiled.media = filter.media;
+  if (filter.location) compiled.location = filter.location;
+  if (filter.tag) compiled.tag = normalizeJournalTag(filter.tag);
+  return compiled;
+}
+function journalEntryMatchesCompiledFilter(entry, filter) {
   if (filter.from && entry.date < filter.from) return false;
   if (filter.to && entry.date > filter.to) return false;
   if (filter.sourceId && entry.sourceId !== filter.sourceId) return false;
   if (filter.moodScore !== void 0 && entry.mood?.score !== filter.moodScore) return false;
   if (filter.favoriteOnly && !entry.favorite) return false;
+  if (filter.location && locationFor(entry) !== filter.location) return false;
+  if (filter.tag !== void 0 && !tagsFor(entry).has(filter.tag)) return false;
   if (filter.media && !journalEntryMatchesMediaFilter(entry, filter.media)) return false;
-  if (filter.location && locationFilterKey(entry.location) !== filter.location) return false;
-  if (filter.tag && !(entry.tags || []).some((tag) => normalizeJournalTag(tag) === normalizeJournalTag(filter.tag))) return false;
-  const queryTerms = normalizeJournalText(filter.query).split(" ").filter(Boolean);
-  if (queryTerms.length > 0) {
+  if (filter.terms.length > 0) {
     const text = fallbackSearchText(entry);
-    if (!queryTerms.every((term) => text.includes(term))) return false;
+    for (let i = 0; i < filter.terms.length; i++) {
+      if (!text.includes(filter.terms[i])) return false;
+    }
   }
   return true;
 }
 function filterJournalEntries(entries, filter = {}) {
-  return entries.filter((entry) => journalEntryMatchesFilter(entry, filter));
+  const compiled = compileJournalFilter(filter);
+  return entries.filter((entry) => journalEntryMatchesCompiledFilter(entry, compiled));
 }
-var MISSING_LOCATION_FILTER;
+var MISSING_LOCATION_FILTER, ENTRY_DERIVED;
 var init_journal_timeline_filters = __esm({
   "src/journal-timeline-filters.ts"() {
     "use strict";
     init_media_links();
     init_journal_search();
     MISSING_LOCATION_FILTER = "__missing__";
+    ENTRY_DERIVED = /* @__PURE__ */ new WeakMap();
   }
 });
 
@@ -731,6 +930,16 @@ __export(journal_index_exports, {
   startJournalIndexLoad: () => startJournalIndexLoad,
   waitForJournalIndexStartup: () => waitForJournalIndexStartup
 });
+function sourcesSignature(sources) {
+  return JSON.stringify(sources.map((source) => ({
+    id: source.id,
+    path: source.path,
+    type: source.type,
+    dateField: source.dateField ?? null,
+    label: source.label ?? null,
+    dailyNoteConfig: source.dailyNoteConfig ?? null
+  })));
+}
 function waitForJournalIndexStartup(app) {
   const metadataCache = app?.metadataCache;
   const workspace = app?.workspace;
@@ -755,10 +964,48 @@ function startJournalIndexLoad(load, onReady, onError) {
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
 }
-function readField(frontmatter, field) {
+function cloneFrontmatter(value) {
+  try {
+    return clonePlainValue(value);
+  } catch {
+    try {
+      return structuredClone(value);
+    } catch {
+      return { ...value };
+    }
+  }
+}
+function clonePlainValue(value) {
+  if (Array.isArray(value)) {
+    const copy = new Array(value.length);
+    for (let index = 0; index < value.length; index++) copy[index] = clonePlainValue(value[index]);
+    return copy;
+  }
+  if (value instanceof Date) return new Date(value.getTime());
+  if (value && typeof value === "object") {
+    const source = value;
+    const copy = {};
+    for (const key of Object.keys(source)) copy[key] = clonePlainValue(source[key]);
+    return copy;
+  }
+  if (typeof value === "function" || typeof value === "symbol") throw new TypeError("uncloneable frontmatter value");
+  return value;
+}
+function indexFrontmatter(frontmatter) {
+  const keys = /* @__PURE__ */ new Map();
+  for (const key of Object.keys(frontmatter)) {
+    const lowered = key.toLowerCase();
+    if (!keys.has(lowered)) keys.set(lowered, frontmatter[key]);
+  }
+  return keys;
+}
+function readField(frontmatter, field, keys) {
   const wanted = field.toLowerCase();
-  const key = Object.keys(frontmatter).find((candidate) => candidate.toLowerCase() === wanted);
-  return key ? frontmatter[key] : void 0;
+  if (keys) return keys.get(wanted);
+  for (const key of Object.keys(frontmatter)) {
+    if (key.toLowerCase() === wanted) return frontmatter[key];
+  }
+  return void 0;
 }
 function firstString(value) {
   if (typeof value === "string" && value.trim()) return value.trim();
@@ -782,9 +1029,9 @@ function parseConfiguredDate(value) {
   }
   return parseDateValue(value);
 }
-function resolveJournalDate(fileName, frontmatter, configuredDateField, dailyNoteDate) {
+function resolveJournalDate(fileName, frontmatter, configuredDateField, dailyNoteDate, keys) {
   if (configuredDateField) {
-    const configuredValue = readField(frontmatter, configuredDateField);
+    const configuredValue = readField(frontmatter, configuredDateField, keys);
     if (configuredValue !== void 0) {
       const configuredDate = parseConfiguredDate(configuredValue);
       return configuredDate ? { date: configuredDate } : { date: null, reason: "invalid-date" };
@@ -792,7 +1039,7 @@ function resolveJournalDate(fileName, frontmatter, configuredDateField, dailyNot
   }
   let invalidField = false;
   for (const field of ["date", "creationDate"]) {
-    const value = readField(frontmatter, field);
+    const value = readField(frontmatter, field, keys);
     if (value === void 0) continue;
     const date = parseConfiguredDate(value);
     if (date) return { date };
@@ -808,7 +1055,7 @@ function resolveJournalDate(fileName, frontmatter, configuredDateField, dailyNot
 }
 function asBoolean(value) {
   if (value === true || value === 1) return true;
-  if (typeof value === "string") return ["true", "1", "yes", "y"].includes(value.toLowerCase());
+  if (typeof value === "string") return TRUTHY_STRINGS.has(value.toLowerCase());
   return false;
 }
 function parseNumber(value) {
@@ -819,15 +1066,15 @@ function parseCoordinate(value, minimum, maximum) {
   const result = parseNumber(value);
   return result !== void 0 && result >= minimum && result <= maximum ? result : void 0;
 }
-function normalizeLocation(frontmatter) {
-  const raw = readField(frontmatter, "location");
+function normalizeLocation(frontmatter, keys) {
+  const raw = readField(frontmatter, "location", keys);
   const location = typeof raw === "string" ? { name: raw.trim() } : Array.isArray(raw) ? {
     name: firstString(raw.find((item) => typeof item === "string")),
     coordinates: raw.filter((item) => typeof item === "number" || typeof item === "string")
   } : asRecord(raw);
-  const coordinates = readField(frontmatter, "coordinates") ?? location.coordinates;
-  let latitude = parseCoordinate(readField(frontmatter, "latitude") ?? readField(frontmatter, "lat") ?? location.latitude ?? location.lat, -90, 90);
-  let longitude = parseCoordinate(readField(frontmatter, "longitude") ?? readField(frontmatter, "lng") ?? location.longitude ?? location.lon ?? location.lng, -180, 180);
+  const coordinates = readField(frontmatter, "coordinates", keys) ?? location.coordinates;
+  let latitude = parseCoordinate(readField(frontmatter, "latitude", keys) ?? readField(frontmatter, "lat", keys) ?? location.latitude ?? location.lat, -90, 90);
+  let longitude = parseCoordinate(readField(frontmatter, "longitude", keys) ?? readField(frontmatter, "lng", keys) ?? location.longitude ?? location.lon ?? location.lng, -180, 180);
   if ((latitude === void 0 || longitude === void 0) && (typeof coordinates === "string" || Array.isArray(coordinates))) {
     const values = Array.isArray(coordinates) ? coordinates : coordinates.split(/[;,\s]+/);
     const parsedLatitude = parseCoordinate(values[0], -90, 90);
@@ -841,8 +1088,8 @@ function normalizeLocation(frontmatter) {
   if (!name && latitude === void 0 && longitude === void 0) return void 0;
   return { name, latitude, longitude };
 }
-function titleFromContent(fileName, content, frontmatter, headings) {
-  const explicit = firstString(readField(frontmatter, "title"));
+function titleFromContent(fileName, content, frontmatter, headings, keys) {
+  const explicit = firstString(readField(frontmatter, "title", keys));
   if (explicit) return { title: explicit, explicitTitle: true };
   if (Array.isArray(headings)) {
     const cached = firstString(headings.find((item) => Number(item?.level) === 1)?.heading);
@@ -867,12 +1114,12 @@ function sourceForPath(path, sources) {
   }
   return match;
 }
-function moodFromFrontmatter(frontmatter) {
-  const score = parseMoodScore(readField(frontmatter, "mood"));
+function moodFromFrontmatter(frontmatter, keys) {
+  const score = parseMoodScore(readField(frontmatter, "mood", keys));
   if (score === void 0) return void 0;
-  const rawLabels = readField(frontmatter, "mood_labels");
+  const rawLabels = readField(frontmatter, "mood_labels", keys);
   const labels = Array.isArray(rawLabels) ? rawLabels.map(String).map((value) => value.trim()).filter(Boolean) : typeof rawLabels === "string" ? rawLabels.split(",").map((value) => value.trim()).filter(Boolean) : [];
-  const rawNote = readField(frontmatter, "mood_note") ?? readField(frontmatter, "mood_comment");
+  const rawNote = readField(frontmatter, "mood_note", keys) ?? readField(frontmatter, "mood_comment", keys);
   const now = (/* @__PURE__ */ new Date()).toISOString();
   return {
     score,
@@ -882,7 +1129,20 @@ function moodFromFrontmatter(frontmatter) {
     updatedAt: now
   };
 }
-var DEFAULT_JOURNAL_SOURCES, JOURNAL_READ_CONCURRENCY, TITLE_FRONTMATTER, TITLE_FENCED_BLOCK, JournalIndex;
+function compareEntries(a, b) {
+  return b.date.localeCompare(a.date) || a.path.localeCompare(b.path);
+}
+function sortedLowerBound(entries, target) {
+  let low = 0;
+  let high = entries.length;
+  while (low < high) {
+    const middle = low + high >> 1;
+    if (compareEntries(entries[middle], target) < 0) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+var DEFAULT_JOURNAL_SOURCES, JOURNAL_READ_CONCURRENCY, TRUTHY_STRINGS, TITLE_FRONTMATTER, TITLE_FENCED_BLOCK, JournalIndex;
 var init_journal_index = __esm({
   "src/journal-index.ts"() {
     "use strict";
@@ -897,6 +1157,7 @@ var init_journal_index = __esm({
       { id: "daily", path: "Calendar/Daily", type: "daily", label: "Daily notes" }
     ];
     JOURNAL_READ_CONCURRENCY = 4;
+    TRUTHY_STRINGS = /* @__PURE__ */ new Set(["true", "1", "yes", "y"]);
     TITLE_FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
     TITLE_FENCED_BLOCK = /^\s*(```|~~~)[\s\S]*?^\s*\1\s*$/gm;
     JournalIndex = class {
@@ -910,7 +1171,24 @@ var init_journal_index = __esm({
         __publicField(this, "mutationToken", 0);
         __publicField(this, "nextFileRefreshToken", 0);
         __publicField(this, "fileRefreshTokens", /* @__PURE__ */ new Map());
+        /**
+         * Paths mutated since the in-flight rebuild started; they must be re-read.
+         *
+         * Only populated while a rebuild is running. Recording every vault event
+         * unconditionally let a bulk delete of unrelated files leave thousands of
+         * paths behind for the lifetime of the plugin.
+         */
+        __publicField(this, "mutatedPaths", /* @__PURE__ */ new Set());
+        __publicField(this, "rebuilding", false);
+        /** Paths whose search text must be warmed before the next sweep. */
+        __publicField(this, "coldPaths", /* @__PURE__ */ new Set());
         __publicField(this, "sortedEntries", null);
+        /** Bumped on every published change; lets views memoize derived data. */
+        __publicField(this, "generation", 0);
+        __publicField(this, "entryPaths", null);
+        __publicField(this, "warmHandle", null);
+        __publicField(this, "warmKind", null);
+        __publicField(this, "warmCursor", 0);
         __publicField(this, "refreshQueue", Promise.resolve());
         __publicField(this, "initializationPromise", null);
         __publicField(this, "initialized", false);
@@ -936,10 +1214,142 @@ var init_journal_index = __esm({
       getEntries() {
         if (!this.sortedEntries) {
           this.sortedEntries = Object.freeze(
-            Array.from(this.entries.values()).sort((a, b) => b.date.localeCompare(a.date) || a.path.localeCompare(b.path))
+            Array.from(this.entries.values()).sort(compareEntries)
           );
         }
         return this.sortedEntries;
+      }
+      /** A single entry by vault path, without scanning the sorted list. */
+      getEntry(path) {
+        return this.entries.get(normalizeVaultPath(path));
+      }
+      /**
+       * Increments whenever the published entry list changes. Views derive option
+       * lists and statistics from the whole index, so they key those results on this
+       * instead of recomputing them for every unrelated note save.
+       */
+      get version() {
+        return this.generation;
+      }
+      /**
+       * Materialize the search index for a slice of entries and report whether the
+       * whole list is warm.
+       *
+       * The index is built lazily so a rebuild does not pay for text most notes
+       * never display, but that moved the whole cost onto the first keystroke in the
+       * timeline search. Warming in small slices between frames puts the work back
+       * off the critical path.
+       */
+      warmSearchText(budgetMs = 6) {
+        const started = Date.now();
+        if (this.coldPaths.size > 0) {
+          for (const path of this.coldPaths) {
+            this.coldPaths.delete(path);
+            const entry = this.entries.get(path);
+            if (entry) void entry.normalizedSearchText;
+            if (Date.now() - started >= budgetMs) return false;
+          }
+        }
+        const entries = this.getEntries();
+        if (this.warmCursor >= entries.length) this.warmCursor = 0;
+        if (entries.length === 0) return true;
+        while (this.warmCursor < entries.length) {
+          void entries[this.warmCursor++].normalizedSearchText;
+          if (Date.now() - started >= budgetMs) break;
+        }
+        const done = this.warmCursor >= entries.length;
+        if (done) this.warmCursor = 0;
+        return done;
+      }
+      cancelSearchWarmup() {
+        if (this.warmHandle === null) return;
+        const host = typeof window !== "undefined" ? window : void 0;
+        if (this.warmKind === "idle") host?.cancelIdleCallback?.(this.warmHandle);
+        else host?.clearTimeout?.(this.warmHandle);
+        this.warmHandle = null;
+        this.warmKind = null;
+      }
+      scheduleSearchWarmup() {
+        if (this.warmHandle !== null) return;
+        const host = typeof window !== "undefined" ? window : void 0;
+        if (!host) return;
+        const idle = typeof host.requestIdleCallback === "function";
+        if (!idle && typeof host.setTimeout !== "function") return;
+        const run = () => {
+          this.warmHandle = null;
+          this.warmKind = null;
+          if (this.warmSearchText(6)) return;
+          this.scheduleSearchWarmup();
+        };
+        if (idle) {
+          this.warmHandle = host.requestIdleCallback(run, { timeout: 200 });
+          this.warmKind = "idle";
+        } else {
+          this.warmHandle = host.setTimeout(run, 16);
+          this.warmKind = "timeout";
+        }
+      }
+      /**
+       * Every indexed path, for the membership tests the overlay sync runs on each
+       * workspace event. The set is derived from the sorted snapshot, so it is
+       * rebuilt only when that snapshot changes.
+       */
+      getEntryPaths() {
+        const entries = this.getEntries();
+        if (!this.entryPaths || this.entryPaths.entries !== entries) {
+          this.entryPaths = { entries, paths: new Set(entries.map((entry) => entry.path)) };
+        }
+        return this.entryPaths.paths;
+      }
+      /**
+       * Entries whose date lies in `[from, to]` inclusive, in the index's sort order.
+       * The sorted list is newest-first, so the range is contiguous and two binary
+       * searches replace the full `.filter()` the calendar month cache used to run
+       * over every note in the vault.
+       */
+      getEntriesInDateRange(from, to) {
+        const entries = this.getEntries();
+        let low = 0;
+        let high = entries.length;
+        while (low < high) {
+          const middle = low + high >> 1;
+          if (entries[middle].date > to) low = middle + 1;
+          else high = middle;
+        }
+        const start = low;
+        high = entries.length;
+        while (low < high) {
+          const middle = low + high >> 1;
+          if (entries[middle].date >= from) low = middle + 1;
+          else high = middle;
+        }
+        return entries.slice(start, low);
+      }
+      /**
+       * Keep the sorted list in step with a single-file change without re-sorting
+       * it. A burst of file events used to cost one full `localeCompare` sort each,
+       * because every event dropped the cache and `emit()` rebuilt it eagerly.
+       *
+       * `replacedPath` names a path the entry map is about to overwrite without the
+       * array having been told — a rename onto an occupied path. The map keeps one
+       * entry per path, so the array has to drop the one it already carries or the
+       * path shows twice and survives a later delete.
+       */
+      patchSorted(removed, added, replacedPath) {
+        const current = this.sortedEntries;
+        if (!current || !removed && !added && replacedPath === void 0) return;
+        let next = current.slice();
+        if (removed) {
+          let index = sortedLowerBound(next, removed);
+          if (next[index] !== removed) index = next.indexOf(removed);
+          if (index >= 0) next.splice(index, 1);
+        }
+        if (replacedPath !== void 0) {
+          next = next.filter((entry) => entry.path !== replacedPath);
+        }
+        if (added) next.splice(sortedLowerBound(next, added), 0, added);
+        this.sortedEntries = Object.freeze(next);
+        this.entryPaths = null;
       }
       filter(filter = {}) {
         return filterJournalEntries(this.getEntries(), filter);
@@ -981,11 +1391,17 @@ var init_journal_index = __esm({
         const run = async () => {
           const token = ++this.refreshToken;
           const mutationToken = ++this.mutationToken;
-          let completed = await this.rebuild(settings, token, mutationToken);
-          while (!completed) {
-            completed = await this.rebuild(settings, token, this.mutationToken);
+          this.mutatedPaths.clear();
+          try {
+            let carry = await this.rebuild(settings, token, mutationToken);
+            while (carry) {
+              carry = await this.rebuild(settings, token, this.mutationToken, carry);
+            }
+            this.initialized = true;
+          } finally {
+            this.rebuilding = false;
+            this.mutatedPaths.clear();
           }
-          this.initialized = true;
         };
         const task = this.refreshQueue.then(run, run);
         this.refreshQueue = task.catch(() => void 0);
@@ -997,6 +1413,8 @@ var init_journal_index = __esm({
         const sources = this.resolveSources(settings);
         if (!previous && !sourceForPath(normalizedPath2, sources)) return;
         ++this.mutationToken;
+        if (this.rebuilding) this.mutatedPaths.add(normalizedPath2);
+        this.coldPaths.add(normalizedPath2);
         const token = ++this.nextFileRefreshToken;
         this.fileRefreshTokens.set(normalizedPath2, token);
         const refreshToken = this.refreshToken;
@@ -1010,20 +1428,23 @@ var init_journal_index = __esm({
         this.currentSources = sources;
         if (entry) this.entries.set(entry.path, entry);
         else this.entries.delete(normalizedPath2);
-        this.sortedEntries = null;
+        this.patchSorted(previous, entry || void 0);
         this.diagnostics.delete(normalizedPath2);
         const diagnostic = diagnostics.get(normalizedPath2);
         if (diagnostic) this.diagnostics.set(normalizedPath2, diagnostic);
         this.fileRefreshTokens.delete(normalizedPath2);
+        this.scheduleSearchWarmup();
         if (entry || previous) this.emit({ type: "file", previous, entry: entry || void 0 });
       }
       removeFile(path) {
         const normalizedPath2 = normalizeVaultPath(path);
         const previous = this.entries.get(normalizedPath2);
         ++this.mutationToken;
-        this.fileRefreshTokens.set(normalizedPath2, ++this.nextFileRefreshToken);
+        if (this.rebuilding) this.mutatedPaths.add(normalizedPath2);
+        this.coldPaths.delete(normalizedPath2);
+        this.fileRefreshTokens.delete(normalizedPath2);
         this.entries.delete(normalizedPath2);
-        this.sortedEntries = null;
+        this.patchSorted(previous, void 0);
         this.diagnostics.delete(normalizedPath2);
         if (previous) this.emit({ type: "file", previous });
       }
@@ -1031,13 +1452,20 @@ var init_journal_index = __esm({
         const oldKey = normalizeVaultPath(oldPath);
         const newKey = normalizeVaultPath(newPath);
         ++this.mutationToken;
-        this.fileRefreshTokens.set(oldKey, ++this.nextFileRefreshToken);
-        this.fileRefreshTokens.set(newKey, ++this.nextFileRefreshToken);
+        if (this.rebuilding) {
+          this.mutatedPaths.add(oldKey);
+          this.mutatedPaths.add(newKey);
+        }
+        this.coldPaths.delete(oldKey);
+        this.coldPaths.add(newKey);
+        this.fileRefreshTokens.delete(oldKey);
+        this.fileRefreshTokens.delete(newKey);
         const previous = this.entries.get(oldKey);
+        const replaced = previous && this.entries.has(newKey) ? newKey : void 0;
         this.entries.delete(oldKey);
         const entry = previous ? { ...previous, path: newKey } : void 0;
         if (entry) this.entries.set(newKey, entry);
-        this.sortedEntries = null;
+        this.patchSorted(previous, entry, replaced);
         this.diagnostics.delete(oldKey);
         if (previous) this.emit({ type: "file", previous, entry });
       }
@@ -1094,26 +1522,56 @@ var init_journal_index = __esm({
         }
         return result;
       }
-      async rebuild(settings, token, mutationToken) {
+      async rebuild(settings, token, mutationToken, carry = null) {
+        this.cancelSearchWarmup();
+        this.warmCursor = 0;
+        this.rebuilding = true;
         const configKey = JSON.stringify(resolveDailyNoteConfig(this.app, settings));
         const sources = this.resolveSources(settings);
+        const sourcesKey = sourcesSignature(sources);
         const next = /* @__PURE__ */ new Map();
         const diagnostics = /* @__PURE__ */ new Map();
         const files = this.app.vault.getMarkdownFiles?.() ?? [];
-        const candidates = files.filter((file) => sourceForPath(file.path, sources));
+        const candidates = [];
+        for (const file of files) {
+          const path = normalizeVaultPath(file.path);
+          const source = sourceForPath(path, sources);
+          if (source) candidates.push({ file, path, source });
+        }
+        const done = /* @__PURE__ */ new Set();
+        if (carry && carry.sourcesKey === sourcesKey) {
+          const candidatePaths = new Set(candidates.map((candidate) => candidate.path));
+          for (const [path, entry] of carry.next) {
+            if (candidatePaths.has(path) && !this.mutatedPaths.has(path)) {
+              next.set(path, entry);
+              done.add(path);
+            }
+          }
+          for (const [path, diagnostic] of carry.diagnostics) {
+            if (candidatePaths.has(path) && !this.mutatedPaths.has(path)) {
+              diagnostics.set(path, diagnostic);
+              done.add(path);
+            }
+          }
+        }
+        this.mutatedPaths.clear();
         let nextCandidate = 0;
         const readWorker = async () => {
           while (true) {
             if (token !== this.refreshToken || mutationToken !== this.mutationToken) return;
             const candidateIndex = nextCandidate++;
             if (candidateIndex >= candidates.length) return;
-            const entry = await this.readEntry(candidates[candidateIndex], sources, diagnostics);
+            const candidate = candidates[candidateIndex];
+            if (done.has(candidate.path)) continue;
+            const entry = await this.readEntryFor(candidate.file, candidate.path, candidate.source, diagnostics);
             if (entry) next.set(entry.path, entry);
           }
         };
         const workerCount = Math.min(JOURNAL_READ_CONCURRENCY, candidates.length);
         await Promise.all(Array.from({ length: workerCount }, () => readWorker()));
-        if (token !== this.refreshToken || mutationToken !== this.mutationToken) return false;
+        if (token !== this.refreshToken || mutationToken !== this.mutationToken) {
+          return { next, diagnostics, sourcesKey };
+        }
         this.currentSources = sources;
         this.dailyNoteConfigKey = configKey;
         this.entries.clear();
@@ -1122,20 +1580,28 @@ var init_journal_index = __esm({
         this.sortedEntries = null;
         this.diagnostics.clear();
         for (const [path, diagnostic] of diagnostics) this.diagnostics.set(path, diagnostic);
+        this.rebuilding = false;
+        this.coldPaths.clear();
+        this.scheduleSearchWarmup();
         this.emit({ type: "full" });
-        return true;
+        return null;
       }
       async readEntry(file, sources, diagnostics) {
         const path = normalizeVaultPath(file.path);
         const source = sourceForPath(path, sources);
         if (!source) return null;
+        return this.readEntryFor(file, path, source, diagnostics);
+      }
+      async readEntryFor(file, path, source, diagnostics) {
         const cache = this.app.metadataCache.getFileCache(file);
-        const frontmatter = asRecord(cache?.frontmatter);
+        const frontmatter = cloneFrontmatter(asRecord(cache?.frontmatter));
+        const keys = indexFrontmatter(frontmatter);
         const resolved = resolveJournalDate(
           file.name,
           frontmatter,
           source.dateField,
-          source.dailyNoteConfig && parseDailyNotePath(source.dailyNoteConfig, path)
+          source.dailyNoteConfig && parseDailyNotePath(source.dailyNoteConfig, path),
+          keys
         );
         if (!resolved.date) {
           diagnostics.set(path, { path, reason: resolved.reason ?? "missing-date" });
@@ -1150,47 +1616,34 @@ var init_journal_index = __esm({
         const embeddedLinks = Array.isArray(cache?.embeds) ? cache.embeds.map((embed) => String(embed.link ?? "")).filter(Boolean) : [];
         const attachments = dedupeMediaLinks([
           ...embeddedLinks,
-          ...mediaLinksFromValue(readField(frontmatter, "media")),
-          ...mediaLinksFromValue(readField(frontmatter, "photos"))
+          ...mediaLinksFromValue(readField(frontmatter, "media", keys)),
+          ...mediaLinksFromValue(readField(frontmatter, "photos", keys))
         ]);
-        const cover = mediaLinksFromValue(readField(frontmatter, "cover"))[0];
-        const favorite = asBoolean(readField(frontmatter, "favorite")) || asBoolean(readField(frontmatter, "starred")) || asBoolean(readField(frontmatter, "pinned"));
-        const uuid = firstString(readField(frontmatter, "uuid"));
-        const creationDate = firstString(readField(frontmatter, "creationDate"));
-        const modifiedDate = firstString(readField(frontmatter, "modifiedDate"));
-        const weather = asRecord(readField(frontmatter, "_calendar_weather"));
+        const cover = mediaLinksFromValue(readField(frontmatter, "cover", keys))[0];
+        const favorite = asBoolean(readField(frontmatter, "favorite", keys)) || asBoolean(readField(frontmatter, "starred", keys)) || asBoolean(readField(frontmatter, "pinned", keys));
+        const uuid = firstString(readField(frontmatter, "uuid", keys));
+        const creationDate = firstString(readField(frontmatter, "creationDate", keys));
+        const modifiedDate = firstString(readField(frontmatter, "modifiedDate", keys));
+        const weather = asRecord(readField(frontmatter, "_calendar_weather", keys));
         const storedMood = this.getMood(path);
-        const mood = storedMood === void 0 ? moodFromFrontmatter(frontmatter) : storedMood ?? void 0;
+        const mood = storedMood === void 0 ? moodFromFrontmatter(frontmatter, keys) : storedMood ?? void 0;
         const tags = parseJournalTags(frontmatter, content, Array.isArray(cache?.tags) ? cache.tags : []);
         const { title, explicitTitle } = titleFromContent(
           file.name,
           content,
           frontmatter,
-          Array.isArray(cache?.headings) ? cache.headings : void 0
+          Array.isArray(cache?.headings) ? cache.headings : void 0,
+          keys
         );
-        const excerpt = extractExcerpt(content) ?? "";
-        const searchText = buildJournalSearchText({
-          path,
-          title,
-          excerpt,
-          body: content,
-          sourceId: source.id,
-          sourcePath: source.path,
-          sourceType: source.type,
-          sourceLabel: source.label,
-          location: normalizeLocation(frontmatter),
-          tags,
-          activity: readField(frontmatter, "activity"),
-          weather: Object.keys(weather).length > 0 ? weather : void 0,
-          uuid,
-          frontmatter
-        });
-        return {
+        const location = normalizeLocation(frontmatter, keys);
+        const activity = readField(frontmatter, "activity", keys);
+        const weatherValue = Object.keys(weather).length > 0 ? weather : void 0;
+        const entry = {
           path,
           date: resolved.date,
           title,
           explicitTitle,
-          excerpt,
+          excerpt: "",
           // Preserve the historical raw Markdown body for On This Day templates.
           searchText: content,
           sourceId: source.id,
@@ -1201,19 +1654,56 @@ var init_journal_index = __esm({
           uuid,
           createdAt: creationDate,
           modifiedAt: modifiedDate ?? (file.stat?.mtime ? new Date(file.stat.mtime).toISOString() : void 0),
-          location: normalizeLocation(frontmatter),
+          location,
           attachments,
           media: mediaAttachmentsFromLinks(attachments, path),
           cover,
           tags,
-          normalizedSearchText: searchText,
-          activity: readField(frontmatter, "activity"),
-          weather: Object.keys(weather).length > 0 ? weather : void 0,
+          normalizedSearchText: "",
+          activity,
+          weather: weatherValue,
           mood,
           frontmatter
         };
+        let excerptValue = null;
+        let searchValue = null;
+        Object.defineProperties(entry, {
+          excerpt: {
+            enumerable: true,
+            configurable: true,
+            get: () => excerptValue ?? (excerptValue = extractExcerpt(content) ?? ""),
+            set: (value) => {
+              excerptValue = value;
+            }
+          },
+          normalizedSearchText: {
+            enumerable: true,
+            configurable: true,
+            get: () => searchValue ?? (searchValue = buildJournalSearchText({
+              path,
+              title,
+              excerpt: entry.excerpt,
+              body: content,
+              sourceId: source.id,
+              sourcePath: source.path,
+              sourceType: source.type,
+              sourceLabel: source.label,
+              location,
+              tags,
+              activity,
+              weather: weatherValue,
+              uuid,
+              frontmatter
+            })),
+            set: (value) => {
+              searchValue = value;
+            }
+          }
+        });
+        return entry;
       }
       emit(change) {
+        this.generation++;
         const entries = this.getEntries();
         for (const listener of this.listeners) listener(entries, change);
       }
@@ -1231,11 +1721,17 @@ function subscribeJournalMetadataRefresh({
   registerEvent,
   journalIndex,
   getSettings,
+  onAnyChange,
   onError
 }) {
   if (typeof metadataCache?.on !== "function") return;
   const eventRef = metadataCache.on("changed", async (file) => {
     if (!file?.path || String(file.extension).toLowerCase() !== "md") return;
+    try {
+      onAnyChange?.(file);
+    } catch (error) {
+      onError(error, file);
+    }
     try {
       await journalIndex.refreshFile(file.path, getSettings());
     } catch (error) {
@@ -2011,6 +2507,8 @@ var init_mood_store = __esm({
             data.orphans[newKey] = data.orphans[oldKey];
             delete data.orphans[oldKey];
           }
+        }, {
+          skipWhen: (data) => !data.entries[oldKey] && !data.orphans?.[oldKey]
         });
         this.emit(newKey, this.get(newKey));
       }
@@ -2024,6 +2522,8 @@ var init_mood_store = __esm({
           delete data.entries[key];
           data.tombstones ?? (data.tombstones = {});
           data.tombstones[key] = { deletedAt: (/* @__PURE__ */ new Date()).toISOString() };
+        }, {
+          skipWhen: (data) => !data.entries[key]
         });
         this.emit(key, void 0);
       }
@@ -2110,7 +2610,10 @@ var init_mood_store = __esm({
           data.entries[key] = restored;
           delete data.orphans?.[key];
           delete data.tombstones?.[key];
-        }, { overwritePath: key });
+        }, {
+          overwritePath: key,
+          skipWhen: (data) => !data.orphans?.[key] || Boolean(data.entries[key])
+        });
         if (restored) this.emit(key, restored);
         return restored !== void 0;
       }
@@ -2310,6 +2813,7 @@ var init_mood_store = __esm({
             this.recoveredFromBackup = false;
           }
           const base = this.data;
+          if (options.skipWhen?.(base)) return;
           const cloned = normalizeMetadata(cloneUnknown(base));
           const result = mutator(cloned);
           const local = result && typeof result === "object" && "entries" in result ? result : cloned;
@@ -2661,7 +3165,7 @@ function traceFluidPath(context, centerX, centerY, radius, value, phase, layer) 
   }
   context.closePath();
 }
-function drawFluidMood(canvas, value, phase = 0, dimensions) {
+function drawFluidMood(canvas, value, phase = 0, dimensions, color) {
   const context = canvas.getContext("2d");
   if (!context) return false;
   const needsMeasure = dimensions?.width === void 0 || dimensions?.height === void 0;
@@ -2681,14 +3185,14 @@ function drawFluidMood(canvas, value, phase = 0, dimensions) {
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   context.clearRect(0, 0, width, height);
   const clamped = clampMoodValue(value);
-  const color = interpolateMoodColor(clamped);
+  const activeColor = color ?? interpolateMoodColor(clamped);
   const centerX = width / 2;
   const centerY = height / 2;
   const baseRadius = Math.min(width, height) * (0.225 + (clamped + 2) / 4 * 0.025);
   const glow = context.createRadialGradient(centerX, centerY, baseRadius * 0.1, centerX, centerY, baseRadius * 1.72);
-  glow.addColorStop(0, colorWithAlpha(color, 0.45));
-  glow.addColorStop(0.55, colorWithAlpha(color, 0.2));
-  glow.addColorStop(1, colorWithAlpha(color, 0));
+  glow.addColorStop(0, colorWithAlpha(activeColor, 0.45));
+  glow.addColorStop(0.55, colorWithAlpha(activeColor, 0.2));
+  glow.addColorStop(1, colorWithAlpha(activeColor, 0));
   context.fillStyle = glow;
   context.fillRect(0, 0, width, height);
   for (let layer = 0; layer < 4; layer += 1) {
@@ -2703,12 +3207,12 @@ function drawFluidMood(canvas, value, phase = 0, dimensions) {
       radius * 1.18
     );
     fill.addColorStop(0, colorWithAlpha("#ffffff", 0.58 - layer * 0.08));
-    fill.addColorStop(0.44, colorWithAlpha(color, 0.22 + layer * 0.08));
-    fill.addColorStop(1, colorWithAlpha(color, 0.05 + layer * 0.09));
+    fill.addColorStop(0.44, colorWithAlpha(activeColor, 0.22 + layer * 0.08));
+    fill.addColorStop(1, colorWithAlpha(activeColor, 0.05 + layer * 0.09));
     context.fillStyle = fill;
     context.fill();
     context.lineWidth = Math.max(1, 1.35 - layer * 0.12);
-    context.strokeStyle = colorWithAlpha(layer === 0 ? "#ffffff" : color, 0.58 - layer * 0.07);
+    context.strokeStyle = colorWithAlpha(layer === 0 ? "#ffffff" : activeColor, 0.58 - layer * 0.07);
     context.stroke();
   }
   const coreRadius = Math.max(3, baseRadius * 0.075);
@@ -2739,6 +3243,8 @@ var init_fluid_mood_control = __esm({
         __publicField(this, "animationFrame", null);
         __publicField(this, "frameRunning", false);
         __publicField(this, "canvasSize", null);
+        /** Track box captured for the current gesture; see `updateFromPointer`. */
+        __publicField(this, "trackBox", null);
         __publicField(this, "gestureDoc", null);
         __publicField(this, "activePointerId", null);
         __publicField(this, "pendingTouch", null);
@@ -2750,6 +3256,12 @@ var init_fluid_mood_control = __esm({
         __publicField(this, "phase", 0);
         __publicField(this, "lastFrame", 0);
         __publicField(this, "lastPreviewColor", null);
+        // Last values written to the DOM, so an unchanged frame writes nothing.
+        __publicField(this, "writtenColor", null);
+        __publicField(this, "writtenPosition", null);
+        __publicField(this, "writtenEmpty", null);
+        __publicField(this, "writtenAriaValue", null);
+        __publicField(this, "writtenLabel", null);
         __publicField(this, "destroyed", false);
         __publicField(this, "handlePointerDown", (event) => {
           if (event.button !== 0 || event.isPrimary === false || this.activePointerId !== null || this.pendingTouch) return;
@@ -2902,6 +3414,7 @@ var init_fluid_mood_control = __esm({
         if (typeof ResizeObserver !== "undefined") {
           this.resizeObserver = new ResizeObserver((entries) => {
             this.cacheCanvasSize(entries?.[0]?.contentRect);
+            this.trackBox = null;
             this.renderFrame();
           });
           this.resizeObserver.observe(this.canvas);
@@ -2921,6 +3434,7 @@ var init_fluid_mood_control = __esm({
         this.stopListeningForGesture();
         if (pointerId !== void 0 && pointerId !== null) this.releasePointer(pointerId);
         this.root.classList.remove("is-dragging");
+        this.trackBox = null;
         this.stopAnimation();
         this.resizeObserver?.disconnect();
         this.root.removeEventListener("pointerdown", this.handlePointerDown);
@@ -2930,6 +3444,7 @@ var init_fluid_mood_control = __esm({
       }
       beginPointerDrag(event) {
         event.preventDefault();
+        this.trackBox = null;
         this.activePointerId = event.pointerId;
         this.dragStartScore = this.selectedScore;
         this.dragStartValue = this.displayValue;
@@ -2987,7 +3502,8 @@ var init_fluid_mood_control = __esm({
         }
       }
       updateFromPointer(clientX) {
-        const rect = this.track.getBoundingClientRect();
+        const rect = this.trackBox ?? this.track.getBoundingClientRect();
+        this.trackBox = rect;
         this.targetValue = moodValueFromPosition(clientX, rect.left, rect.width);
         if (this.activePointerId !== null || this.prefersReducedMotion()) {
           this.displayValue = this.targetValue;
@@ -3006,21 +3522,37 @@ var init_fluid_mood_control = __esm({
         const presentedScore = this.activePointerId === null && this.selectedScore !== null ? this.selectedScore : nearest;
         const label = this.selectedScore === null && this.activePointerId === null ? this.options.emptyLabel : this.options.labelForScore(presentedScore);
         const color = interpolateMoodColor(this.displayValue);
-        const position2 = (this.displayValue + 2) / 4 * 100;
-        this.root.style.setProperty("--journal-mood-active", color);
-        this.root.style.setProperty("--journal-mood-position", `${position2}%`);
+        const position2 = `${(this.displayValue + 2) / 4 * 100}%`;
+        if (color !== this.writtenColor) {
+          this.writtenColor = color;
+          this.root.style.setProperty("--journal-mood-active", color);
+        }
+        if (position2 !== this.writtenPosition) {
+          this.writtenPosition = position2;
+          this.root.style.setProperty("--journal-mood-position", position2);
+        }
         if (color !== this.lastPreviewColor) {
           this.lastPreviewColor = color;
           this.options.onPreview?.(this.displayValue, color);
         }
-        this.root.classList.toggle("is-empty", this.selectedScore === null && this.activePointerId === null);
-        const ariaValue = this.activePointerId === null ? this.selectedScore ?? 0 : this.displayValue;
-        this.root.setAttribute("aria-valuenow", String(Number(ariaValue.toFixed(3))));
-        this.root.setAttribute("aria-valuetext", label);
-        this.valueLabel.textContent = label;
-        this.handle.setAttribute("data-label", label);
+        const empty = this.selectedScore === null && this.activePointerId === null;
+        if (empty !== this.writtenEmpty) {
+          this.writtenEmpty = empty;
+          this.root.classList.toggle("is-empty", empty);
+        }
+        const ariaValue = String(Number((this.activePointerId === null ? this.selectedScore ?? 0 : this.displayValue).toFixed(3)));
+        if (ariaValue !== this.writtenAriaValue) {
+          this.writtenAriaValue = ariaValue;
+          this.root.setAttribute("aria-valuenow", ariaValue);
+        }
+        if (label !== this.writtenLabel) {
+          this.writtenLabel = label;
+          this.root.setAttribute("aria-valuetext", label);
+          this.valueLabel.textContent = label;
+          this.handle.setAttribute("data-label", label);
+        }
         if (announce) this.liveRegion.textContent = label;
-        if (render) this.renderFrame();
+        if (render && this.animationFrame === null && !this.frameRunning) this.renderFrame();
         this.startAnimation();
       }
       prefersReducedMotion() {
@@ -3053,7 +3585,13 @@ var init_fluid_mood_control = __esm({
       }
       renderFrame() {
         if (!this.canvasSize) this.measureCanvas();
-        drawFluidMood(this.canvas, this.displayValue, this.phase, this.canvasSize ?? void 0);
+        drawFluidMood(
+          this.canvas,
+          this.displayValue,
+          this.phase,
+          this.canvasSize ?? void 0,
+          this.writtenColor ?? void 0
+        );
       }
     };
   }
@@ -3080,29 +3618,54 @@ __export(i18n_exports, {
   resolveWeekStart: () => resolveWeekStart,
   t: () => t
 });
+function cachedFormatter(cache, locale, options) {
+  const key = `${locale}\0${JSON.stringify(options)}`;
+  let formatter = cache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    cache.set(key, formatter);
+  }
+  return formatter;
+}
 function systemLocale() {
   const navigatorLocale = typeof navigator !== "undefined" ? navigator.language : void 0;
   if (navigatorLocale) return navigatorLocale;
+  if (cachedIntlLocale.resolved) return cachedIntlLocale.value;
   try {
-    return new Intl.DateTimeFormat().resolvedOptions().locale;
+    cachedIntlLocale = { resolved: true, value: new Intl.DateTimeFormat().resolvedOptions().locale };
   } catch {
-    return void 0;
+    cachedIntlLocale = { resolved: true, value: void 0 };
   }
+  return cachedIntlLocale.value;
 }
 function resolveSystemDisplayLanguage() {
   const locale = systemLocale()?.toLowerCase() || "";
+  const cached = SYSTEM_DISPLAY_LANGUAGES.get(locale);
+  if (cached) return cached;
+  let resolved;
   if (locale === "zh-tw" || locale === "zh-hk" || locale.startsWith("zh-hant") || locale.startsWith("zh-tw") || locale.startsWith("zh-hk")) {
-    return "zh-tw";
+    resolved = "zh-tw";
+  } else if (locale.startsWith("zh")) {
+    resolved = "zh";
+  } else if (locale.startsWith("ja")) {
+    resolved = "ja";
+  } else if (locale.startsWith("ko")) {
+    resolved = "ko";
+  } else if (locale.startsWith("fr")) {
+    resolved = "fr";
+  } else if (locale.startsWith("de")) {
+    resolved = "de";
+  } else if (locale.startsWith("es")) {
+    resolved = "es";
+  } else if (locale.startsWith("ru")) {
+    resolved = "ru";
+  } else if (locale.startsWith("en")) {
+    resolved = "en";
+  } else {
+    resolved = locale ? "en" : "zh";
   }
-  if (locale.startsWith("zh")) return "zh";
-  if (locale.startsWith("ja")) return "ja";
-  if (locale.startsWith("ko")) return "ko";
-  if (locale.startsWith("fr")) return "fr";
-  if (locale.startsWith("de")) return "de";
-  if (locale.startsWith("es")) return "es";
-  if (locale.startsWith("ru")) return "ru";
-  if (locale.startsWith("en")) return "en";
-  return locale ? "en" : "zh";
+  SYSTEM_DISPLAY_LANGUAGES.set(locale, resolved);
+  return resolved;
 }
 function normalizeDisplayLanguageSetting(settings = {}) {
   if (settings.displayLanguage === "system") return "system";
@@ -3124,7 +3687,13 @@ function getDisplayLanguage(settings = {}) {
 }
 function pluralCategory(lang, count) {
   try {
-    return new Intl.PluralRules(LOCALE_TAGS[lang] || LOCALE_TAGS.en).select(count);
+    const locale = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
+    let rules = PLURAL_RULES.get(locale);
+    if (!rules) {
+      rules = new Intl.PluralRules(locale);
+      PLURAL_RULES.set(locale, rules);
+    }
+    return rules.select(count);
   } catch {
     return count === 1 ? "one" : "other";
   }
@@ -3141,7 +3710,10 @@ function selectString(lang, key, values) {
 function t(settings, key, values = {}) {
   const lang = getDisplayLanguage(settings);
   let value = selectString(lang, key, values);
-  for (const [name, replacement] of Object.entries(values)) value = value.replaceAll(`{${name}}`, String(replacement));
+  for (const name in values) {
+    if (!Object.prototype.hasOwnProperty.call(values, name)) continue;
+    value = value.replaceAll(`{${name}}`, String(values[name]));
+  }
   return value;
 }
 function moodLabelKey(score) {
@@ -3154,24 +3726,24 @@ function feelingLabel(settings, id) {
   return t(settings, id);
 }
 function formatJournalDate(date, settings) {
-  const value = /* @__PURE__ */ new Date(`${date}T12:00:00`);
+  const value = /* @__PURE__ */ new Date(`${date}T12:00:00Z`);
   const lang = getDisplayLanguage(settings);
   if (lang === "zh") {
-    const parts = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", weekday: "short" }).formatToParts(value);
+    const parts = cachedFormatter(JOURNAL_DATE_FORMATTERS, "zh-CN", { month: "numeric", day: "numeric", weekday: "short", timeZone: "UTC" }).formatToParts(value);
     const month = parts.find((part) => part.type === "month")?.value ?? "";
     const day = parts.find((part) => part.type === "day")?.value ?? "";
     const weekday = (parts.find((part) => part.type === "weekday")?.value ?? "").replace("\u5468", "");
     return `${month}\u6708${day}\u65E5 \u5468${weekday}`;
   }
   if (lang === "zh-tw") {
-    const parts = new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", weekday: "short" }).formatToParts(value);
+    const parts = cachedFormatter(JOURNAL_DATE_FORMATTERS, "zh-TW", { month: "numeric", day: "numeric", weekday: "short", timeZone: "UTC" }).formatToParts(value);
     const month = parts.find((part) => part.type === "month")?.value ?? "";
     const day = parts.find((part) => part.type === "day")?.value ?? "";
     const weekday = (parts.find((part) => part.type === "weekday")?.value ?? "").replace(/^(?:星期|週)/, "");
     return `${month}\u6708${day}\u65E5 \u9031${weekday}`;
   }
   const localeTag = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
-  return new Intl.DateTimeFormat(localeTag, { month: "short", day: "numeric", weekday: "short" }).format(value);
+  return cachedFormatter(JOURNAL_DATE_FORMATTERS, localeTag, { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" }).format(value);
 }
 function utcDateOf(year, monthIndex, day) {
   const date = new Date(Date.UTC(2e3, monthIndex, day));
@@ -3181,7 +3753,7 @@ function utcDateOf(year, monthIndex, day) {
 function formatCalendarMonth(year, month, settings) {
   const lang = getDisplayLanguage(settings);
   const locale = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
-  return new Intl.DateTimeFormat(locale, {
+  return cachedFormatter(CALENDAR_MONTH_FORMATTERS, locale, {
     year: "numeric",
     month: "long",
     timeZone: "UTC"
@@ -3209,15 +3781,20 @@ function getCalendarGridOffset(year, monthIndex, settings = {}) {
 function getCalendarWeekdays(settings = {}) {
   const lang = getDisplayLanguage(settings);
   const locale = LOCALE_TAGS[lang] || LOCALE_TAGS.en;
-  const formatter = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const start = resolveWeekStart(settings);
+  const cacheKey = `${locale}\0${start}`;
+  const cached = WEEKDAY_LABELS.get(cacheKey);
+  if (cached) return cached.slice();
+  const formatter = cachedFormatter(WEEKDAY_FORMATTERS, locale, { weekday: "short", timeZone: "UTC" });
   const sundayFirst = Array.from({ length: 7 }, (_, index) => {
     const label = formatter.format(new Date(Date.UTC(2021, 7, 1 + index)));
     return locale === "zh-CN" || locale === "zh-TW" ? label.replace(/^(?:星期|周|週)/, "") : label;
   });
-  const start = resolveWeekStart(settings);
-  return sundayFirst.slice(start).concat(sundayFirst.slice(0, start));
+  const weekdays = sundayFirst.slice(start).concat(sundayFirst.slice(0, start));
+  WEEKDAY_LABELS.set(cacheKey, weekdays);
+  return weekdays.slice();
 }
-var SUPPORTED_DISPLAY_LANGUAGES, DEFAULT_DISPLAY_LANGUAGE, STRINGS, DISPLAY_LANGUAGE_OPTIONS, DISPLAY_LANGUAGE_ENDONYMS, LOCALE_TAGS, PLURAL_KEY_SUFFIX;
+var SUPPORTED_DISPLAY_LANGUAGES, DEFAULT_DISPLAY_LANGUAGE, STRINGS, DISPLAY_LANGUAGE_OPTIONS, DISPLAY_LANGUAGE_ENDONYMS, LOCALE_TAGS, JOURNAL_DATE_FORMATTERS, CALENDAR_MONTH_FORMATTERS, WEEKDAY_FORMATTERS, PLURAL_RULES, cachedIntlLocale, SYSTEM_DISPLAY_LANGUAGES, PLURAL_KEY_SUFFIX, WEEKDAY_LABELS;
 var init_i18n = __esm({
   "src/i18n.ts"() {
     "use strict";
@@ -6687,6 +7264,12 @@ var init_i18n = __esm({
       es: "es-ES",
       ru: "ru-RU"
     };
+    JOURNAL_DATE_FORMATTERS = /* @__PURE__ */ new Map();
+    CALENDAR_MONTH_FORMATTERS = /* @__PURE__ */ new Map();
+    WEEKDAY_FORMATTERS = /* @__PURE__ */ new Map();
+    PLURAL_RULES = /* @__PURE__ */ new Map();
+    cachedIntlLocale = { resolved: false, value: void 0 };
+    SYSTEM_DISPLAY_LANGUAGES = /* @__PURE__ */ new Map();
     PLURAL_KEY_SUFFIX = {
       zero: "Zero",
       one: "One",
@@ -6695,6 +7278,7 @@ var init_i18n = __esm({
       many: "Many",
       other: ""
     };
+    WEEKDAY_LABELS = /* @__PURE__ */ new Map();
   }
 });
 
@@ -6726,6 +7310,9 @@ function bindMoodModalViewport(modalEl, contentEl) {
   let baselineWidth;
   let baselineHeight;
   let previousDimensions;
+  let writtenGeometry = null;
+  let writtenCompact = null;
+  const keyboardHosts = [modalEl, doc.body, doc.documentElement];
   const sync = () => {
     frame = null;
     if (disposed) return;
@@ -6734,7 +7321,12 @@ function bindMoodModalViewport(modalEl, contentEl) {
     const layoutWidth = layout.width > 0 ? layout.width : view.innerWidth;
     const viewportHeight = viewport && viewport.height > 0 ? viewport.height : view.innerHeight;
     const viewportWidth = viewport && viewport.width > 0 ? viewport.width : view.innerWidth;
-    const keyboardValue = [modalEl, doc.body, doc.documentElement].map((element) => view.getComputedStyle(element).getPropertyValue("--keyboard-height").trim()).find((value) => value !== "") || "0";
+    let keyboardValue = "";
+    for (const host of keyboardHosts) {
+      keyboardValue = view.getComputedStyle(host).getPropertyValue("--keyboard-height").trim();
+      if (keyboardValue !== "") break;
+    }
+    if (keyboardValue === "") keyboardValue = "0";
     const keyboard = /^(?:\d+(?:\.\d+)?|\.\d+)(?:px)?$/.test(keyboardValue) ? Number.parseFloat(keyboardValue) : 0;
     if (baselineWidth !== layoutWidth) {
       baselineWidth = layoutWidth;
@@ -6750,11 +7342,20 @@ function bindMoodModalViewport(modalEl, contentEl) {
     const left = Math.max(0, viewport?.offsetLeft || 0);
     const height = Math.max(0, Math.min(top + viewportHeight, availableBottom) - top);
     const width = Math.max(0, Math.min(left + viewportWidth, layoutWidth) - left);
-    for (const [index, value] of [height, width, top, left].entries()) {
-      modalEl.style.setProperty(VIEWPORT_PROPERTIES[index], `${value}px`);
+    const geometry = `${height}|${width}|${top}|${left}`;
+    if (geometry !== writtenGeometry) {
+      writtenGeometry = geometry;
+      const values = [height, width, top, left];
+      for (const [index, value] of values.entries()) {
+        modalEl.style.setProperty(VIEWPORT_PROPERTIES[index], `${value}px`);
+      }
     }
     modalEl.classList.add("has-mood-viewport");
-    modalEl.classList.toggle("is-compact-viewport", height < 480);
+    const compact = height < 480;
+    if (compact !== writtenCompact) {
+      writtenCompact = compact;
+      modalEl.classList.toggle("is-compact-viewport", compact);
+    }
     const dimensions = [layoutHeight, layoutWidth, viewportHeight, viewportWidth, availableBottom];
     const shouldReveal = revealFocus || previousDimensions !== void 0 && dimensions.some((value, index) => value !== previousDimensions[index]);
     previousDimensions = dimensions;
@@ -7377,178 +7978,10 @@ var init_mood_picker_modal = __esm({
 });
 
 // src/mood-reports.ts
-function dateValue(date) {
-  return /* @__PURE__ */ new Date(`${date}T12:00:00Z`);
-}
-function dateString(date) {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-}
-function shiftDays(date, days) {
-  const value = dateValue(date);
-  value.setUTCDate(value.getUTCDate() + days);
-  return dateString(value);
-}
-function startOfWeek(date, weekStartsOn = 1) {
-  const value = dateValue(date);
-  const day = value.getUTCDay();
-  value.setUTCDate(value.getUTCDate() - (day - weekStartsOn + 7) % 7);
-  return dateString(value);
-}
-function periodInfo(date, period, weekStartsOn = 1) {
-  if (period === "year") {
-    const key = date.slice(0, 4);
-    return { key, startDate: `${key}-01-01`, endDate: `${key}-12-31` };
-  }
-  if (period === "month") {
-    const key = date.slice(0, 7);
-    const value = dateValue(`${key}-01`);
-    value.setUTCMonth(value.getUTCMonth() + 1, 0);
-    return { key, startDate: `${key}-01`, endDate: dateString(value) };
-  }
-  const startDate = startOfWeek(date, weekStartsOn);
-  return { key: startDate, startDate, endDate: shiftDays(startDate, 6) };
-}
-function emptyScoreCounts() {
-  return { "-2": 0, "-1": 0, "0": 0, "1": 0, "2": 0 };
-}
-function dateFromNotePath(path) {
-  if (typeof path !== "string") return void 0;
-  for (const part of path.split(/[\\/]/u)) {
-    const candidate = part.slice(0, 10);
-    if (DATE_PATTERN.test(candidate)) return candidate;
-  }
-  const match = /(\d{4}-\d{2}-\d{2})/u.exec(path);
-  return match?.[1];
-}
-function localDateFromTimestamp(value) {
-  if (typeof value !== "string" || !value.trim()) return void 0;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return void 0;
-  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
-}
-function entryDate(record, path) {
-  const explicit = record.date;
-  if (typeof explicit === "string" && DATE_PATTERN.test(explicit.slice(0, 10))) return explicit.slice(0, 10);
-  const fromPath = dateFromNotePath(path);
-  if (fromPath) return fromPath;
-  return localDateFromTimestamp(record.recordedAt) ?? "";
-}
-function normalizeEntries(input) {
-  if (Array.isArray(input)) {
-    return input.map((value, index) => {
-      if ("date" in value) {
-        const item = value;
-        return { ...item, mood: item.mood || item.record };
-      }
-      const record = value;
-      const path = typeof record.path === "string" ? record.path : String(index);
-      return { date: entryDate(record, path), path, mood: record };
-    }).filter((item) => DATE_PATTERN.test(item.date) && Boolean(item.mood));
-  }
-  return Object.entries(input || {}).map(([path, mood]) => ({
-    path,
-    date: entryDate(mood, path),
-    mood
-  })).filter((item) => DATE_PATTERN.test(item.date));
-}
-function makeReport(info, entries) {
-  const scoreCounts = emptyScoreCounts();
-  const labelCounts = /* @__PURE__ */ new Map();
-  let total = 0;
-  let validCount = 0;
-  let minScore = null;
-  let maxScore = null;
-  for (const entry of entries) {
-    const score = parseMoodScore(entry.mood?.score);
-    if (score === void 0) continue;
-    validCount++;
-    scoreCounts[String(score)]++;
-    total += score;
-    minScore = minScore === null ? score : Math.min(minScore, score);
-    maxScore = maxScore === null ? score : Math.max(maxScore, score);
-    for (const label of entry.mood?.labels || []) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-  }
-  return {
-    ...info,
-    recordCount: validCount,
-    averageScore: validCount ? Math.round(total / validCount * 100) / 100 : null,
-    minScore,
-    maxScore,
-    scoreCounts,
-    labelCounts: Object.fromEntries(Array.from(labelCounts.entries()).sort(([a], [b]) => a.localeCompare(b)))
-  };
-}
-function expandPeriodKeys(from, to, period, weekStartsOn) {
-  const result = [];
-  let cursor = period === "week" ? startOfWeek(from, weekStartsOn) : period === "month" ? `${from.slice(0, 7)}-01` : `${from.slice(0, 4)}-01-01`;
-  const end = period === "week" ? startOfWeek(to, weekStartsOn) : period === "month" ? `${to.slice(0, 7)}-01` : `${to.slice(0, 4)}-01-01`;
-  while (cursor <= end) {
-    result.push(periodInfo(cursor, period, weekStartsOn));
-    cursor = period === "week" ? shiftDays(cursor, 7) : period === "month" ? dateString(new Date(Date.UTC(Number(cursor.slice(0, 4)), Number(cursor.slice(5, 7)), 1))) : `${Number(cursor.slice(0, 4)) + 1}-01-01`;
-  }
-  return result;
-}
-function buildMoodPeriodReport(input, period, options = {}) {
-  const entries = normalizeEntries(input).sort((a, b) => a.date.localeCompare(b.date) || String(a.path || "").localeCompare(String(b.path || "")));
-  const grouped = /* @__PURE__ */ new Map();
-  for (const entry of entries) {
-    if (options.from && entry.date < options.from) continue;
-    if (options.to && entry.date > options.to) continue;
-    const info = periodInfo(entry.date, period, options.weekStartsOn ?? 1);
-    const list = grouped.get(info.key) || [];
-    list.push(entry);
-    grouped.set(info.key, list);
-  }
-  let infos = Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b)).map((key) => periodInfo(key.length === 4 ? `${key}-01-01` : key.length === 7 ? `${key}-01` : key, period, options.weekStartsOn ?? 1));
-  if (options.includeEmpty && options.from && options.to) infos = expandPeriodKeys(options.from, options.to, period, options.weekStartsOn ?? 1);
-  return infos.map((info) => makeReport(info, grouped.get(info.key) || []));
-}
-function summarizeMoodLabelTrends(input, period = "month", options = {}) {
-  const entries = normalizeEntries(input);
-  const totals = /* @__PURE__ */ new Map();
-  for (const entry of entries) {
-    if (options.from && entry.date < options.from) continue;
-    if (options.to && entry.date > options.to) continue;
-    const mood = entry.mood;
-    if (!mood) continue;
-    const score = parseMoodScore(mood.score);
-    if (score === void 0) continue;
-    const key = periodInfo(entry.date, period, options.weekStartsOn ?? 1).key;
-    for (const label of mood.labels) {
-      const current = totals.get(label) || { count: 0, score: 0, trend: /* @__PURE__ */ new Map() };
-      current.count++;
-      current.score += score;
-      const point = current.trend.get(key) || { count: 0, score: 0 };
-      point.count++;
-      point.score += score;
-      current.trend.set(key, point);
-      totals.set(label, current);
-    }
-  }
-  return Array.from(totals.keys()).sort((a, b) => a.localeCompare(b)).map((label) => {
-    const total = totals.get(label);
-    const trend = Array.from(total.trend.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([key, point]) => ({
-      key,
-      count: point.count,
-      averageScore: Math.round(point.score / point.count * 100) / 100
-    }));
-    return { label, count: total.count, averageScore: Math.round(total.score / total.count * 100) / 100, trend };
-  });
-}
-function buildMoodReports(input, options = {}) {
-  return {
-    weekly: buildMoodPeriodReport(input, "week", options),
-    monthly: buildMoodPeriodReport(input, "month", options),
-    yearly: buildMoodPeriodReport(input, "year", options),
-    labelTrends: summarizeMoodLabelTrends(input, "month", options)
-  };
-}
-var DATE_PATTERN;
 var init_mood_reports = __esm({
   "src/mood-reports.ts"() {
     "use strict";
     init_mood();
-    DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
   }
 });
 
@@ -7561,101 +7994,48 @@ function shiftDate(date, days) {
   value.setDate(value.getDate() + days);
   return dateOnly(value);
 }
+function dayNumber(date) {
+  return Math.round(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 864e5);
+}
 function uniqueDates(entries) {
   return Array.from(new Set(entries.map((entry) => entry.date))).sort();
 }
-function periodKey(date, period) {
-  const year = date.slice(0, 4);
-  if (period === "year") return year;
-  const month = Number(date.slice(5, 7));
-  if (period === "month") return `${year}-${String(month).padStart(2, "0")}`;
-  return `${year}-Q${Math.floor((month - 1) / 3) + 1}`;
-}
 function buildRecentMoodTrend(entries, today = /* @__PURE__ */ new Date(), days = 7, timezone = "auto") {
   const count = Math.max(0, Math.floor(days));
-  const moodByDate = /* @__PURE__ */ new Map();
-  const moodEntries = entries.filter((entry) => Boolean(entry.mood)).slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.mood?.updatedAt || "").localeCompare(String(b.mood?.updatedAt || "")) || a.path.localeCompare(b.path));
-  for (const entry of moodEntries) moodByDate.set(entry.date, entry.mood.score);
   const start = shiftDate(getTodayDate(timezone, today), -(count - 1));
-  return Array.from({ length: count }, (_, index) => {
-    const date = shiftDate(start, index);
-    return { date, score: moodByDate.get(date) };
-  });
-}
-function aggregateJournalPeriods(entries, period) {
-  const buckets = /* @__PURE__ */ new Map();
+  const dates = Array.from({ length: count }, (_, index) => shiftDate(start, index));
+  const selected = new Map(dates.map((date) => [date, void 0]));
   for (const entry of entries) {
-    const key = periodKey(entry.date, period);
-    let bucket = buckets.get(key);
-    if (!bucket) {
-      bucket = { entries: 0, dates: /* @__PURE__ */ new Set(), favoriteCount: 0, moodTotal: 0, moodCount: 0 };
-      buckets.set(key, bucket);
-    }
-    bucket.entries++;
-    bucket.dates.add(entry.date);
-    if (entry.favorite) bucket.favoriteCount++;
-    if (entry.mood) {
-      bucket.moodTotal += entry.mood.score;
-      bucket.moodCount++;
-    }
+    if (!selected.has(entry.date) || !entry.mood) continue;
+    const previous = selected.get(entry.date);
+    if (!previous || (String(entry.mood.updatedAt || "").localeCompare(String(previous.mood?.updatedAt || "")) || entry.path.localeCompare(previous.path)) >= 0) selected.set(entry.date, entry);
   }
-  return Array.from(buckets.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([key, bucket]) => ({
-    key,
-    entries: bucket.entries,
-    recordedDays: bucket.dates.size,
-    favoriteCount: bucket.favoriteCount,
-    moodAverage: bucket.moodCount > 0 ? Math.round(bucket.moodTotal / bucket.moodCount * 100) / 100 : void 0
-  }));
+  return dates.map((date) => ({ date, score: selected.get(date)?.mood?.score }));
 }
-function calculateJournalStats(entries, today = /* @__PURE__ */ new Date(), settings = {}) {
+function calculateJournalStreakSummary(entries, today = /* @__PURE__ */ new Date(), settings = {}) {
   const todayString = getTodayDate(settings.weatherTimezone || "auto", today);
   const dates = uniqueDates(entries);
-  const dateSet = new Set(dates);
+  const yesterday = shiftDate(todayString, -1);
+  const monthPrefix = todayString.slice(0, 7);
+  let recordedThisMonth = 0;
   let currentStreak = 0;
-  let cursor = todayString;
-  if (!dateSet.has(cursor)) cursor = shiftDate(cursor, -1);
-  while (dateSet.has(cursor)) {
-    currentStreak++;
-    cursor = shiftDate(cursor, -1);
-  }
   let longestStreak = 0;
   let run = 0;
-  let previous;
+  let previousDay;
   for (const date of dates) {
-    run = previous && shiftDate(previous, 1) === date ? run + 1 : 1;
+    const day = dayNumber(date);
+    run = previousDay !== void 0 && day - previousDay === 1 ? run + 1 : 1;
     longestStreak = Math.max(longestStreak, run);
-    previous = date;
+    previousDay = day;
+    if (date === yesterday || date === todayString) currentStreak = run;
+    if (date.startsWith(monthPrefix) && date <= todayString) recordedThisMonth++;
   }
-  const monthPrefix = todayString.slice(0, 7);
-  const recordedThisMonth = dates.filter((date) => date.startsWith(monthPrefix) && date <= todayString).length;
   const elapsedDaysThisMonth = Number(todayString.slice(8, 10)) || 1;
-  const monthCompletionRate = Math.round(recordedThisMonth / elapsedDaysThisMonth * 100);
-  const moodDistribution = {};
-  const labelCounts = {};
-  for (const entry of entries) {
-    if (entry.mood) {
-      const key = String(entry.mood.score);
-      moodDistribution[key] = (moodDistribution[key] ?? 0) + 1;
-      for (const label of entry.mood.labels) labelCounts[label] = (labelCounts[label] ?? 0) + 1;
-    }
-  }
-  const moodInputs = entries.map((entry) => ({ date: entry.date, path: entry.path, mood: entry.mood }));
-  const moodReports = buildMoodReports(moodInputs, { weekStartsOn: resolveWeekStart(settings) });
   return {
     currentStreak,
     longestStreak,
-    monthCompletionRate,
     monthRecordedDays: recordedThisMonth,
-    moodDistribution,
-    labelCounts,
-    trend: entries.slice().sort((a, b) => a.date.localeCompare(b.date)).slice(-14).map((entry) => ({ date: entry.date, score: entry.mood?.score })),
-    monthly: aggregateJournalPeriods(entries, "month"),
-    quarterly: aggregateJournalPeriods(entries, "quarter"),
-    yearly: aggregateJournalPeriods(entries, "year"),
-    labelTrends: moodReports.labelTrends,
-    weeklyMood: moodReports.weekly,
-    monthlyMood: moodReports.monthly,
-    yearlyMood: moodReports.yearly
+    monthCompletionRate: Math.round(recordedThisMonth / elapsedDaysThisMonth * 100)
   };
 }
 var init_journal_stats = __esm({
@@ -7945,73 +8325,76 @@ function hasTouchTargetSize(width, height, coarsePointer) {
 }
 function bindOpenOnPointer(element, options) {
   const shouldOpen = options.shouldOpen ?? (() => true);
-  const { onOpen } = options;
-  if (options.keyboard) {
-    element.addEventListener("keydown", (event) => {
-      if (!KEYBOARD_ACTIVATION_KEYS.includes(event.key)) return;
-      if (!shouldOpen(event.target)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onOpen(event);
-    });
-  }
-  if (options.coarsePointer) {
-    let gesture = null;
-    const eventTarget = typeof window !== "undefined" ? window : element;
-    const cleanup = () => {
-      eventTarget.removeEventListener("pointermove", onMove);
-      eventTarget.removeEventListener("pointerup", onUp);
-      eventTarget.removeEventListener("pointercancel", onCancel);
-      gesture = null;
-    };
-    const onMove = (event) => {
-      const pointer = event;
-      if (!gesture || pointer.pointerId !== gesture.pointerId) return;
-      if (!isCalendarTapGesture(gesture.startX, gesture.startY, pointer.clientX, pointer.clientY)) {
-        gesture.canceled = true;
-      }
-    };
-    const onUp = (event) => {
-      const pointer = event;
-      if (!gesture || pointer.pointerId !== gesture.pointerId) return;
-      const tap = !gesture.canceled && isCalendarTapGesture(gesture.startX, gesture.startY, pointer.clientX, pointer.clientY);
-      cleanup();
-      if (!tap) return;
-      pointer.preventDefault();
-      pointer.stopPropagation();
-      onOpen(pointer);
-    };
-    const onCancel = (event) => {
-      const pointer = event;
-      if (!gesture || pointer.pointerId !== gesture.pointerId) return;
-      cleanup();
-    };
-    element.addEventListener("pointerdown", (event) => {
-      if (!shouldOpen(event.target)) return;
-      if (event.isPrimary === false || event.button !== void 0 && event.button !== 0) return;
-      cleanup();
-      gesture = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        canceled: false
-      };
-      eventTarget.addEventListener("pointermove", onMove, { passive: true });
-      eventTarget.addEventListener("pointerup", onUp, { passive: false });
-      eventTarget.addEventListener("pointercancel", onCancel, { passive: true });
-    });
-    return;
-  }
-  element.addEventListener("pointerdown", (event) => {
-    if (!shouldOpen(event.target)) return;
+  const host = element.ownerDocument.defaultView;
+  let gesture = null;
+  const onKey = (event) => {
+    if (!KEYBOARD_ACTIVATION_KEYS.includes(event.key) || !shouldOpen(event.target)) return;
+    event.preventDefault();
     event.stopPropagation();
-    onOpen(event);
-  });
+    options.onOpen(event, event.target);
+  };
+  const cancel = () => {
+    if (!gesture) return;
+    gesture = null;
+    host.removeEventListener("pointermove", onMove);
+    host.removeEventListener("pointerup", onUp);
+    host.removeEventListener("pointercancel", onCancel);
+    host.removeEventListener("blur", cancel);
+  };
+  const isTap = (event) => gesture && (!gesture.attached || element.isConnected) && element.contains(gesture.target) && isCalendarTapGesture(gesture.x, gesture.y, event.clientX, event.clientY);
+  const onMove = (event) => {
+    if (gesture && gesture.id === event.pointerId && !isTap(event)) cancel();
+  };
+  const onUp = (event) => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const target = gesture.target;
+    const tap = isTap(event);
+    cancel();
+    if (!tap) return;
+    event.preventDefault();
+    event.stopPropagation();
+    options.onOpen(event, target);
+  };
+  const onCancel = (event) => {
+    if (gesture && gesture.id === event.pointerId) cancel();
+  };
+  const onDown = (event) => {
+    if (options.coarsePointer && (event.isPrimary === false || event.button !== void 0 && event.button !== 0)) return;
+    if (!shouldOpen(event.target)) return;
+    if (!options.coarsePointer) {
+      event.stopPropagation();
+      options.onOpen(event, event.target);
+      return;
+    }
+    cancel();
+    gesture = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      attached: element.isConnected,
+      target: event.target
+    };
+    host.addEventListener("pointermove", onMove, { passive: true });
+    host.addEventListener("pointerup", onUp, { passive: false });
+    host.addEventListener("pointercancel", onCancel, { passive: true });
+    host.addEventListener("blur", cancel);
+  };
+  if (options.keyboard) element.addEventListener("keydown", onKey);
+  element.addEventListener("pointerdown", onDown);
+  return Object.assign(() => {
+    cancel();
+    element.removeEventListener("pointerdown", onDown);
+    if (options.keyboard) element.removeEventListener("keydown", onKey);
+  }, { cancel });
 }
 function isCalendarTapGesture(startX, startY, endX, endY, threshold = CALENDAR_POINTER_MOVE_THRESHOLD) {
-  const values = [startX, startY, endX, endY, threshold].map(Number);
-  if (!values.every(Number.isFinite) || values[4] < 0) return false;
-  return Math.hypot(values[2] - values[0], values[3] - values[1]) <= values[4];
+  const fromX = Number(startX);
+  const fromY = Number(startY);
+  const toX = Number(endX);
+  const toY = Number(endY);
+  const limit = Number(threshold);
+  if (!Number.isFinite(fromX) || !Number.isFinite(fromY) || !Number.isFinite(toX) || !Number.isFinite(toY) || !Number.isFinite(limit) || limit < 0) return false;
+  return Math.hypot(toX - fromX, toY - fromY) <= limit;
 }
 function calendarCellTouchRouting(coarsePointer, phoneLayout = coarsePointer) {
   if (coarsePointer && phoneLayout) {
@@ -8164,6 +8547,13 @@ __export(journal_timeline_view_exports, {
   JOURNAL_TIMELINE_VIEW: () => JOURNAL_TIMELINE_VIEW,
   JournalTimelineView: () => JournalTimelineView
 });
+function isPreferredThumbnail(result, links, explicitCover) {
+  if (result?.attachment) {
+    const first = explicitCover || links[0];
+    return result.attachment.sourcePath === first.sourcePath && result.attachment.normalizedLink === first.normalizedLink;
+  }
+  return result?.index === 0 || links.length === 1;
+}
 function localeForSettings(settings) {
   return LOCALE_TAGS[getDisplayLanguage(settings)] || "en-US";
 }
@@ -8175,10 +8565,23 @@ function cachedDateTimeFormatter(cache, locale, options) {
   }
   return formatter;
 }
+function optionsMatch(select, nextOptions) {
+  if (select.options.length !== nextOptions.length) return false;
+  for (let index = 0; index < nextOptions.length; index++) {
+    const option = select.options[index];
+    if (option.value !== nextOptions[index].value) return false;
+    if (option.textContent !== nextOptions[index].label) return false;
+  }
+  return true;
+}
 function timelineDateParts(date, settings) {
-  const value = /* @__PURE__ */ new Date(`${date}T12:00:00`);
+  const value = /* @__PURE__ */ new Date(`${date}T12:00:00Z`);
   const locale = localeForSettings(settings);
-  const formatter = cachedDateTimeFormatter(timelineDatePartsFormatters, locale, { weekday: "short", day: "numeric" });
+  const formatter = cachedDateTimeFormatter(timelineDatePartsFormatters, locale, {
+    weekday: "short",
+    day: "numeric",
+    timeZone: "UTC"
+  });
   const parts = formatter.formatToParts(value);
   return {
     weekday: parts.find((part) => part.type === "weekday")?.value || "",
@@ -8207,6 +8610,7 @@ var init_journal_timeline_view = __esm({
     import_obsidian2 = require("obsidian");
     init_mood();
     init_journal_stats();
+    init_date_utils();
     init_i18n();
     init_excerpt();
     init_media_links();
@@ -8236,6 +8640,16 @@ var init_journal_timeline_view = __esm({
         this.thumbnailObserver = null;
         this.thumbnailLayoutObserver = null;
         this.thumbnailVisibilityChecks = /* @__PURE__ */ new Map();
+        this.failedThumbnails = /* @__PURE__ */ new WeakSet();
+        this.fallbackThumbnails = /* @__PURE__ */ new WeakMap();
+        this.thumbnailInputs = /* @__PURE__ */ new WeakMap();
+        this.entryCards = /* @__PURE__ */ new WeakSet();
+        this.mediaRevision = 0;
+        this.renderedMediaRevision = 0;
+        this.delegatedRelease = null;
+        this.renderedCards = /* @__PURE__ */ new Map();
+        this.thumbnailVisibilityFrame = null;
+        this.thumbnailVisibilityFrameIsRaf = false;
         this.thumbnailLoaders = /* @__PURE__ */ new Map();
         this.thumbnailScrollTimer = null;
         this.mediaRefreshTimer = null;
@@ -8244,11 +8658,7 @@ var init_journal_timeline_view = __esm({
         this.renderScheduled = false;
         this.renderScheduleTimer = null;
         this.thumbnailScrollHandler = () => {
-          if (this.thumbnailScrollTimer) return;
-          this.thumbnailScrollTimer = window.setTimeout(() => {
-            this.thumbnailScrollTimer = null;
-            for (const check of this.thumbnailVisibilityChecks.values()) check();
-          }, 50);
+          this._scheduleThumbnailVisibilityPass(50);
         };
       }
       getViewType() {
@@ -8295,9 +8705,7 @@ var init_journal_timeline_view = __esm({
         root.removeClass("cal-calendar-content");
         root.addEventListener("scroll", this.thumbnailScrollHandler, { passive: true });
         if (typeof ResizeObserver !== "undefined") {
-          this.thumbnailLayoutObserver = new ResizeObserver(() => {
-            for (const check of this.thumbnailVisibilityChecks.values()) check();
-          });
+          this.thumbnailLayoutObserver = new ResizeObserver(() => this._scheduleThumbnailVisibilityPass());
           this.thumbnailLayoutObserver.observe(root);
         }
         this.unsubscribe = this.index.subscribe(() => this.scheduleRender());
@@ -8328,6 +8736,12 @@ var init_journal_timeline_view = __esm({
         this.thumbnailLayoutObserver = null;
         if (this.thumbnailScrollTimer) window.clearTimeout(this.thumbnailScrollTimer);
         this.thumbnailScrollTimer = null;
+        if (this.thumbnailVisibilityFrame != null && typeof window !== "undefined") {
+          if (this.thumbnailVisibilityFrameIsRaf) window.cancelAnimationFrame?.(this.thumbnailVisibilityFrame);
+          else window.clearTimeout?.(this.thumbnailVisibilityFrame);
+        }
+        this.thumbnailVisibilityFrame = null;
+        this.thumbnailVisibilityFrameIsRaf = false;
         if (this.mediaRefreshTimer) window.clearTimeout(this.mediaRefreshTimer);
         this.mediaRefreshTimer = null;
         this.cancelSearchUpdate();
@@ -8336,6 +8750,9 @@ var init_journal_timeline_view = __esm({
         this.renderScheduled = false;
         this.thumbnailVisibilityChecks.clear();
         this.thumbnailLoaders.clear();
+        this.delegatedRelease?.();
+        this.delegatedRelease = null;
+        this.renderedCards.clear();
         this.unsubscribe?.();
         this.unsubscribe = null;
         if (!usesPhoneLayout(this.plugin.capabilities)) {
@@ -8374,6 +8791,9 @@ var init_journal_timeline_view = __esm({
           }
           return;
         }
+        this.delegatedRelease?.();
+        this.delegatedRelease = null;
+        this.renderedCards.clear();
         root.empty();
         this.renderLanguage = language;
         root.addClass("journal-timeline-view");
@@ -8409,7 +8829,7 @@ var init_journal_timeline_view = __esm({
       }
       renderStats(root, before = null) {
         const entries = this.index.getEntries();
-        const stats = calculateJournalStats(entries, /* @__PURE__ */ new Date(), this.plugin.settings);
+        const stats = this._journalStats(entries);
         const details = root.createEl("details", { cls: "journal-timeline-stats-details" });
         if (before) root.insertBefore(details, before);
         const summary = details.createEl("summary");
@@ -8432,19 +8852,51 @@ var init_journal_timeline_view = __esm({
         const trend = section.createDiv({ cls: "journal-stat-trend" });
         trend.createDiv({ cls: "journal-stat-label", text: t(this.plugin.settings, "moodTrend") });
         const grid = trend.createDiv({ cls: "journal-stat-trend-grid" });
-        for (const item of buildRecentMoodTrend(entries, /* @__PURE__ */ new Date(), 7, this.plugin.settings?.weatherTimezone)) {
+        for (const item of this._moodTrend(entries)) {
           const cell = grid.createDiv({ cls: "journal-stat-trend-cell" });
           cell.style.backgroundColor = getMoodColor(item.score);
           cell.setAttribute("aria-label", `${item.date}: ${item.score === void 0 ? t(this.plugin.settings, "noMood") : moodLabel(this.plugin.settings, item.score)}`);
           cell.title = cell.getAttribute("aria-label");
         }
       }
+      /**
+       * The stats block runs several passes and sorts over the whole index, and the
+       * timeline re-renders on every note save. Key the result on the index
+       * generation plus the day it was computed for, so a real change to the entry
+       * list or a midnight rollover recomputes it and nothing else does.
+       */
+      _journalStats(entries) {
+        const version = this.index.version;
+        const day = getTodayDate(this.plugin.settings?.weatherTimezone || "auto");
+        const weekStart = resolveWeekStart(this.plugin.settings);
+        if (this._statsCache && this._statsCache.version === version && this._statsCache.entries === entries && this._statsCache.day === day && this._statsCache.weekStart === weekStart) {
+          return this._statsCache.stats;
+        }
+        const stats = calculateJournalStreakSummary(entries, /* @__PURE__ */ new Date(), this.plugin.settings);
+        this._statsCache = { version, entries, day, weekStart, stats };
+        return stats;
+      }
+      _moodTrend(entries) {
+        const version = this.index.version;
+        const day = getTodayDate(this.plugin.settings?.weatherTimezone || "auto");
+        if (this._trendCache && this._trendCache.version === version && this._trendCache.entries === entries && this._trendCache.day === day) {
+          return this._trendCache.trend;
+        }
+        const trend = buildRecentMoodTrend(entries, /* @__PURE__ */ new Date(), 7, this.plugin.settings?.weatherTimezone);
+        this._trendCache = { version, entries, day, trend };
+        return trend;
+      }
       /** Media changes do not alter index data, but visible thumbnail URLs may. */
       _onMediaChanged() {
+        if (this.closed) return;
+        this.mediaRevision++;
+        for (const [path, { card }] of this.renderedCards) {
+          if (card.classList.contains("has-thumbnail")) this.renderedCards.delete(path);
+        }
         if (this.mediaRefreshTimer) window.clearTimeout(this.mediaRefreshTimer);
         this.mediaRefreshTimer = window.setTimeout(() => {
           this.mediaRefreshTimer = null;
-          this.render();
+          if (!this.closed) this.render();
         }, 100);
       }
       /** Run the search once typing pauses instead of re-filtering on every keystroke. */
@@ -8603,23 +9055,44 @@ var init_journal_timeline_view = __esm({
         }
       }
       updateFilterOptions() {
-        const sources = this.sourceOptions().map((item) => ({ value: item.id, label: item.label }));
-        const locations = buildJournalLocationOptions(this.index.getEntries()).map((item) => ({
-          value: item.value,
-          label: item.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, "noLocation") : item.label
-        }));
-        const tags = buildJournalTagOptions(this.index.getEntries());
-        for (const [key, options] of [["sourceId", sources], ["location", locations], ["tag", tags]]) {
+        const options = this._filterOptions();
+        const sources = options.sources;
+        const locations = options.locations;
+        const tags = options.tags;
+        for (const [key, list] of [["sourceId", sources], ["location", locations], ["tag", tags]]) {
           const select = this.filterControls?.[key];
           if (!select || select === document.activeElement) continue;
           const current = this.filter[key] || "";
-          const nextOptions = [{ value: "", label: select.options[0].textContent }, ...options];
+          const nextOptions = [{ value: "", label: select.options[0].textContent }, ...list];
           if (current && !nextOptions.some((item) => item.value === current)) nextOptions.push({ value: current, label: current });
-          if (JSON.stringify([...select.options].map((item) => [item.value, item.textContent])) === JSON.stringify(nextOptions.map((item) => [item.value, item.label]))) continue;
+          if (optionsMatch(select, nextOptions)) continue;
           select.empty();
           for (const item of nextOptions) select.createEl("option", { text: item.label, attr: { value: item.value } });
           select.value = current;
         }
+      }
+      /**
+       * Both option lists walk the whole index and normalize every tag and location,
+       * and the timeline rebuilds them on every note save. Key them on the index
+       * generation.
+       */
+      _filterOptions() {
+        const version = this.index.version;
+        const entries = this.index.getEntries();
+        const language = getDisplayLanguage(this.plugin.settings);
+        if (this._filterOptionsCache && this._filterOptionsCache.version === version && this._filterOptionsCache.entries === entries && this._filterOptionsCache.language === language) {
+          return this._filterOptionsCache.options;
+        }
+        const options = {
+          sources: this.sourceOptions().map((item) => ({ value: item.id, label: item.label })),
+          locations: buildJournalLocationOptions(entries).map((item) => ({
+            value: item.value,
+            label: item.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, "noLocation") : item.label
+          })),
+          tags: buildJournalTagOptions(entries)
+        };
+        this._filterOptionsCache = { version, entries, language, options };
+        return options;
       }
       clearFilters() {
         this.cancelSearchUpdate();
@@ -8706,6 +9179,12 @@ var init_journal_timeline_view = __esm({
       }
       renderList(list, entries = this.index.filter(this.filter)) {
         const edit = this.titleEdit;
+        const draftEntry = edit && this._thumbnailEntry(edit.path);
+        const draftInputs = draftEntry && this._thumbnailInputs(draftEntry);
+        const refreshThumbnail = this.renderedMediaRevision !== this.mediaRevision || edit && (this.failedThumbnails.has(edit.card) || this.thumbnailInputs.get(edit.card)?.key !== draftInputs?.key);
+        this.renderedMediaRevision = this.mediaRevision;
+        if (this.mediaRefreshTimer != null) window.clearTimeout(this.mediaRefreshTimer);
+        this.mediaRefreshTimer = null;
         const focused = list.contains(document.activeElement) ? document.activeElement : null;
         const editingFocused = edit?.card.contains(document.activeElement);
         const focusedPath = focused?.closest(".journal-timeline-entry")?.dataset.path;
@@ -8713,7 +9192,7 @@ var init_journal_timeline_view = __esm({
         const loadingMore = focused?.classList.contains("journal-timeline-load-more");
         const previousCount = list.querySelectorAll(".journal-timeline-entry").length;
         this.renderToken++;
-        if (!edit) {
+        if (!edit || refreshThumbnail) {
           this.thumbnailObserver?.disconnect();
           this.thumbnailObserver = null;
           this.thumbnailVisibilityChecks.clear();
@@ -8727,6 +9206,16 @@ var init_journal_timeline_view = __esm({
             }
           }
         }
+        if (edit && refreshThumbnail) {
+          this.fallbackThumbnails.delete(edit.card);
+          this.failedThumbnails.delete(edit.card);
+          this.thumbnailInputs.delete(edit.card);
+          edit.card.querySelector(".journal-timeline-thumbnail")?.remove();
+          edit.card.classList.toggle("has-thumbnail", Boolean(draftInputs));
+          if (draftInputs) this._renderThumbnail(edit.card, draftEntry, draftInputs, this.renderToken);
+        } else if (edit) {
+          this.fallbackThumbnails.get(edit.card)?.();
+        }
         const editIndex = edit ? entries.findIndex((entry) => entry.path === edit.path) : -1;
         if (editIndex >= this.visibleEntryLimit) this.visibleEntryLimit = editIndex + 1;
         let pending = this.contentEl.querySelector(".journal-timeline-pending-edit");
@@ -8738,11 +9227,14 @@ var init_journal_timeline_view = __esm({
           }
           this.moveTitleEditCard(pending);
         }
-        for (const child of [...list.childNodes]) {
-          if (child !== edit?.card) child.remove();
-        }
+        this._ensureListDelegation(list, edit && editIndex === -1 ? pending : null);
+        this.delegatedRelease.cancel();
         if (!edit) pending?.remove();
         if (entries.length === 0) {
+          for (const child of [...list.childNodes]) {
+            if (child !== edit?.card) child.remove();
+          }
+          this.renderedCards = /* @__PURE__ */ new Map();
           const empty = list.createDiv({ cls: "journal-timeline-empty" });
           const hasEntries = this.index.getEntries().length > 0;
           empty.createDiv({ text: t(this.plugin.settings, hasEntries ? "noResults" : "noJournalEntries") });
@@ -8751,15 +9243,28 @@ var init_journal_timeline_view = __esm({
           if (focused && !editingFocused) action.focus();
           return;
         }
+        const pageEntries = entries.slice(0, this.visibleEntryLimit);
+        const dayGroups = timelineDayGroups(entries);
+        const settingsToken = `${getDisplayLanguage(this.plugin.settings)}|${shouldShowTimelineTitles(this.plugin.settings) ? 1 : 0}|${this.plugin.capabilities?.coarsePointer ? 1 : 0}`;
+        const plan = pageEntries.map((entry, index) => {
+          const fingerprint = this._cardFingerprint(entry, dayGroups[index], settingsToken);
+          const existing = this.renderedCards.get(entry.path);
+          const reusable = existing && existing.fingerprint === fingerprint && !(edit && entry.path === edit.path) && this._cardReusable(existing.card) ? existing.card : null;
+          return { entry, index, fingerprint, card: reusable };
+        });
+        const survivors = new Set(plan.map((step2) => step2.card).filter(Boolean));
+        if (edit) survivors.add(edit.card);
+        for (const child of [...list.childNodes]) {
+          if (!survivors.has(child)) child.remove();
+        }
+        const nextCards = /* @__PURE__ */ new Map();
         let month;
         let beforeEdit = editIndex >= 0 && edit.card.parentElement === list;
         const positionNewNode = (node) => {
           if (beforeEdit) list.insertBefore(node, edit.card);
         };
-        const pageEntries = entries.slice(0, this.visibleEntryLimit);
-        const dayGroups = timelineDayGroups(entries);
-        for (let index = 0; index < pageEntries.length; index += 1) {
-          const entry = pageEntries[index];
+        for (const step2 of plan) {
+          const { entry, index } = step2;
           const key = entry.date.slice(0, 7);
           if (key !== month) {
             month = key;
@@ -8767,18 +9272,26 @@ var init_journal_timeline_view = __esm({
             const label = cachedDateTimeFormatter(
               timelineMonthFormatters,
               locale,
-              { year: "numeric", month: "long" }
-            ).format(/* @__PURE__ */ new Date(`${key}-01T12:00:00`));
+              { year: "numeric", month: "long", timeZone: "UTC" }
+            ).format(/* @__PURE__ */ new Date(`${key}-01T12:00:00Z`));
             positionNewNode(list.createEl("h3", { cls: "journal-timeline-month", text: label }));
           }
           if (edit && entry.path === edit.path) {
             this.moveTitleEditCard(list);
             beforeEdit = false;
-          } else {
-            this.renderEntry(list, entry, this.renderToken, dayGroups[index]);
-            positionNewNode(list.lastElementChild);
+            continue;
           }
+          let card = step2.card;
+          if (card) {
+            list.appendChild(card);
+            this.fallbackThumbnails.get(card)?.();
+          } else {
+            card = this.renderEntry(list, entry, this.renderToken, dayGroups[index]);
+          }
+          nextCards.set(entry.path, { card, fingerprint: step2.fingerprint });
+          positionNewNode(card);
         }
+        this.renderedCards = nextCards;
         if (editIndex >= 0) pending?.remove();
         if (entries.length > this.visibleEntryLimit) {
           const remaining = Math.min(TIMELINE_PAGE_SIZE, entries.length - this.visibleEntryLimit);
@@ -8816,16 +9329,11 @@ var init_journal_timeline_view = __esm({
         }
       }
       renderEntry(list, entry, token, dayGroup = {}) {
-        const media = displayableJournalMedia(entry);
-        const imageLinks = entry.attachments.filter((link) => this.plugin.thumbnailService?.isImageLink(link));
-        const frontmatterCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
-        const validCover = frontmatterCover?.kind !== "unknown" ? frontmatterCover : null;
-        const thumbnailMedia = media.length > 0 ? media.slice() : imageLinks.map((link) => ({ link, normalizedLink: link, sourcePath: entry.path, kind: "image" }));
-        if (validCover && !thumbnailMedia.some((item) => item.normalizedLink === validCover.normalizedLink)) {
-          thumbnailMedia.unshift(validCover);
-        }
+        this._ensureListDelegation(list);
+        const inputs = this._thumbnailInputs(entry);
         const scoreClass = entry.mood ? `mood-score-${entry.mood.score}` : "mood-score-none";
-        const card = list.createEl("article", { cls: `journal-timeline-entry ${scoreClass}${thumbnailMedia.length ? " has-thumbnail" : ""}` });
+        const card = list.createEl("article", { cls: `journal-timeline-entry ${scoreClass}${inputs ? " has-thumbnail" : ""}` });
+        this.entryCards.add(card);
         card.tabIndex = 0;
         card.dataset.path = entry.path;
         card.setAttribute("aria-label", `${entry.date}, ${formatJournalDate(entry.date, this.plugin.settings)}${entry.title ? `: ${entry.title}` : ""}`);
@@ -8838,7 +9346,7 @@ var init_journal_timeline_view = __esm({
         if (dayGroup.sameDayAsNext) card.addClass("has-same-day-next");
         const body = card.createDiv({ cls: "journal-timeline-entry-body" });
         const title = displayedTimelineTitle(entry, isGenericJournalTitle);
-        const titleEditor = shouldShowTimelineTitles(this.plugin.settings) ? body.createEl("h3", {
+        if (shouldShowTimelineTitles(this.plugin.settings)) body.createEl("h3", {
           cls: `journal-timeline-entry-title${title ? "" : " is-placeholder"}`,
           text: title || t(this.plugin.settings, "untitledJournalTitle"),
           attr: {
@@ -8847,21 +9355,7 @@ var init_journal_timeline_view = __esm({
             "aria-label": title ? `${t(this.plugin.settings, "editJournalTitle")}: ${title}` : t(this.plugin.settings, "addJournalTitle"),
             title: title ? t(this.plugin.settings, "editJournalTitle") : t(this.plugin.settings, "addJournalTitle")
           }
-        }) : null;
-        if (titleEditor) {
-          titleEditor.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.editTitleInline(titleEditor, entry.path, title);
-          });
-          titleEditor.addEventListener("keydown", (event) => {
-            if (event.target !== titleEditor) return;
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            event.stopPropagation();
-            this.editTitleInline(titleEditor, entry.path, title);
-          });
-        }
+        });
         const top = body.createDiv({ cls: "journal-timeline-entry-top" });
         top.createEl("time", { cls: "journal-timeline-entry-iso", text: entry.date, attr: { datetime: entry.date } });
         if (entry.favorite) top.createSpan({ cls: "journal-timeline-favorite", text: t(this.plugin.settings, "favorite") });
@@ -8874,31 +9368,67 @@ var init_journal_timeline_view = __esm({
             attr: { datetime: new Date(entry.modifiedAt || entry.createdAt).toISOString() }
           });
         }
-        let thumbnail;
-        if (thumbnailMedia.length > 0) {
-          thumbnail = card.createDiv({ cls: "journal-timeline-thumbnail" });
-          const image = thumbnail.createEl("img", { attr: { alt: entry.title || entry.date, loading: "lazy" } });
-          if (thumbnailMedia.length > 1) thumbnail.createSpan({ cls: "journal-timeline-thumbnail-count", text: `+${thumbnailMedia.length - 1}` });
-          this.observeThumbnail(card, thumbnail, image, entry, thumbnailMedia, token);
+        if (inputs) this._renderThumbnail(card, entry, inputs, token);
+        return card;
+      }
+      _thumbnailEntry(path) {
+        return this.index.getEntry ? this.index.getEntry(path) : this.index.getEntries().find((item) => item.path === path);
+      }
+      _thumbnailInputs(entry) {
+        if (!entry) return;
+        const media = displayableJournalMedia(entry);
+        const frontmatterCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
+        const validCover = frontmatterCover && frontmatterCover.kind !== "unknown" ? frontmatterCover : void 0;
+        const links = media.length ? media : entry.attachments.filter((link) => this.plugin.thumbnailService?.isImageLink(link)).map((link) => ({ link, normalizedLink: link, sourcePath: entry.path, kind: "image" }));
+        if (validCover && !links.some((item) => item.normalizedLink === validCover.normalizedLink)) {
+          links.unshift(validCover);
         }
-        const open = () => void this.openEntry(entry.path);
-        bindOpenOnPointer(card, {
-          coarsePointer: this.plugin.capabilities?.coarsePointer,
-          shouldOpen: shouldOpenTimelineEntryFromPointer,
-          onOpen: open
-        });
-        card.addEventListener("keydown", (event) => {
-          if (shouldOpenTimelineEntryFromKey(event)) {
-            event.preventDefault();
-            open();
-            return;
-          }
-          if (isInteractiveTimelineTarget(event.target)) return;
-          if (event.key.toLowerCase() === "m") {
-            event.preventDefault();
-            this.plugin.openMoodPicker(entry.path);
-          }
-        });
+        if (links.length) return { links, validCover, key: JSON.stringify([validCover, links]) };
+      }
+      _renderThumbnail(card, entry, inputs, token) {
+        this.thumbnailInputs.set(card, inputs);
+        const thumbnail = card.createDiv({ cls: "journal-timeline-thumbnail" });
+        const image = thumbnail.createEl("img", { attr: { alt: entry.title || entry.date, loading: "lazy" } });
+        if (inputs.links.length > 1) thumbnail.createSpan({ cls: "journal-timeline-thumbnail-count", text: `+${inputs.links.length - 1}` });
+        this.observeThumbnail(card, thumbnail, image, entry.path, inputs, token);
+      }
+      /**
+       * Everything about a card that its DOM depends on.
+       *
+       * A re-index replaces the entry object even when nothing the card shows
+       * changed, so identity is useless for reuse; this compares what is rendered.
+       * The settings token covers the labels and the title toggle, so a language or
+       * settings change rebuilds every card.
+       */
+      _cardFingerprint(entry, dayGroup, settingsToken) {
+        return JSON.stringify([
+          settingsToken,
+          entry.path,
+          entry.date,
+          entry.title,
+          entry.explicitTitle,
+          entry.excerpt,
+          entry.favorite,
+          entry.mood?.score,
+          entry.cover,
+          entry.modifiedAt,
+          entry.createdAt,
+          entry.attachments,
+          entry.media,
+          dayGroup.sameDayAsPrevious,
+          dayGroup.sameDayAsNext
+        ]);
+      }
+      /**
+       * Whether a card's DOM can stand in for a freshly built one.
+       *
+       * A card whose thumbnail is still loading would lose its pending loader, and
+       * a card holding an inline title editor carries state a rebuild would clear.
+       */
+      _cardReusable(card) {
+        if (this.failedThumbnails.has(card) || card.querySelector(".journal-timeline-entry-title input")) return false;
+        const thumbnail = card.querySelector(".journal-timeline-thumbnail");
+        return !thumbnail || thumbnail.classList.contains("is-loaded") && !thumbnail.querySelector("img")?.src.startsWith("blob:");
       }
       editTitleInline(editor, path, initialTitle) {
         if (this.titleEdit || editor.dataset.editing === "true") return;
@@ -8991,24 +9521,69 @@ var init_journal_timeline_view = __esm({
         input.focus();
         input.select();
       }
-      observeThumbnail(card, container, image, entry, links, token) {
+      observeThumbnail(card, container, image, path, inputs, token) {
+        const revision = this.mediaRevision;
+        const { links, validCover } = inputs;
+        const version = this.index.version;
+        const current = () => {
+          if (revision !== this.mediaRevision || this.closed || !card.isConnected || !card.contains(container) || this.thumbnailInputs.get(card) !== inputs) return false;
+          const draft = card === this.titleEdit?.card;
+          if (!draft && token !== this.renderToken && this.renderedCards.get(path)?.card !== card) return false;
+          if ((draft || version !== this.index.version) && this._thumbnailInputs(this._thumbnailEntry(path))?.key !== inputs.key) {
+            this.failedThumbnails.add(card);
+            return false;
+          }
+          return true;
+        };
         let started = false;
-        const load = async () => {
-          if (started) return;
+        const resolveCover = async () => {
+          this.fallbackThumbnails.delete(card);
+          const media = this.plugin.mediaService;
+          let result;
+          try {
+            result = media?.loadFirstCover ? await media.loadFirstCover(links, validCover) : await this.plugin.thumbnailService.loadFirst(links.map((item) => item.link || item.normalizedLink), path);
+          } catch (error) {
+            console.warn("[Dayline] Timeline thumbnail load failed:", error);
+          }
+          if (!current()) return;
+          const preferred = isPreferredThumbnail(result, links, validCover);
+          if (container.classList.contains("is-loaded")) {
+            if (!result?.url || image.getAttribute("src") === result.url) {
+              if (!result?.url || !preferred) this.fallbackThumbnails.set(card, resolveCover);
+              return;
+            }
+            container.removeClass("is-loaded");
+            const old = image;
+            image = container.createEl("img", { attr: { alt: old.alt, loading: "lazy" } });
+            old.replaceWith(image);
+          }
+          const target = image;
+          const missing = () => {
+            if (!current() || !container.contains(target)) return;
+            this.fallbackThumbnails.delete(card);
+            this.failedThumbnails.add(card);
+            card.removeClass("has-thumbnail");
+            container.remove();
+          };
+          if (!result?.url) {
+            missing();
+            return;
+          }
+          target.addEventListener("load", () => {
+            if (!current() || !container.contains(target)) return;
+            container.addClass("is-loaded");
+            if (!preferred) this.fallbackThumbnails.set(card, resolveCover);
+          }, { once: true });
+          target.addEventListener("error", missing, { once: true });
+          target.src = result.url;
+        };
+        const load = () => {
+          if (started || revision !== this.mediaRevision) return;
+          if (card === this.titleEdit?.card && !current()) return;
           started = true;
           this.thumbnailLoaders.delete(container);
           this.thumbnailVisibilityChecks.delete(container);
-          const explicitCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
-          const validCover = explicitCover?.kind !== "unknown" ? explicitCover : void 0;
-          const result = this.plugin.mediaService?.loadFirstCover ? await this.plugin.mediaService.loadFirstCover(links, validCover) : await this.plugin.thumbnailService.loadFirst(links.map((item) => item.link || item.normalizedLink), entry.path);
-          if (token !== this.renderToken && card !== this.titleEdit?.card || !container.isConnected || !card.isConnected) return;
-          if (!result) {
-            card.removeClass("has-thumbnail");
-            container.remove();
-            return;
-          }
-          image.src = result.url;
-          container.addClass("is-loaded");
+          return resolveCover();
         };
         if (typeof IntersectionObserver === "undefined") {
           void load();
@@ -9023,14 +9598,118 @@ var init_journal_timeline_view = __esm({
         }, { root: this.contentEl, rootMargin: "160px" }));
         this.thumbnailObserver.observe(container);
         this.thumbnailLoaders.set(container, load);
-        const checkVisible = () => {
+        const checkVisible = (rootRect) => {
           if (token !== this.renderToken && card !== this.titleEdit?.card || !container.isConnected) return;
-          const rootRect = this.contentEl.getBoundingClientRect();
+          const bounds = rootRect || this.contentEl.getBoundingClientRect();
           const rect = container.getBoundingClientRect();
-          if (rect.bottom >= rootRect.top - 160 && rect.top <= rootRect.bottom + 160) void load();
+          if (rect.bottom >= bounds.top - 160 && rect.top <= bounds.bottom + 160) void load();
         };
         this.thumbnailVisibilityChecks.set(container, checkVisible);
-        window.setTimeout(checkVisible, 50);
+        this._scheduleThumbnailVisibilityPass();
+      }
+      /** A filtered draft lives in a sibling of the results, outside their event path. */
+      _ensureListDelegation(list, pending = this.delegatedRelease?.pending) {
+        const coarsePointer = Boolean(this.plugin.capabilities?.coarsePointer);
+        const current = this.delegatedRelease;
+        if (current?.list === list && current.pending === pending && current.coarsePointer === coarsePointer) return;
+        current?.();
+        const results = this._bindCardDelegation(list, coarsePointer);
+        const draft = pending && this._bindCardDelegation(pending, coarsePointer, true);
+        this.delegatedRelease = Object.assign(() => {
+          results();
+          draft?.();
+        }, { list, pending, coarsePointer, cancel: () => {
+          results.cancel();
+          draft?.cancel();
+        } });
+      }
+      _bindCardDelegation(list, coarsePointer, draftOnly = false) {
+        const cardFor = (target) => {
+          const card = target?.closest?.(".journal-timeline-entry");
+          if (!this.entryCards.has(card) || card.parentElement !== list) return null;
+          if (draftOnly && card !== this.titleEdit?.card) return null;
+          return card;
+        };
+        const editTitle = (event, title) => {
+          const card = cardFor(title);
+          if (!card) return;
+          event.preventDefault();
+          event.stopPropagation();
+          this.editTitleInline(
+            title,
+            card.dataset.path,
+            title.classList.contains("is-placeholder") ? "" : title.textContent
+          );
+        };
+        const click = (event) => {
+          const title = event.target?.closest?.(".journal-timeline-entry-title");
+          if (title) editTitle(event, title);
+        };
+        const keydown = (event) => {
+          const target = event.target;
+          if (target?.closest?.(".journal-timeline-entry-title")) {
+            if (target.matches(".journal-timeline-entry-title") && (event.key === "Enter" || event.key === " ")) {
+              editTitle(event, target);
+            }
+            return;
+          }
+          const card = cardFor(target);
+          if (!card) return;
+          if (shouldOpenTimelineEntryFromKey(event)) {
+            event.preventDefault();
+            void this.openEntry(card.dataset.path);
+          } else if (!isInteractiveTimelineTarget(target) && event.key.toLowerCase() === "m") {
+            event.preventDefault();
+            this.plugin.openMoodPicker(card.dataset.path);
+          }
+        };
+        list.addEventListener("click", click);
+        list.addEventListener("keydown", keydown);
+        const release = bindOpenOnPointer(list, {
+          coarsePointer,
+          shouldOpen: (target) => Boolean(cardFor(target)) && !target.closest(".journal-timeline-entry-title") && shouldOpenTimelineEntryFromPointer(target),
+          onOpen: (_, target) => {
+            const card = cardFor(target);
+            if (card) void this.openEntry(card.dataset.path);
+          }
+        });
+        return Object.assign(() => {
+          release();
+          list.removeEventListener("click", click);
+          list.removeEventListener("keydown", keydown);
+        }, { cancel: release.cancel });
+      }
+      /** Coalesce the first visibility pass and throttle subsequent scrolling. */
+      _scheduleThumbnailVisibilityPass(throttleMs = 0) {
+        if (this.closed) return;
+        if (throttleMs > 0) {
+          if (this.thumbnailScrollTimer) return;
+          this.thumbnailScrollTimer = window.setTimeout(() => {
+            this.thumbnailScrollTimer = null;
+            this._runThumbnailVisibilityPass();
+          }, throttleMs);
+          return;
+        }
+        if (this.thumbnailVisibilityFrame != null) return;
+        const run = () => {
+          this.thumbnailVisibilityFrame = null;
+          this.thumbnailVisibilityFrameIsRaf = false;
+          this._runThumbnailVisibilityPass();
+        };
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+          this.thumbnailVisibilityFrame = window.requestAnimationFrame(run);
+          this.thumbnailVisibilityFrameIsRaf = true;
+        } else if (typeof window !== "undefined") {
+          this.thumbnailVisibilityFrame = window.setTimeout(run, 0);
+          this.thumbnailVisibilityFrameIsRaf = false;
+        } else {
+          run();
+        }
+      }
+      _runThumbnailVisibilityPass() {
+        if (this.closed || this.thumbnailVisibilityChecks.size === 0) return;
+        const rootRect = this.contentEl.getBoundingClientRect();
+        for (const check of [...this.thumbnailVisibilityChecks.values()]) check(rootRect);
       }
       async openEntry(path) {
         const file = this.app.vault.getAbstractFileByPath(path);
@@ -11364,11 +12043,19 @@ var init_on_this_day = __esm({
         if (!this.dateIndex) return;
         const thisYear = this.currentYear();
         const affected = mmdd === "02-28" || mmdd === "02-29" ? ["02-28", "02-29"] : [mmdd];
+        const wanted = /* @__PURE__ */ new Set();
+        for (const key of affected) for (const viewKey of this.viewKeys(key)) wanted.add(viewKey);
+        const found = /* @__PURE__ */ new Set();
+        for (const entry of this.plugin.journalIndex?.getEntries?.() || []) {
+          if (found.size >= wanted.size) break;
+          const monthDay = entry.date.slice(5);
+          if (!wanted.has(monthDay)) continue;
+          if (Number(entry.date.slice(0, 4)) < thisYear) found.add(monthDay);
+        }
         for (const key of affected) {
           this.entryCache.delete(key);
-          const wanted = new Set(this.viewKeys(key));
-          const hasHistoricalEntry = (this.plugin.journalIndex?.getEntries?.() || []).some((entry) => wanted.has(entry.date.slice(5)) && Number(entry.date.slice(0, 4)) < thisYear);
-          if (hasHistoricalEntry) this.dateIndex.add(key);
+          const keyWanted = this.viewKeys(key);
+          if (keyWanted.some((viewKey) => found.has(viewKey))) this.dateIndex.add(key);
           else this.dateIndex.delete(key);
         }
       }
@@ -11406,6 +12093,7 @@ var init_on_this_day = __esm({
         this._requestToken = 0;
         this._closed = false;
         this._returnFocusTo = null;
+        this._photoObservers = [];
         this._onKey = this._onKeyDown.bind(this);
       }
       /** Resolve the display language, including a live `'system'` setting. */
@@ -11551,6 +12239,7 @@ var init_on_this_day = __esm({
        */
       _renderMessage(message, icon, detail) {
         this.bodyEl.empty();
+        this._releasePhotoObservers();
         const state = this.bodyEl.createDiv({ cls: "cal-otd-empty-state" });
         if (icon) {
           const iconEl = state.createDiv({ cls: "cal-otd-empty-icon", attr: { "aria-hidden": "true" } });
@@ -11564,6 +12253,7 @@ var init_on_this_day = __esm({
         if (this._closed) return;
         this._closed = true;
         this._requestToken++;
+        this._releasePhotoObservers();
         document.removeEventListener("keydown", this._onKey);
         if (activeOnThisDayModal === this) activeOnThisDayModal = null;
         if (this.provider && this.provider._activeModal === this) this.provider._activeModal = null;
@@ -11670,6 +12360,7 @@ var init_on_this_day = __esm({
       }
       _renderGrid() {
         this.bodyEl.empty();
+        this._releasePhotoObservers();
         const lang = this._displayLanguage();
         const currentYear = Number(daylineDate(this.plugin.settings).slice(0, 4));
         const openLabel = localize(lang, "otd_openNote");
@@ -11720,14 +12411,34 @@ var init_on_this_day = __esm({
           });
         }
       }
+      _releasePhotoObservers() {
+        for (const observer of this._photoObservers) observer.disconnect();
+        this._photoObservers.length = 0;
+      }
       _setPhotoBackground(bgEl, imageLink, dateStr, sourcePath) {
-        try {
-          const notePath = sourcePath || joinVaultPath(this.plugin.settings.dailyFolder, `${dateStr}.md`);
-          this.plugin.thumbnailService.load(imageLink, notePath).then((result) => {
-            if (result && bgEl.isConnected) bgEl.style.backgroundImage = `url(${result.url})`;
-          }).catch((error) => console.warn("[Dayline] On This Day thumbnail load failed:", error?.message || error));
-        } catch {
+        const load = () => {
+          if (this._closed || !bgEl.isConnected) return;
+          try {
+            const notePath = sourcePath || joinVaultPath(this.plugin.settings.dailyFolder, `${dateStr}.md`);
+            this.plugin.thumbnailService.load(imageLink, notePath).then((result) => {
+              if (result && bgEl.isConnected) bgEl.style.backgroundImage = `url(${result.url})`;
+            }).catch((error) => console.warn("[Dayline] On This Day thumbnail load failed:", error?.message || error));
+          } catch {
+          }
+        };
+        if (typeof IntersectionObserver === "undefined") {
+          void Promise.resolve().then(load);
+          return;
         }
+        const observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.disconnect();
+            load();
+          }
+        }, { rootMargin: "200px" });
+        observer.observe(bgEl);
+        this._photoObservers.push(observer);
       }
     };
   }
@@ -12224,18 +12935,16 @@ __export(calendar_display_exports, {
 });
 function calendarEntryAffectsDisplay(previous, entry) {
   if (!previous || !entry) return previous !== entry;
-  const projection = (value) => JSON.stringify({
-    path: value.path,
-    date: value.date,
-    sourceId: value.sourceId,
-    sourceType: value.sourceType,
-    createdAt: value.createdAt,
-    media: value.media,
-    cover: value.cover,
-    weather: value.weather,
-    mood: value.mood ? { score: value.mood.score } : void 0
-  });
-  return projection(previous) !== projection(entry);
+  if (previous.path !== entry.path || previous.date !== entry.date || previous.sourceId !== entry.sourceId || previous.sourceType !== entry.sourceType || previous.createdAt !== entry.createdAt || previous.cover !== entry.cover || previous.mood?.score !== entry.mood?.score) return true;
+  const previousMedia = previous.media || [];
+  const media = entry.media || [];
+  if (previousMedia.length !== media.length) return true;
+  for (let index = 0; index < media.length; index++) {
+    const left = previousMedia[index];
+    const right = media[index];
+    if (left.normalizedLink !== right.normalizedLink || left.link !== right.link || left.sourcePath !== right.sourcePath || left.kind !== right.kind || left.extension !== right.extension || left.external !== right.external) return true;
+  }
+  return JSON.stringify(previous.weather) !== JSON.stringify(entry.weather);
 }
 function calendarMediaAccessibilityLabel(dateStr, mediaLabel, focused) {
   return focused ? `${dateStr} ${mediaLabel}` : null;
@@ -12347,6 +13056,8 @@ var init_journal_source_settings = __esm({
         this.dirty = false;
         this.error = null;
         this.saved = false;
+        this.lastDisabledKey = null;
+        this.lastPreviewKey = null;
       }
       label(key, values = {}) {
         return t(this.plugin.settings, key, values);
@@ -12419,6 +13130,8 @@ var init_journal_source_settings = __esm({
       }
       renderFields() {
         this.fields.empty();
+        this.lastDisabledKey = null;
+        this.lastPreviewKey = null;
         const config = resolveDailyNoteConfig(this.plugin.app, this.draftSettings());
         const daily = this.fields.createDiv({ cls: "dayline-source-daily-fields" });
         daily.hidden = this.followDailyNotes;
@@ -12608,14 +13321,22 @@ var init_journal_source_settings = __esm({
       updateState() {
         if (!this.root) return;
         this.root.setAttribute("aria-busy", String(Boolean(this.busy)));
-        for (const input of this.fields.querySelectorAll("input, select, textarea, button")) {
-          input.disabled = Boolean(this.busy) || this.followDailyNotes && Boolean(input.closest(".dayline-source-daily-fields"));
+        const disabledKey = `${Boolean(this.busy)}|${Boolean(this.followDailyNotes)}`;
+        if (disabledKey !== this.lastDisabledKey) {
+          this.lastDisabledKey = disabledKey;
+          for (const input of this.fields.querySelectorAll("input, select, textarea, button")) {
+            input.disabled = Boolean(this.busy) || this.followDailyNotes && Boolean(input.closest(".dayline-source-daily-fields"));
+          }
         }
-        try {
-          const target = resolveDailyNoteTarget(this.plugin.app, this.draftSettings(), getTodayDate());
-          this.preview.textContent = this.label("sourceDailyPreview", { path: target.path });
-        } catch (error) {
-          this.preview.textContent = this.label(error.message);
+        const previewKey = `${this.followDailyNotes}|${this.dailyFolder}|${this.dailyNoteFormat}`;
+        if (previewKey !== this.lastPreviewKey) {
+          this.lastPreviewKey = previewKey;
+          try {
+            const target = resolveDailyNoteTarget(this.plugin.app, this.draftSettings(), getTodayDate());
+            this.preview.textContent = this.label("sourceDailyPreview", { path: target.path });
+          } catch (error) {
+            this.preview.textContent = this.label(error.message);
+          }
         }
         this.applyButton.disabled = Boolean(this.busy) || !this.dirty && !this.refreshNeeded;
         this.resetButton.disabled = Boolean(this.busy) || !this.dirty;
@@ -12726,12 +13447,17 @@ function isUnderCacheDir(path, dir) {
   return candidate === normalized || candidate.startsWith(`${normalized}/`);
 }
 function sourceKey(path) {
+  const cached = SOURCE_KEYS.get(path);
+  if (cached !== void 0) return cached;
   let hash = 0xcbf29ce484222325n;
   for (let index = 0; index < path.length; index++) {
     hash ^= BigInt(path.charCodeAt(index));
     hash = BigInt.asUintN(64, hash * 0x100000001b3n);
   }
-  return hash.toString(16).padStart(16, "0");
+  const key = hash.toString(16).padStart(16, "0");
+  if (SOURCE_KEYS.size >= SOURCE_KEY_LIMIT) SOURCE_KEYS.clear();
+  SOURCE_KEYS.set(path, key);
+  return key;
 }
 function emptyIndex() {
   return { version: 1, entries: {} };
@@ -12765,7 +13491,7 @@ function isValidEntry(value) {
   const entry = value;
   return typeof entry.path === "string" && entry.path.length > 0 && typeof entry.file === "string" && entry.file.length > 0 && Number.isFinite(entry.mtime) && Number.isFinite(entry.size) && Number.isFinite(entry.bytes) && Number.isFinite(entry.createdAt);
 }
-var DEFAULT_HEIC_THUMB_CACHE_DIR, HEIC_THUMB_CACHE_INDEX, HEIC_THUMB_CACHE_MAX_ENTRIES, HEIC_THUMB_CACHE_MAX_BYTES, HEIC_THUMB_INDEX_WRITE_DELAY_MS, HEIC_THUMB_INDEX_CACHE_TTL_MS, HEIC_THUMB_PRUNE_INTERVAL_MS, HEIC_THUMB_PARKED_URL_LIMIT, HeicThumbStore;
+var DEFAULT_HEIC_THUMB_CACHE_DIR, HEIC_THUMB_CACHE_INDEX, HEIC_THUMB_CACHE_MAX_ENTRIES, HEIC_THUMB_CACHE_MAX_BYTES, HEIC_THUMB_INDEX_WRITE_DELAY_MS, HEIC_THUMB_INDEX_CACHE_TTL_MS, HEIC_THUMB_PRUNE_INTERVAL_MS, HEIC_THUMB_PARKED_URL_LIMIT, SOURCE_KEYS, SOURCE_KEY_LIMIT, HeicThumbStore;
 var init_heic_thumb_store = __esm({
   "src/heic-thumb-store.ts"() {
     "use strict";
@@ -12777,6 +13503,8 @@ var init_heic_thumb_store = __esm({
     HEIC_THUMB_INDEX_CACHE_TTL_MS = 60 * 1e3;
     HEIC_THUMB_PRUNE_INTERVAL_MS = 10 * 60 * 1e3;
     HEIC_THUMB_PARKED_URL_LIMIT = 256;
+    SOURCE_KEYS = /* @__PURE__ */ new Map();
+    SOURCE_KEY_LIMIT = 8192;
     HeicThumbStore = class {
       constructor(app, options) {
         __publicField(this, "app");
@@ -13129,10 +13857,11 @@ var init_heic_thumb_store = __esm({
         let totalBytes = entries.reduce((sum, [, entry]) => sum + (Number(entry.bytes) || 0), 0);
         if (entries.length <= HEIC_THUMB_CACHE_MAX_ENTRIES && totalBytes <= HEIC_THUMB_CACHE_MAX_BYTES) return;
         const oldestFirst = entries.sort((a, b) => a[1].createdAt - b[1].createdAt);
+        let count = entries.length;
         for (const [key, entry] of oldestFirst) {
-          const count = Object.keys(index.entries).length;
           if (count <= HEIC_THUMB_CACHE_MAX_ENTRIES && totalBytes <= HEIC_THUMB_CACHE_MAX_BYTES) break;
           delete index.entries[key];
+          count -= 1;
           totalBytes -= Number(entry.bytes) || 0;
           void this.removeThumb(entry);
         }
@@ -29355,12 +30084,14 @@ var init_mediabunny_bridge = __esm({
 // src/media-service.ts
 var media_service_exports = {};
 __export(media_service_exports, {
+  ARTWORK_CACHE_LIMIT: () => ARTWORK_CACHE_LIMIT,
   AUDIO_ARTWORK_MAX_BYTES: () => AUDIO_ARTWORK_MAX_BYTES,
   IMAGE_EXTENSIONS: () => IMAGE_EXTENSIONS,
   MEDIA_CACHE_LIMIT: () => MEDIA_CACHE_LIMIT,
   MEDIA_DEFERRED_REVOKE_LIMIT: () => MEDIA_DEFERRED_REVOKE_LIMIT,
   METADATA_CACHE_LIMIT: () => METADATA_CACHE_LIMIT,
   MediaService: () => MediaService,
+  RESOLVED_PATH_LIMIT: () => RESOLVED_PATH_LIMIT,
   VIDEO_COVER_MAX_EDGE: () => VIDEO_COVER_MAX_EDGE,
   VIDEO_COVER_TIMEOUT_MS: () => VIDEO_COVER_TIMEOUT_MS,
   formatMediaMetadataForDisplay: () => formatMediaMetadataForDisplay,
@@ -29558,7 +30289,7 @@ function toDateString(value) {
 function roundDuration(value) {
   return typeof value === "number" && Number.isFinite(value) ? Math.round(value * 1e6) / 1e6 : void 0;
 }
-var MEDIA_CACHE_LIMIT, METADATA_CACHE_LIMIT, VIDEO_COVER_TIMEOUT_MS, VIDEO_COVER_MAX_EDGE, AUDIO_ARTWORK_MAX_BYTES, MEDIA_DEFERRED_REVOKE_LIMIT, SAFE_ARTWORK_MIME_TYPES, mediaBunnyPromise, MEDIA_BUNNY_BRIDGE_SYMBOL, MediaService;
+var MEDIA_CACHE_LIMIT, METADATA_CACHE_LIMIT, VIDEO_COVER_TIMEOUT_MS, VIDEO_COVER_MAX_EDGE, AUDIO_ARTWORK_MAX_BYTES, MEDIA_DEFERRED_REVOKE_LIMIT, ARTWORK_CACHE_LIMIT, RESOLVED_PATH_LIMIT, SAFE_ARTWORK_MIME_TYPES, mediaBunnyPromise, MEDIA_BUNNY_BRIDGE_SYMBOL, MediaService;
 var init_media_service = __esm({
   "src/media-service.ts"() {
     "use strict";
@@ -29569,6 +30300,8 @@ var init_media_service = __esm({
     VIDEO_COVER_MAX_EDGE = 1024;
     AUDIO_ARTWORK_MAX_BYTES = 8 * 1024 * 1024;
     MEDIA_DEFERRED_REVOKE_LIMIT = 256;
+    ARTWORK_CACHE_LIMIT = 8;
+    RESOLVED_PATH_LIMIT = 4096;
     SAFE_ARTWORK_MIME_TYPES = /* @__PURE__ */ new Set([
       "image/avif",
       "image/gif",
@@ -29591,6 +30324,9 @@ var init_media_service = __esm({
         __publicField(this, "metadataPending", /* @__PURE__ */ new Map());
         __publicField(this, "coverCache", /* @__PURE__ */ new Map());
         __publicField(this, "coverPending", /* @__PURE__ */ new Map());
+        /** Link resolution memo for `key()`; cleared whenever a cache is invalidated. */
+        __publicField(this, "resolvedPaths", /* @__PURE__ */ new Map());
+        __publicField(this, "artworkCache", /* @__PURE__ */ new Map());
         /** Blob URLs evicted from the LRU that a mounted view node may still show. */
         __publicField(this, "deferredCoverUrls", /* @__PURE__ */ new Set());
         __publicField(this, "disposed", false);
@@ -29614,11 +30350,41 @@ var init_media_service = __esm({
       }
       resolvedPath(attachment) {
         if (attachment.external) return "";
-        const file = this.resolveFile(attachment);
-        return typeof file?.path === "string" ? file.path : "";
+        const memoKey = `${attachment.sourcePath}\0${attachment.normalizedLink}`;
+        const memoized = this.resolvedPaths.get(memoKey);
+        if (memoized !== void 0) return memoized;
+        const target = this.app.metadataCache?.getFirstLinkpathDest?.(attachment.normalizedLink, attachment.sourcePath);
+        const resolved = typeof target?.path === "string" ? target.path : "";
+        if (resolved) {
+          if (this.resolvedPaths.size >= RESOLVED_PATH_LIMIT) this.resolvedPaths.clear();
+          this.resolvedPaths.set(memoKey, resolved);
+          return resolved;
+        }
+        const fallback = this.app.vault?.getAbstractFileByPath?.(attachment.normalizedLink) || null;
+        return typeof fallback?.path === "string" ? fallback.path : "";
+      }
+      /**
+       * Forget every memoized link resolution. Link targets change when Obsidian
+       * re-parses a note, which is not always a change to the note's own media, so
+       * the metadata handler calls this for any Markdown change.
+       */
+      invalidateResolvedPaths() {
+        this.resolvedPaths.clear();
       }
       key(attachment) {
         return `${attachment.sourcePath}\0${attachment.normalizedLink}\0${this.resolvedPath(attachment)}`;
+      }
+      /**
+       * Read a cached value and mark it most-recently-used. Without the promotion
+       * the caches evicted in insertion order, so scrolling back to the top of a
+       * long timeline re-decoded every video and audio cover it had already built.
+       */
+      read(map, key) {
+        if (!map.has(key)) return void 0;
+        const value = map.get(key);
+        map.delete(key);
+        map.set(key, value);
+        return value;
       }
       touch(map, key, value, limit, onEvict) {
         map.delete(key);
@@ -29653,7 +30419,7 @@ var init_media_service = __esm({
         if (this.disposed || attachment.kind === "unknown" || attachment.external && attachment.kind !== "image") return null;
         if (attachment.kind !== "image" && this.route("mediaMetadata") === "disabled") return null;
         const key = this.key(attachment);
-        const cached = this.metadataCache.get(key);
+        const cached = this.read(this.metadataCache, key);
         if (cached !== void 0) return cached;
         const pending = this.metadataPending.get(key);
         if (pending) return pending;
@@ -29661,7 +30427,24 @@ var init_media_service = __esm({
         this.metadataPending.set(key, promise);
         try {
           const value = await promise;
-          if (this.metadataPending.get(key) === promise) this.touch(this.metadataCache, key, value, METADATA_CACHE_LIMIT);
+          if (this.metadataPending.get(key) === promise) {
+            const artwork = value?.artwork;
+            if (artwork) {
+              this.artworkCache.delete(key);
+              this.artworkCache.set(key, artwork);
+              while (this.artworkCache.size > ARTWORK_CACHE_LIMIT) {
+                const oldest = this.artworkCache.keys().next().value;
+                if (oldest === void 0) break;
+                this.artworkCache.delete(oldest);
+              }
+            }
+            this.touch(
+              this.metadataCache,
+              key,
+              artwork ? { ...value, artwork: void 0, hadArtwork: true } : value,
+              METADATA_CACHE_LIMIT
+            );
+          }
           return value;
         } finally {
           if (this.metadataPending.get(key) === promise) this.metadataPending.delete(key);
@@ -29813,7 +30596,7 @@ var init_media_service = __esm({
         if (this.disposed || attachment.kind === "unknown" || attachment.external && attachment.kind !== "image") return null;
         if (attachment.kind !== "image" && this.route("mediaCover") === "disabled") return null;
         const key = this.key(attachment);
-        const cached = this.coverCache.get(key);
+        const cached = this.read(this.coverCache, key);
         if (cached !== void 0) return cached;
         const pending = this.coverPending.get(key);
         if (pending) return pending;
@@ -29851,15 +30634,21 @@ var init_media_service = __esm({
             const converted = await this.heicThumbStore?.read?.(file);
             return converted?.url ? { url: converted.url, attachment } : null;
           }
-          const preview = await this.previewCache?.generate?.(file);
+          const preview = await this.previewCache?.generate?.(file, { skipRead: true });
           if (preview?.url) return { url: preview.url, attachment };
           const url = this.app.vault?.getResourcePath?.(file);
           return url ? { url, attachment } : null;
         }
         if (attachment.kind === "audio") {
           if (this.route("audioArtwork") === "disabled") return null;
-          const metadata = await this.getMetadata(attachment);
-          const artwork = sanitizeArtwork(metadata?.artwork);
+          const key = this.key(attachment);
+          let metadata = await this.getMetadata(attachment);
+          let artwork = sanitizeArtwork(metadata?.artwork ?? this.artworkCache.get(key));
+          if (!artwork && metadata?.hadArtwork) {
+            this.metadataCache.delete(key);
+            metadata = await this.getMetadata(attachment);
+            artwork = sanitizeArtwork(metadata?.artwork ?? this.artworkCache.get(key));
+          }
           if (!artwork) return null;
           const artworkBuffer = artwork.data.buffer.slice(
             artwork.data.byteOffset,
@@ -29968,7 +30757,8 @@ var init_media_service = __esm({
       async loadFirstCover(media, explicit) {
         const candidates = media.filter((item) => item?.kind !== "unknown");
         const validExplicit = explicit?.kind === "unknown" ? void 0 : explicit;
-        const ordered = validExplicit ? [validExplicit, ...candidates.filter((item) => this.key(item) !== this.key(validExplicit))] : candidates;
+        const explicitKey = validExplicit ? this.key(validExplicit) : null;
+        const ordered = validExplicit ? [validExplicit, ...candidates.filter((item) => this.key(item) !== explicitKey)] : candidates;
         for (const attachment of ordered) {
           try {
             const cover = await this.loadCover(attachment);
@@ -29980,6 +30770,14 @@ var init_media_service = __esm({
       }
       invalidate(path) {
         this.previewCache?.invalidate?.(path);
+        this.resolvedPaths.clear();
+        if (path) {
+          for (const key of this.artworkCache.keys()) {
+            if (this.cacheKeyMatchesPath(key, path)) this.artworkCache.delete(key);
+          }
+        } else {
+          this.artworkCache.clear();
+        }
         if (!path) {
           this.clearMap(this.coverCache);
           this.revokeDeferredCovers();
@@ -29999,9 +30797,15 @@ var init_media_service = __esm({
         for (const key of this.metadataPending.keys()) if (this.cacheKeyMatchesPath(key, path)) this.metadataPending.delete(key);
       }
       cacheKeyMatchesPath(key, path) {
-        const parts = key.split("\0");
-        if (parts.length < 2) return key === path;
-        return parts[0] === path || parts[1] === path || parts[2] === path;
+        let start = 0;
+        while (start <= key.length) {
+          let end = key.indexOf("\0", start);
+          if (end < 0) end = key.length;
+          if (key.slice(start, end) === path) return true;
+          if (end >= key.length) break;
+          start = end + 1;
+        }
+        return false;
       }
       revokeCoverResult(value) {
         if (value?.url.startsWith("blob:")) URL.revokeObjectURL(value.url);
@@ -30041,6 +30845,8 @@ var init_media_service = __esm({
         this.metadataCache.clear();
         this.coverPending.clear();
         this.metadataPending.clear();
+        this.resolvedPaths.clear();
+        this.artworkCache.clear();
       }
     };
   }
@@ -30067,13 +30873,21 @@ __export(weather_cache_exports, {
 function weatherConfigKey(settings) {
   const latitude = Number.parseFloat(String(settings.weatherLatitude));
   const longitude = Number.parseFloat(String(settings.weatherLongitude));
-  return JSON.stringify({
+  const units = settings.weatherUnits === "imperial" ? "imperial" : "metric";
+  const timezone = settings.weatherTimezone || "auto";
+  const cacheKey = `${latitude}\0${longitude}\0${units}\0${timezone}`;
+  const cached = CONFIG_KEYS.get(cacheKey);
+  if (cached !== void 0) return cached;
+  const key = JSON.stringify({
     latitude: Number.isFinite(latitude) ? Number(latitude.toFixed(6)) : null,
     longitude: Number.isFinite(longitude) ? Number(longitude.toFixed(6)) : null,
-    units: settings.weatherUnits === "imperial" ? "imperial" : "metric",
-    timezone: settings.weatherTimezone || "auto",
+    units,
+    timezone,
     apiVersion: WEATHER_API_VERSION
   });
+  if (CONFIG_KEYS.size >= CONFIG_KEY_LIMIT) CONFIG_KEYS.clear();
+  CONFIG_KEYS.set(cacheKey, key);
+  return key;
 }
 function migrateCompatibleSnapshot(snapshot, settings) {
   if (!snapshot || typeof snapshot !== "object") return null;
@@ -30170,7 +30984,7 @@ function toCanonicalWeatherSnapshot(snapshot) {
   delete canonical.offline;
   return canonical;
 }
-var WEATHER_API_VERSION, WEATHER_RECENT_DAYS, WEATHER_CACHE_MAX_ENTRIES, ISO_DATE_PATTERN, NON_PAYLOAD_FIELDS;
+var WEATHER_API_VERSION, WEATHER_RECENT_DAYS, WEATHER_CACHE_MAX_ENTRIES, ISO_DATE_PATTERN, NON_PAYLOAD_FIELDS, CONFIG_KEYS, CONFIG_KEY_LIMIT;
 var init_weather_cache = __esm({
   "src/weather-cache.ts"() {
     "use strict";
@@ -30179,6 +30993,8 @@ var init_weather_cache = __esm({
     WEATHER_CACHE_MAX_ENTRIES = 3650;
     ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
     NON_PAYLOAD_FIELDS = /* @__PURE__ */ new Set(["cachedAt", "configKey", "stale", "offline"]);
+    CONFIG_KEYS = /* @__PURE__ */ new Map();
+    CONFIG_KEY_LIMIT = 256;
   }
 });
 
@@ -31650,6 +32466,10 @@ __export(thumbnail_service_exports, {
   ThumbnailService: () => ThumbnailService,
   collectHeicAttachments: () => collectHeicAttachments
 });
+function isExternalLink(normalized) {
+  const head = normalized.slice(0, 8).toLowerCase();
+  return head === "https://" || head.startsWith("http://");
+}
 function collectHeicAttachments(entries) {
   const collected = [];
   const seen = /* @__PURE__ */ new Set();
@@ -31667,13 +32487,15 @@ function collectHeicAttachments(entries) {
   }
   return collected;
 }
-var IMAGE_EXTENSIONS3, HEIC_EXTENSIONS, ThumbnailService;
+var IMAGE_EXTENSIONS3, HEIC_EXTENSIONS, IMAGE_EXTENSION_SET2, HEIC_EXTENSION_SET, ThumbnailService;
 var init_thumbnail_service = __esm({
   "src/thumbnail-service.ts"() {
     "use strict";
     init_media_links();
     IMAGE_EXTENSIONS3 = IMAGE_EXTENSIONS;
     HEIC_EXTENSIONS = ["heic", "heif"];
+    IMAGE_EXTENSION_SET2 = new Set(IMAGE_EXTENSIONS);
+    HEIC_EXTENSION_SET = new Set(HEIC_EXTENSIONS);
     ThumbnailService = class {
       constructor(app, heicCache, heicThumbStore, previewCache) {
         __publicField(this, "app");
@@ -31686,30 +32508,33 @@ var init_thumbnail_service = __esm({
         this.previewCache = previewCache || null;
       }
       isImageFile(file) {
-        return Boolean(file?.extension && IMAGE_EXTENSIONS3.includes(String(file.extension).toLowerCase()));
+        return Boolean(file?.extension && IMAGE_EXTENSION_SET2.has(String(file.extension).toLowerCase()));
       }
       isImageLink(link) {
         return classifyMediaLink(link).kind === "image";
       }
       resolve(link, sourcePath) {
-        const normalized = normalizeMediaLink(link);
-        if (normalized.toLowerCase().startsWith("http://") || normalized.toLowerCase().startsWith("https://")) return null;
+        return this.resolveNormalized(normalizeMediaLink(link), sourcePath);
+      }
+      /** `resolve` for a link the caller already normalized. */
+      resolveNormalized(normalized, sourcePath) {
+        if (isExternalLink(normalized)) return null;
         const file = this.app.metadataCache.getFirstLinkpathDest(normalized, sourcePath);
         return this.isImageFile(file) ? file : null;
       }
       async load(link, sourcePath, index = 0) {
         const normalized = normalizeMediaLink(link);
-        if (normalized.toLowerCase().startsWith("http://") || normalized.toLowerCase().startsWith("https://")) {
+        if (isExternalLink(normalized)) {
           return this.isImageLink(normalized) ? { url: normalized, path: normalized, index } : null;
         }
-        const file = this.resolve(normalized, sourcePath);
+        const file = this.resolveNormalized(normalized, sourcePath);
         if (!file) return null;
         try {
           const preview = await this.previewCache?.read?.(file);
           if (preview?.url) return { url: preview.url, path: file.path, index };
           const ext = String(file.extension).toLowerCase();
           let url = null;
-          if (HEIC_EXTENSIONS.includes(ext)) {
+          if (HEIC_EXTENSION_SET.has(ext)) {
             url = (await this.heicCache?.getThumbnail(file))?.dataUrl || null;
             if (!url) url = (await this.heicThumbStore?.read?.(file))?.url || null;
           } else {
@@ -31720,6 +32545,11 @@ var init_thumbnail_service = __esm({
           return null;
         }
       }
+      /**
+       * Try links in order. The first one that resolves to an image file is the only
+       * one worth any IO, so resolution (a synchronous metadata lookup) runs for
+       * every link first and the store read happens once.
+       */
       async loadFirst(links, sourcePath) {
         for (let index = 0; index < links.length; index++) {
           const result = await this.load(links[index], sourcePath, index);
@@ -31841,34 +32671,39 @@ __export(calendar_media_refresh_exports, {
 function normalizedPath(value) {
   return typeof value === "string" ? normalizeVaultPath(value.trim()) : "";
 }
-function attachmentPaths(attachment) {
-  return new Set([
-    normalizedPath(attachment.normalizedLink),
-    normalizedPath(attachment.link),
-    normalizedPath(normalizeMediaLink(attachment.link))
-  ].filter(Boolean));
+function attachmentMatchesPath(attachment, normalizedFilePath) {
+  return normalizedPath(attachment.normalizedLink) === normalizedFilePath || normalizedPath(attachment.link) === normalizedFilePath || normalizedPath(normalizeMediaLink(attachment.link)) === normalizedFilePath;
 }
 function cachedMonthsReferencingMedia(monthCache, filePath, resolveAttachment) {
   const affected = /* @__PURE__ */ new Set();
   const normalizedFilePath = normalizedPath(filePath);
   if (!normalizedFilePath) return affected;
+  const resolutions = /* @__PURE__ */ new Map();
+  const resolveOnce = (attachment) => {
+    const memoKey = `${attachment.sourcePath}\0${attachment.normalizedLink}`;
+    const memoized = resolutions.get(memoKey);
+    if (memoized !== void 0) return memoized;
+    let resolvedPath;
+    try {
+      resolvedPath = resolveAttachment(attachment);
+    } catch {
+    }
+    const normalized = normalizedPath(resolvedPath);
+    resolutions.set(memoKey, normalized);
+    return normalized;
+  };
   for (const [monthKey2, days] of monthCache) {
     let unresolvedLocalMedia = false;
     for (const summary of days.values()) {
       const candidates = summary.cover ? [summary.cover, ...summary.media || []] : summary.media || [];
       for (const attachment of candidates) {
         if (attachment.external) continue;
-        if (attachmentPaths(attachment).has(normalizedFilePath)) {
+        if (attachmentMatchesPath(attachment, normalizedFilePath)) {
           affected.add(monthKey2);
           unresolvedLocalMedia = false;
           break;
         }
-        let resolvedPath;
-        try {
-          resolvedPath = resolveAttachment(attachment);
-        } catch {
-        }
-        const normalizedResolvedPath = normalizedPath(resolvedPath);
+        const normalizedResolvedPath = resolveOnce(attachment);
         if (normalizedResolvedPath === normalizedFilePath) {
           affected.add(monthKey2);
           unresolvedLocalMedia = false;
@@ -34469,9 +35304,9 @@ function getRequestUrl() {
   if (!requestUrl) requestUrl = require("obsidian").requestUrl;
   return requestUrl;
 }
-function _parseExifData(exifBytes) {
-  if (!exifBytes || exifBytes.byteLength === 0 || exifBytes.byteLength > MAX_EXIF_BLOCK_BYTES) return null;
-  const dv = new DataView(exifBytes);
+function _parseExifData(buffer, byteOffset = 0, byteLength = buffer?.byteLength ?? 0) {
+  if (!buffer || byteLength === 0 || byteLength > MAX_EXIF_BLOCK_BYTES) return null;
+  const dv = new DataView(buffer, byteOffset, byteLength);
   let le = true;
   const valid = (offset, length = 1) => Number.isSafeInteger(offset) && Number.isSafeInteger(length) && offset >= 0 && length >= 0 && offset <= dv.byteLength - length;
   const r16 = (offset) => valid(offset, 2) ? dv.getUint16(offset, le) : void 0;
@@ -34513,35 +35348,39 @@ function _parseExifData(exifBytes) {
         gpsOff = r32(vo);
         continue;
       }
-      const val = _readTag(eo, type, count, tiffBase);
-      if (val === void 0) continue;
+      const assign = (field) => {
+        const value = _readTag(eo, type, count, tiffBase);
+        if (value !== void 0) result[field] = value;
+      };
       switch (tag) {
         case 271:
-          result.make = val;
+          assign("make");
           break;
         case 272:
-          result.model = val;
+          assign("model");
           break;
         case 305:
-          result.software = val;
+          assign("software");
           break;
         case 36867:
-          result.dateTimeOriginal = val;
+          assign("dateTimeOriginal");
           break;
         case 33434:
-          result.exposureTime = val;
+          assign("exposureTime");
           break;
         case 33437:
-          result.fNumber = val;
+          assign("fNumber");
           break;
         case 34855:
-          result.iso = val;
+          assign("iso");
           break;
         case 37386:
-          result.focalLength = val;
+          assign("focalLength");
           break;
         case 42036:
-          result.lensModel = val;
+          assign("lensModel");
+          break;
+        default:
           break;
       }
     }
@@ -34642,7 +35481,7 @@ function parseJpegExif(arrayBuffer) {
       const segmentLength = dv.getUint16(offset + 2);
       if (segmentLength < 8 || offset + 2 + segmentLength > dv.byteLength) return null;
       if (dv.getUint32(offset + 4) === 1165519206) {
-        return _parseExifData(arrayBuffer.slice(offset + 10, offset + 2 + segmentLength));
+        return _parseExifData(arrayBuffer, offset + 10, segmentLength - 8);
       }
     }
     if (marker < 65280 || marker === 65496 || marker === 65497) break;
@@ -34663,7 +35502,7 @@ function parsePngExif(arrayBuffer) {
     if (len > dv.byteLength - offset - 12) break;
     if (type === 1700284774) {
       if (len > MAX_EXIF_BLOCK_BYTES) return null;
-      return _parseExifData(arrayBuffer.slice(offset + 8, offset + 8 + len));
+      return _parseExifData(arrayBuffer, offset + 8, len);
     }
     if (type === 1229278788) break;
     offset += 12 + len;
@@ -34682,7 +35521,7 @@ function parseWebpExif(arrayBuffer) {
     if (chunkSize > dv.byteLength - offset - 8) break;
     if (fourCC === 1163413830) {
       if (chunkSize > MAX_EXIF_BLOCK_BYTES) return null;
-      return _parseExifData(arrayBuffer.slice(offset + 8, offset + 8 + chunkSize));
+      return _parseExifData(arrayBuffer, offset + 8, chunkSize);
     }
     offset += 8 + chunkSize + chunkSize % 2;
   }
@@ -34830,8 +35669,8 @@ function _hasTiffHeader(dv, offset) {
   if (byteOrder !== 18761 && byteOrder !== 19789) return false;
   return dv.getUint16(offset + 2, byteOrder === 18761) === 42;
 }
-function _locateHeicExifBuffer(arrayBuffer, dv) {
-  const meta = _readIsoBoxes(dv, 0, dv.byteLength).find((box) => box.type === "meta");
+function _locateHeicExifBuffer(arrayBuffer, dv, topLevelBoxes) {
+  const meta = topLevelBoxes.find((box) => box.type === "meta");
   if (!meta || meta.start + 4 > meta.end) return null;
   const children = _readIsoBoxes(dv, meta.start + 4, meta.end);
   const iinf = children.find((box) => box.type === "iinf");
@@ -34848,29 +35687,36 @@ function _locateHeicExifBuffer(arrayBuffer, dv) {
   if (declared > 0) probes.unshift(start + declared, start + 4 + declared);
   for (const probe of probes) {
     if (probe + 8 <= end && _hasTiffHeader(dv, probe)) {
-      return arrayBuffer.slice(probe, Math.min(end, probe + MAX_EXIF_BLOCK_BYTES));
+      return { offset: probe, length: Math.min(end, probe + MAX_EXIF_BLOCK_BYTES) - probe };
     }
   }
   const scanEnd = Math.min(end - 8, start + 4096);
-  for (let probe = start; probe < scanEnd; probe++) {
-    if (_hasTiffHeader(dv, probe)) {
-      return arrayBuffer.slice(probe, Math.min(end, probe + MAX_EXIF_BLOCK_BYTES));
-    }
+  const found = _findTiffHeader(dv, start, scanEnd);
+  if (found >= 0) {
+    return { offset: found, length: Math.min(end, found + MAX_EXIF_BLOCK_BYTES) - found };
   }
   return null;
 }
+function _findTiffHeader(dv, from, to) {
+  const bytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  const limit = Math.max(from, Math.min(to, bytes.length - 8));
+  for (let offset = from; offset < limit; offset++) {
+    const mark = bytes[offset];
+    if (mark !== 73 && mark !== 77) continue;
+    if (_hasTiffHeader(dv, offset)) return offset;
+  }
+  return -1;
+}
 function parseHeicExif(arrayBuffer) {
   const dv = new DataView(arrayBuffer);
-  const located = _locateHeicExifBuffer(arrayBuffer, dv);
-  if (located) return _parseExifData(located);
-  if (_readIsoBoxes(dv, 0, dv.byteLength).some((box) => box.type === "meta")) return null;
+  const topLevelBoxes = _readIsoBoxes(dv, 0, dv.byteLength);
+  const located = _locateHeicExifBuffer(arrayBuffer, dv, topLevelBoxes);
+  if (located) return _parseExifData(arrayBuffer, located.offset, located.length);
+  if (topLevelBoxes.some((box) => box.type === "meta")) return null;
   const scanEnd = Math.min(dv.byteLength, MAX_HEIC_TIFF_SCAN_BYTES);
-  const max = Math.max(0, scanEnd - 8);
-  for (let i = 0; i < max; i++) {
-    if (_hasTiffHeader(dv, i)) {
-      const exifSlice = arrayBuffer.slice(i, Math.min(arrayBuffer.byteLength, i + MAX_EXIF_BLOCK_BYTES));
-      return _parseExifData(exifSlice);
-    }
+  const found = _findTiffHeader(dv, 0, Math.max(0, scanEnd - 8));
+  if (found >= 0) {
+    return _parseExifData(arrayBuffer, found, Math.min(arrayBuffer.byteLength, found + MAX_EXIF_BLOCK_BYTES) - found);
   }
   return null;
 }
@@ -34948,7 +35794,7 @@ function formatExifForDisplay(raw) {
   }
   return fields.length > 0 ? fields : null;
 }
-var GEOCODER_LANGUAGES, GEOCODER_REPOSITORY_URL, GEOCODER_FALLBACK_VERSION, GEOCODER_NEGATIVE_TTL_MS, GEOCODER_REQUEST_TIMEOUT_MS, GEOCODER_USER_AGENT, requestUrl, MAX_EXIF_BLOCK_BYTES, MAX_HEIC_TIFF_SCAN_BYTES, ImageMetadataCache, HEIC_EXTS, MAX_HEIC_BYTES, MAX_HEIC_PIXELS, MAX_HEIC_EDGE, HeicCache, GEOCODER_CACHE_TTL_MS, GEOCODER_CACHE_MAX_ENTRIES, GEOCODER_COORDINATE_DECIMALS, ReverseGeocoder;
+var GEOCODER_LANGUAGES, RECORD_TIMESTAMPS, GEOCODER_REPOSITORY_URL, GEOCODER_FALLBACK_VERSION, GEOCODER_NEGATIVE_TTL_MS, GEOCODER_REQUEST_TIMEOUT_MS, GEOCODER_USER_AGENT, requestUrl, MAX_EXIF_BLOCK_BYTES, MAX_HEIC_TIFF_SCAN_BYTES, ImageMetadataCache, HEIC_EXTS, MAX_HEIC_BYTES, MAX_HEIC_PIXELS, MAX_HEIC_EDGE, HeicCache, GEOCODER_CACHE_TTL_MS, GEOCODER_CACHE_MAX_ENTRIES, GEOCODER_COORDINATE_DECIMALS, ReverseGeocoder;
 var init_image_metadata = __esm({
   "src/image-metadata.ts"() {
     "use strict";
@@ -34956,6 +35802,7 @@ var init_image_metadata = __esm({
     init_i18n();
     init_manifest();
     GEOCODER_LANGUAGES = ["en", "zh", "zh-tw", "ja", "ko", "fr", "de", "es", "ru"];
+    RECORD_TIMESTAMPS = /* @__PURE__ */ new WeakMap();
     GEOCODER_REPOSITORY_URL = "https://github.com/Haoo-7/Obsidian-Dayline";
     GEOCODER_FALLBACK_VERSION = "0.0.0";
     GEOCODER_NEGATIVE_TTL_MS = 10 * 60 * 1e3;
@@ -35155,6 +36002,8 @@ var init_image_metadata = __esm({
           thumb.height = th;
           const thumbCtx = thumb.getContext("2d");
           thumbCtx.drawImage(canvas, 0, 0, tw, th);
+          canvas.width = 0;
+          canvas.height = 0;
           const dataUrl = thumb.toDataURL("image/jpeg", 0.75);
           return { dataUrl, width: tw, height: th };
         } catch (e) {
@@ -35274,7 +36123,8 @@ var init_image_metadata = __esm({
       _prune(now = this._now(), notify = true) {
         let changed = false;
         for (const [key, record] of this._cache.entries()) {
-          if (!record?.name || !Number.isFinite(Date.parse(record.cachedAt)) || now - Date.parse(record.cachedAt) > this._ttlMs) {
+          const cachedAt = this._cachedAtMs(record);
+          if (!record?.name || cachedAt === null || now - cachedAt > this._ttlMs) {
             this._cache.delete(key);
             if (this._persistentCache) delete this._persistentCache[key];
             changed = true;
@@ -35283,17 +36133,29 @@ var init_image_metadata = __esm({
         for (const [key, failedAt] of this._failed.entries()) {
           if (now - failedAt > this._negativeTtlMs) this._failed.delete(key);
         }
-        const ordered = [...this._cache.entries()].sort((a, b) => Date.parse(b[1].cachedAt) - Date.parse(a[1].cachedAt));
-        for (const [key] of ordered.slice(this._maxEntries)) {
-          this._cache.delete(key);
-          if (this._persistentCache) delete this._persistentCache[key];
-          changed = true;
+        if (this._cache.size > this._maxEntries) {
+          const ordered = [...this._cache.entries()].sort((a, b) => (this._cachedAtMs(b[1]) ?? 0) - (this._cachedAtMs(a[1]) ?? 0));
+          for (const [key] of ordered.slice(this._maxEntries)) {
+            this._cache.delete(key);
+            if (this._persistentCache) delete this._persistentCache[key];
+            changed = true;
+          }
         }
         while (this._failed.size > this._maxEntries) {
           this._failed.delete(this._failed.keys().next().value);
         }
         if (changed && notify) this._onChange?.();
         return changed;
+      }
+      /** Parsed `cachedAt`, memoized so pruning does not re-parse it per comparison. */
+      _cachedAtMs(record) {
+        if (!record || typeof record !== "object") return null;
+        let parsed = RECORD_TIMESTAMPS.get(record);
+        if (parsed === void 0) {
+          parsed = Date.parse(record.cachedAt);
+          RECORD_TIMESTAMPS.set(record, parsed);
+        }
+        return Number.isFinite(parsed) ? parsed : null;
       }
       _isNegativelyCached(key, now) {
         if (this._negativeTtlMs <= 0) return false;
@@ -35600,14 +36462,19 @@ var init_preview_cache = __esm({
        * Produce and persist a downscaled preview. Returns null when the file cannot
        * be previewed (unsupported format, already small, decode failure) — callers
        * then fall back to the original resource URL.
+       *
+       * Pass `skipRead` when the caller has just read the store and knows there is
+       * no stored preview: `build()` would otherwise repeat the same disk round
+       * trip before decoding the original.
        */
-      async generate(file) {
+      async generate(file, options = {}) {
         if (this.disposed || !file?.path || !this.canGenerate(file)) return null;
         if (!this.allowsGeneration()) return null;
         const key = this.skipKey(file);
         const pending = this.pending.get(key);
         if (pending) return pending;
-        const task = this.withSlot(() => this.build(file, key));
+        const startsImmediately = this.active < this.concurrency;
+        const task = this.withSlot(() => this.build(file, key, options.skipRead === true && startsImmediately));
         this.pending.set(key, task);
         try {
           return await task;
@@ -35675,10 +36542,12 @@ var init_preview_cache = __esm({
         const next = this.waiters.shift();
         if (next) next();
       }
-      async build(file, key) {
+      async build(file, key, skipRead = false) {
         try {
-          const stored = await this.read(file);
-          if (stored) return stored;
+          if (!skipRead) {
+            const stored = await this.read(file);
+            if (stored) return stored;
+          }
           const buffer = await this.app?.vault?.readBinary?.(file);
           if (!buffer) {
             this.markSkipped(key);
@@ -36352,6 +37221,7 @@ var DaylinePlugin = class extends Plugin {
       void this._desktopJournalIndexStartup.then(() => this._scheduleHeicThumbPrewarm()).catch(() => void 0);
     }
     this._reminderTimer = window.setInterval(() => this._maybeRemind(), 60 * 1e3);
+    this.registerInterval(this._reminderTimer);
     this.weatherService = new WeatherService2(this);
     this.exifCache = new ImageMetadataCache2(this.app);
     this.heicThumbStore = new HeicThumbStore2(this.app, {
@@ -36520,6 +37390,9 @@ var DaylinePlugin = class extends Plugin {
       registerEvent: (eventRef) => this.registerEvent(eventRef),
       journalIndex: this.journalIndex,
       getSettings: () => this.settings,
+      // Re-parsing a note can move a link's target without changing the note's
+      // own media, so every Markdown change drops the memoized resolutions.
+      onAnyChange: () => this.mediaService?.invalidateResolvedPaths?.(),
       onError: (error, file) => console.warn("[Dayline] Journal metadata refresh failed:", file?.path, error?.message || error)
     });
   }
@@ -37299,10 +38172,20 @@ var DaylinePlugin = class extends Plugin {
    * it ignore the value; the onboarding tour needs it to close the picker when
    * the tour moves on, because a modal belongs to its opener, not to the DOM.
    */
+  /**
+   * One indexed entry by vault path. The index keeps a path map, so this is a
+   * hash lookup rather than a scan of every note; hosts and test doubles that
+   * only expose `getEntries()` still work.
+   */
+  _indexedEntry(path) {
+    const index = this.journalIndex;
+    if (typeof index?.getEntry === "function") return index.getEntry(path);
+    return index?.getEntries?.().find((item) => item.path === path);
+  }
   async openMoodPicker(path, options = {}) {
     if (this._warnIfMoodStoreReadOnly()) return null;
     if (path && options.ensureFile !== false) await this._ensureMoodJournalFile(path);
-    const entry = this.journalIndex.getEntries().find((item) => item.path === path);
+    const entry = this._indexedEntry(path);
     const modal = new MoodPickerModal2(this.app, {
       filePath: path,
       // The index already knows the note's date. Without it the picker read the
@@ -37316,7 +38199,7 @@ var DaylinePlugin = class extends Plugin {
       allowDateSelection: options.allowDateSelection === true,
       onDateChange: async (date) => {
         const nextPath = this.getDailyNoteTarget(date).path;
-        const nextEntry = this.journalIndex.getEntries().find((item) => item.path === nextPath);
+        const nextEntry = this._indexedEntry(nextPath);
         return {
           filePath: nextPath,
           initial: this.moodStore.get(nextPath) || nextEntry?.mood,
@@ -37350,10 +38233,10 @@ var DaylinePlugin = class extends Plugin {
     if (typeof window !== "undefined" && !window.confirm(`${label}
 ${path}`)) return false;
     try {
-      const visibleMood = this.journalIndex.getEntries().find((entry) => entry.path === path)?.mood;
+      const visibleMood = this._indexedEntry(path)?.mood;
       const deleted = await this.moodStore.deleteRecord(path, true, visibleMood);
       if (!deleted) return false;
-      await this.journalIndex.refresh(this.settings);
+      await this.journalIndex.refreshFile(path, this.settings);
       new Notice5(t2(this.settings, "moodDeleted"));
       return true;
     } catch (error) {
@@ -37382,6 +38265,7 @@ ${path}`)) return false;
   }
   _maybeRemind() {
     if (!this.settings.reminderEnabled) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
     const now = /* @__PURE__ */ new Date();
     const date = _daylineDate(this.settings, now);
     if (this._lastReminderDate === date) return;
@@ -37399,7 +38283,8 @@ ${path}`)) return false;
    */
   _hasJournalEntryForDate(date) {
     if (this.journalIndex?.isReady && typeof this.journalIndex.getEntries === "function") {
-      if (this.journalIndex.getEntries().some((entry) => entry.date === date)) return true;
+      const inRange = this.journalIndex.getEntriesInDateRange?.(date, date);
+      if (inRange ? inRange.length > 0 : this.journalIndex.getEntries().some((entry) => entry.date === date)) return true;
     }
     const path = resolveDailyNotePath2(this.app, this.settings, date);
     return Boolean(path && this.app?.vault?.getAbstractFileByPath?.(path));
@@ -37606,7 +38491,10 @@ ${path}`)) return false;
       this.heicThumbStore?.invalidateIndex?.();
       this.mediaService?.invalidate?.();
       for (const viewType of DAYLINE_VIEW_TYPES2) {
-        for (const leaf of this.app.workspace.getLeavesOfType(viewType)) leaf.view?.render?.();
+        for (const { view } of this.app.workspace.getLeavesOfType(viewType)) {
+          if (viewType === JOURNAL_TIMELINE_VIEW2) view?._onMediaChanged?.(file);
+          else view?.render?.();
+        }
       }
     }, HEIC_THUMB_REFRESH_DELAY_MS);
   }
@@ -38294,6 +39182,9 @@ var CalendarView = class extends ItemView2 {
     this._otdProvider?.closeModal?.();
     this._clearMidnightRefresh();
     this._cancelScheduledRender();
+    this._gridGestureRelease?.();
+    this._gridGestureRelease = null;
+    this._gridCells?.clear();
     window.clearTimeout(this._refreshTimer);
     window.clearTimeout(this._exifNoteTimer);
     this.plugin._endExifHover();
@@ -38441,7 +39332,7 @@ var CalendarView = class extends ItemView2 {
     }
     if (!displayAffected) return;
     await this.buildMonthCache(this.displayMonth);
-    this.render();
+    this._scheduleRender();
   }
   /* ----- Public refresh (called from plugin and index updates) ----- */
   async refresh() {
@@ -38453,11 +39344,24 @@ var CalendarView = class extends ItemView2 {
     if (this._otdProvider && shouldShowHeaderOnThisDayEntry2(this.plugin.settings)) {
       this._otdProvider.ensureDateIndex().then(() => {
         this._otdDotCache = this._otdProvider.dateIndexSnapshot;
-        this.render();
+        this._syncOnThisDayHeaderBadge();
       }).catch((error) => {
         console.warn("[Dayline] On This Day index refresh failed:", error?.message || error);
         new Notice5(t2(this.plugin.settings, "onThisDayLoadFailed", { error: error?.message || error }));
       });
+    }
+  }
+  /** Add or drop the header badge in place once the past-year index resolves. */
+  _syncOnThisDayHeaderBadge() {
+    const btn = this.contentEl?.querySelector?.(".cal-otd-header-button");
+    if (!btn) return;
+    const dateStr = this._onThisDayTargetDate();
+    const existing = btn.querySelector(".cal-otd-header-badge");
+    const wanted = Boolean(this._otdDotCache?.has(dateStr.slice(5)));
+    if (wanted && !existing) {
+      btn.createDiv({ cls: "cal-otd-header-badge", attr: { "aria-hidden": "true" } });
+    } else if (!wanted && existing) {
+      existing.remove();
     }
   }
   /* ----- Month cache key ----- */
@@ -38482,9 +39386,19 @@ var CalendarView = class extends ItemView2 {
     this.monthCache.set(key, /* @__PURE__ */ new Map());
     const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
     const map = /* @__PURE__ */ new Map();
-    const cachedWeatherDates = Object.keys(this.plugin.weatherCache || {}).filter((dateStr) => dateStr.startsWith(prefix) && this.weather?.hasCachedSnapshot?.(dateStr));
+    const probes = /* @__PURE__ */ new Map();
+    const hasSnapshot = (dateStr, path) => {
+      const probeKey = `${dateStr}\0${path ?? ""}`;
+      let value = probes.get(probeKey);
+      if (value === void 0) {
+        value = Boolean(this.weather?.hasCachedSnapshot?.(dateStr, path));
+        probes.set(probeKey, value);
+      }
+      return value;
+    };
+    const cachedWeatherDates = Object.keys(this.plugin.weatherCache || {}).filter((dateStr) => dateStr.startsWith(prefix) && hasSnapshot(dateStr, void 0));
     const recordSummaries = aggregateCalendarDays2(
-      (this.plugin.journalIndex?.getEntries?.() || []).filter((entry) => entry.date.startsWith(prefix))
+      this.plugin.journalIndex?.getEntriesInDateRange?.(`${prefix}-01`, `${prefix}-31`) ?? (this.plugin.journalIndex?.getEntries?.() || []).filter((entry) => entry.date.startsWith(prefix))
     );
     const summaries = withWeatherOnlyDays2(
       recordSummaries,
@@ -38503,7 +39417,7 @@ var CalendarView = class extends ItemView2 {
           summary.cover = summary.media[0];
         }
       }
-      if (summary.entries?.some((entry) => this.weather?.hasCachedSnapshot?.(dateStr, entry.path))) {
+      if (summary.entries?.some((entry) => hasSnapshot(dateStr, entry.path))) {
         summary.hasWeather = true;
       }
       map.set(dateStr, summary);
@@ -38514,11 +39428,13 @@ var CalendarView = class extends ItemView2 {
   render() {
     if (this.closed) return;
     const active = this.contentEl.ownerDocument.activeElement;
-    const focusKey = this.contentEl.contains(active) ? active?.getAttribute("data-calendar-focus") : null;
+    const focusedCell = this.contentEl.contains(active) ? active?.closest?.(".cal-day") : null;
+    const focusKey = this.contentEl.contains(active) ? (focusedCell || active)?.getAttribute("data-calendar-focus") : null;
+    const nestedFocus = active?.matches?.(".cal-mood-button") ? ".cal-mood-button" : active?.matches?.(".cal-day-bg") ? ".cal-day-bg[tabindex]" : null;
     const jumpYear = this.contentEl.querySelector('[data-calendar-focus="jump-year"]');
     const jumpMonth = this.contentEl.querySelector('[data-calendar-focus="jump-month"]');
     const jumpDraft = this._calendarJumpOpen && jumpYear && jumpMonth ? { year: jumpYear.value, month: jumpMonth.value } : null;
-    this._renderCalendar();
+    this._renderCalendar(focusedCell);
     if (jumpDraft) {
       const year = this.contentEl.querySelector('[data-calendar-focus="jump-year"]');
       const month = this.contentEl.querySelector('[data-calendar-focus="jump-month"]');
@@ -38527,8 +39443,35 @@ var CalendarView = class extends ItemView2 {
     }
     if (focusKey) {
       const target = this.contentEl.querySelector(`[data-calendar-focus="${focusKey}"]`) || (focusKey.startsWith("jump-") ? this.contentEl.querySelector(".cal-title-button") : null);
-      target?.focus({ preventScroll: true });
+      const control = nestedFocus && target?.querySelector(nestedFocus);
+      (control || target)?.focus({ preventScroll: true });
     }
+  }
+  /**
+   * A cached-snapshot probe resolves a daily-note path and reads the vault and
+   * the metadata cache, and a single paint asks about the same (date, path)
+   * several times per cell. Memoize for the duration of one render.
+   */
+  _hasWeatherSnapshot(dateStr, path) {
+    const probes = this._weatherProbes;
+    const key = `${dateStr}\0${path ?? ""}`;
+    if (probes) {
+      const hit = probes.get(key);
+      if (hit !== void 0) return hit;
+    }
+    const value = Boolean(this.weather?.hasCachedSnapshot?.(dateStr, path));
+    probes?.set(key, value);
+    return value;
+  }
+  _dailyNotePathFor(dateStr) {
+    const cache = this._dailyNotePaths;
+    if (cache) {
+      const hit = cache.get(dateStr);
+      if (hit !== void 0) return hit;
+    }
+    const value = resolveDailyNotePath2(this.app, this.plugin.settings, dateStr);
+    cache?.set(dateStr, value);
+    return value;
   }
   _syncCalendarMoodMarkerClass() {
     const markerClass = calendarMoodMarkerClass2(this.plugin.settings);
@@ -38539,8 +39482,14 @@ var CalendarView = class extends ItemView2 {
       el.addClass(markerClass);
     }
   }
-  _renderCalendar() {
+  _renderCalendar(focusedCell) {
     this._fetchToken = (this._fetchToken || 0) + 1;
+    this._gridGestureRelease?.();
+    this._gridGestureRelease = null;
+    const previousCells = this._gridCells;
+    this._gridCells = /* @__PURE__ */ new Map();
+    this._weatherProbes = /* @__PURE__ */ new Map();
+    this._dailyNotePaths = /* @__PURE__ */ new Map();
     this._syncCalendarMoodMarkerClass();
     const el = this.contentEl;
     el.empty();
@@ -38631,6 +39580,7 @@ var CalendarView = class extends ItemView2 {
       Boolean(this.plugin.capabilities?.coarsePointer),
       usesPhoneLayout2(this.plugin.capabilities)
     );
+    this._bindGridDelegation(grid);
     const firstDay = getCalendarGridOffset2(year, month, this.plugin.settings);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     for (let i = 0; i < firstDay; i++) {
@@ -38655,28 +39605,80 @@ var CalendarView = class extends ItemView2 {
       const media = dateEntry.media || [];
       const cover = dateEntry.cover || media[0];
       const isToday = dateStr === todayStr;
-      const cell = grid.createDiv({
-        cls: "cal-day",
+      const settings = this.plugin.settings;
+      const entryCountLabel = t2(settings, dateEntry.entryCount === 1 ? "calendarEntryCountOne" : "calendarEntryCount", { count: dateEntry.entryCount });
+      const localizedDate = formatJournalDate2(dateStr, settings);
+      const dateLabel = dateEntry.entryCount ? t2(settings, "calendarEntriesOnDate", { date: localizedDate, entries: entryCountLabel }) : localizedDate;
+      const classes = ["cal-day", cover ? "cal-has-image" : "cal-no-image"];
+      if (dateEntry.hasRecord) classes.push("cal-has-record");
+      if (dateEntry.hasRecord && !cover && shouldShowCalendarWrittenMarker2(settings)) classes.push("cal-written");
+      if (dateEntry.hasWeather) classes.push("cal-has-weather");
+      if (isToday) classes.push("cal-today");
+      else if (dateStr === this.activeDate) classes.push("cal-active");
+      const cellOptions = {
+        cls: classes.join(" "),
         attr: {
           role: "button",
           tabindex: "0",
-          "data-calendar-focus": `day-${dateStr}`
+          "data-calendar-focus": `day-${dateStr}`,
+          "data-primary-path": dateEntry.primaryEntryPath || dateEntry.path || "",
+          "data-entry-count": String(dateEntry.entryCount || 0),
+          "aria-label": [dateLabel, dateEntry.hasWeather ? t2(settings, "calendarWeatherAvailable") : ""].filter(Boolean).join(", ")
         }
-      });
-      if (cover) cell.addClass("cal-has-image");
-      else cell.addClass("cal-no-image");
-      if (dateEntry.hasRecord) cell.addClass("cal-has-record");
-      if (dateEntry.hasRecord && !cover && shouldShowCalendarWrittenMarker2(this.plugin.settings)) cell.addClass("cal-written");
-      if (dateEntry.hasWeather) cell.addClass("cal-has-weather");
-      const entryCountLabel = t2(this.plugin.settings, dateEntry.entryCount === 1 ? "calendarEntryCountOne" : "calendarEntryCount", { count: dateEntry.entryCount });
-      const localizedDate = formatJournalDate2(dateStr, this.plugin.settings);
-      const dateLabel = dateEntry.entryCount ? t2(this.plugin.settings, "calendarEntriesOnDate", { date: localizedDate, entries: entryCountLabel }) : localizedDate;
-      cell.setAttribute("aria-label", [
-        dateLabel,
-        dateEntry.hasWeather ? t2(this.plugin.settings, "calendarWeatherAvailable") : ""
-      ].filter(Boolean).join(", "));
-      if (isToday) cell.addClass("cal-today");
-      if (dateStr === this.activeDate && !isToday) cell.addClass("cal-active");
+      };
+      const countOptions = touchRouting.showEntryCountControl && settings.showCalendarEntryCount !== false && dateEntry.entryCount > 1 ? {
+        cls: "cal-entry-count",
+        text: `+${dateEntry.entryCount - 1}`,
+        attr: { "aria-label": t2(settings, "calendarEntriesOnDate", { date: dateStr, entries: entryCountLabel }) }
+      } : null;
+      let badgeOptions = null;
+      if (settings.weatherEnabled && dateEntry.hasRecord && shouldShowCalendarWeatherBadge2(settings)) {
+        const weatherEntry = dateEntry.entries?.find((entry) => this._hasWeatherSnapshot(dateStr, entry.path));
+        const weatherPath = weatherEntry?.path || dateEntry.path;
+        const snap = this._hasWeatherSnapshot(dateStr, weatherPath) && this._readCachedWeather(dateStr, weatherPath);
+        if (snap) {
+          const iconFile = weatherBadgeIcon2(snap);
+          const category = BADGE_ICON_CATEGORY[iconFile] ?? "weather-cat-cloud";
+          const condition = weatherConditionLabel2(snap, settings);
+          const temperature = `${snap.temperature}${this._unitSymbol(snap.units)}`;
+          badgeOptions = {
+            iconFile,
+            span: {
+              cls: `cal-weather-badge ${category}`,
+              attr: { "aria-label": `${condition}, ${temperature}`, title: `${condition} \xB7 ${temperature}` }
+            }
+          };
+        }
+      }
+      const moodPath = dateEntry.primaryEntryPath || dateEntry.path || this._dailyNotePathFor(dateStr);
+      const mood = shouldShowCalendarMood2(settings) ? this.plugin.moodStore?.get(moodPath) || dateEntry.mood : void 0;
+      const hasMoodTarget = Boolean(mood) || Boolean(dateEntry.hasRecord);
+      let moodOptions = null;
+      if (touchRouting.showMoodControl && shouldShowCalendarMood2(settings) && hasMoodTarget) {
+        const label = `${t2(settings, "recordMood")}: ${localizedDate}`;
+        moodOptions = {
+          color: mood && getMoodColor2(mood.score),
+          button: {
+            cls: `cal-mood-button ${mood ? `mood-${mood.score}` : "cal-mood-empty"}`,
+            attr: {
+              "data-mood-path": moodPath || "",
+              type: "button",
+              "aria-label": label,
+              title: mood ? moodLabel2(settings, mood.score) : label
+            }
+          }
+        };
+      }
+      const numberOptions = { cls: "cal-day-num", text: String(d) };
+      const fingerprint = cover ? null : JSON.stringify([cellOptions, countOptions, badgeOptions, moodOptions, numberOptions]);
+      const previous = previousCells?.get(dateStr);
+      if (fingerprint && previous?.fingerprint === fingerprint && previous.cell !== focusedCell) {
+        grid.appendChild(previous.cell);
+        this._gridCells.set(dateStr, { cell: previous.cell, fingerprint, dateEntry });
+        continue;
+      }
+      const cell = grid.createDiv(cellOptions);
+      this._gridCells.set(dateStr, { cell, fingerprint, dateEntry });
       if (cover) {
         const mobileImage = Boolean(this.plugin.capabilities?.isMobile);
         const bg = mobileImage ? cell.createEl("img", {
@@ -38690,8 +39692,12 @@ var CalendarView = class extends ItemView2 {
         }) : cell.createDiv({ cls: "cal-day-bg" });
         cell.createDiv({ cls: "cal-day-overlay" });
         if (mobileImage) {
-          bg.addEventListener("load", () => bg.addClass("is-loaded"));
+          const token = this._fetchToken;
+          bg.addEventListener("load", () => {
+            if (token === this._fetchToken && bg.isConnected && bg.hasAttribute("src")) bg.addClass("is-loaded");
+          });
           bg.addEventListener("error", () => {
+            if (token !== this._fetchToken || !bg.isConnected) return;
             bg.removeAttribute("src");
             bg.removeClass("is-loaded");
             cell.removeClass("cal-has-image");
@@ -38723,61 +39729,55 @@ var CalendarView = class extends ItemView2 {
           });
         }
       }
-      if (touchRouting.showEntryCountControl && this.plugin.settings.showCalendarEntryCount !== false && dateEntry.entryCount > 1) {
-        cell.createSpan({
-          cls: "cal-entry-count",
-          text: `+${dateEntry.entryCount - 1}`,
-          attr: {
-            "aria-label": t2(this.plugin.settings, "calendarEntriesOnDate", { date: dateStr, entries: entryCountLabel })
-          }
-        });
+      if (countOptions) cell.createSpan(countOptions);
+      if (badgeOptions) {
+        const badge = cell.createSpan(badgeOptions.span);
+        appendBadgeSvg2(badge, BADGE_SVG[badgeOptions.iconFile] ?? BADGE_SVG["badge-cloud.svg"]);
       }
-      const weatherEntry = dateEntry.entries?.find((entry) => this.weather.hasCachedSnapshot(dateStr, entry.path));
-      const weatherPath = weatherEntry?.path || dateEntry.path;
-      if (this.plugin.settings.weatherEnabled && dateEntry.hasRecord && shouldShowCalendarWeatherBadge2(this.plugin.settings) && this.weather.hasCachedSnapshot(dateStr, weatherPath)) {
-        const snap = this._readCachedWeather(dateStr, weatherPath);
-        if (snap) {
-          const iconFile = weatherBadgeIcon2(snap);
-          const category = BADGE_ICON_CATEGORY[iconFile] ?? "weather-cat-cloud";
-          const badge = cell.createSpan({ cls: `cal-weather-badge ${category}` });
-          appendBadgeSvg2(badge, BADGE_SVG[iconFile] ?? BADGE_SVG["badge-cloud.svg"]);
-          const condition = weatherConditionLabel2(snap, this.plugin.settings);
-          badge.setAttribute("aria-label", `${condition}, ${snap.temperature}${this._unitSymbol(snap.units)}`);
-          badge.title = `${condition} \xB7 ${snap.temperature}${this._unitSymbol(snap.units)}`;
-        }
-      }
-      const dailyPath = resolveDailyNotePath2(this.app, this.plugin.settings, dateStr);
-      const moodPath = dateEntry.primaryEntryPath || dateEntry.path || dailyPath;
-      const mood = shouldShowCalendarMood2(this.plugin.settings) ? this.plugin.moodStore?.get(moodPath) || dateEntry.mood : void 0;
-      const hasMoodTarget = Boolean(mood) || Boolean(dateEntry.hasRecord);
-      if (touchRouting.showMoodControl && shouldShowCalendarMood2(this.plugin.settings) && hasMoodTarget) {
-        const moodButton = cell.createEl("button", {
-          cls: `cal-mood-button ${mood ? `mood-${mood.score}` : "cal-mood-empty"}`,
-          attr: {
-            type: "button",
-            "aria-label": `${t2(this.plugin.settings, "recordMood")}: ${localizedDate}`,
-            title: mood ? moodLabel2(this.plugin.settings, mood.score) : `${t2(this.plugin.settings, "recordMood")}: ${localizedDate}`
-          }
-        });
-        if (mood) moodButton.style.setProperty("--journal-mood-color", getMoodColor2(mood.score));
+      if (moodOptions) {
+        const moodButton = cell.createEl("button", moodOptions.button);
+        if (moodOptions.color) moodButton.style.setProperty("--journal-mood-color", moodOptions.color);
         moodButton.createSpan({ cls: "cal-mood-dot", attr: { "aria-hidden": "true" } });
-        moodButton.addEventListener("pointerdown", (event) => {
-          event.stopPropagation();
-        });
-        moodButton.addEventListener("click", (event) => {
-          event.stopPropagation();
-          void this.plugin.openMoodPicker(moodPath, { allowDateSelection: true, ensureFile: false });
-        });
       }
-      cell.createSpan({ cls: "cal-day-num", text: String(d) });
-      const openDate = () => dateEntry.entries?.length > 1 ? this._chooseDateEntry(cell, dateStr, dateEntry) : this._openNote(dateStr, dateEntry.primaryEntryPath || dateEntry.path);
-      bindOpenOnPointer2(cell, {
-        coarsePointer: this.plugin.capabilities?.coarsePointer,
-        shouldOpen: shouldOpenCalendarDateFromPointer2,
-        keyboard: true,
-        onOpen: openDate
-      });
+      cell.createSpan(numberOptions);
     }
+  }
+  _bindGridDelegation(grid) {
+    this._gridGestureRelease?.();
+    const cellOf = (target) => {
+      const cell = target?.closest?.(".cal-day:not(.cal-day-empty)");
+      return cell && grid.contains(cell) ? cell : null;
+    };
+    const controller = new grid.ownerDocument.defaultView.AbortController();
+    const { signal } = controller;
+    grid.addEventListener("pointerdown", (event) => {
+      if (event.target?.closest?.(".cal-mood-button")) event.stopPropagation();
+    }, { signal });
+    grid.addEventListener("click", (event) => {
+      const button = event.target?.closest?.(".cal-mood-button");
+      if (!button || !grid.contains(button)) return;
+      event.stopPropagation();
+      void this.plugin.openMoodPicker(button.dataset.moodPath, { allowDateSelection: true, ensureFile: false });
+    }, { signal });
+    const release = bindOpenOnPointer2(grid, {
+      coarsePointer: this.plugin.capabilities?.coarsePointer,
+      keyboard: true,
+      // stopPropagation does not block another listener on the same grid.
+      shouldOpen: (target) => Boolean(cellOf(target)) && !target.closest(".cal-mood-button") && shouldOpenCalendarDateFromPointer2(target),
+      onOpen: (_, target) => this._openGridCell(cellOf(target))
+    });
+    this._gridGestureRelease = () => {
+      release();
+      controller.abort();
+    };
+  }
+  _openGridCell(cell) {
+    const dateStr = cell?.dataset.calendarFocus?.slice(4);
+    const painted = this._gridCells.get(dateStr);
+    if (!painted || painted.cell !== cell) return;
+    const { dateEntry } = painted;
+    if (dateEntry.entries?.length > 1) this._chooseDateEntry(cell, dateStr, dateEntry);
+    else this._openNote(dateStr, dateEntry.primaryEntryPath || dateEntry.path || void 0);
   }
   _renderMonthJump(containerEl) {
     const panel = containerEl.createDiv({ cls: "cal-jump-panel" });
@@ -39340,22 +40340,25 @@ var CalendarView = class extends ItemView2 {
   }
   /* ----- Resolve and set background image ----- */
   async _setBackground(bgEl, summary) {
+    const token = this._fetchToken;
+    const current = () => !this.closed && token === this._fetchToken && bgEl.isConnected;
     try {
       if (this.plugin.capabilities?.isMobile) {
         const directUrl = this._resolveImmediateImageResource(summary);
-        if (directUrl && bgEl.isConnected) {
+        if (directUrl && current()) {
           this._applyBackgroundResource(bgEl, directUrl);
           return;
         }
       }
       const result = await this.mediaService?.loadFirstCover?.(summary.media || [], summary.cover);
-      if (result && bgEl.isConnected) {
+      if (!current()) return;
+      if (result) {
         this._applyBackgroundResource(bgEl, result.url);
         return;
       }
       this._markBackgroundMissing(bgEl);
     } catch {
-      this._markBackgroundMissing(bgEl);
+      if (current()) this._markBackgroundMissing(bgEl);
     }
   }
   /**
@@ -39411,7 +40414,10 @@ var CalendarView = class extends ItemView2 {
    */
   _chooseDateEntry(cell, dateStr, dateEntry) {
     const primaryPath = dateEntry.primaryEntryPath || dateEntry.path;
-    const entries = dateEntry.entries.slice().sort((a, b) => Number(b.path === primaryPath) - Number(a.path === primaryPath));
+    const entries = dateEntry.entries.map((entry) => {
+      const current = this.plugin.journalIndex?.getEntry?.(entry.path);
+      return current?.date === dateStr ? current : entry;
+    }).sort((a, b) => Number(b.path === primaryPath) - Number(a.path === primaryPath));
     const doc = cell.ownerDocument || document;
     const menu = new Menu();
     for (const entry of entries) {
@@ -39491,14 +40497,13 @@ var CalendarView = class extends ItemView2 {
       return;
     }
     const mdLeaves = this.app.workspace.getLeavesOfType("markdown");
-    const indexedEntries = new Map(
-      (this.plugin.journalIndex?.getEntries?.() || []).map((entry) => [entry.path, entry])
-    );
+    const indexedEntries = this.plugin.journalIndex;
+    const lookupEntry = (path) => typeof indexedEntries?.getEntry === "function" ? indexedEntries.getEntry(path) : indexedEntries?.getEntries?.().find((entry) => entry.path === path);
     const validJournalFiles = /* @__PURE__ */ new Set();
     for (const leaf of mdLeaves) {
       const file = leaf.view?.file;
       if (!(file instanceof TFile3)) continue;
-      const entry = indexedEntries.get(file.path);
+      const entry = lookupEntry(file.path);
       if (!entry) continue;
       validJournalFiles.add(file.path);
       this._overlayDates.set(leaf, entry.date);
@@ -39527,9 +40532,7 @@ var CalendarView = class extends ItemView2 {
     window.clearTimeout(this._exifNoteTimer);
     this._exifNoteTimer = window.setTimeout(() => {
       if (this.closed || !this.plugin.settings.showExif) return;
-      const indexedPaths = new Set(
-        (this.plugin.journalIndex?.getEntries?.() || []).map((entry) => entry.path)
-      );
+      const indexedPaths = this.plugin.journalIndex?.getEntryPaths?.() ?? new Set((this.plugin.journalIndex?.getEntries?.() || []).map((entry) => entry.path));
       const activeJournalLeaves = /* @__PURE__ */ new Set();
       const mdLeaves = this.app.workspace.getLeavesOfType("markdown");
       for (const leaf of mdLeaves) {
@@ -40056,7 +41059,7 @@ var CalendarView = class extends ItemView2 {
       this._clearActiveDate();
       return;
     }
-    const indexedEntry = this.plugin.journalIndex?.getEntries?.().find((entry) => entry.path === file.path);
+    const indexedEntry = this.plugin.journalIndex?.getEntry?.(file.path);
     const fallbackDate = parseDailyNotePath2(resolveDailyNoteConfig2(this.app, this.plugin.settings), file.path);
     const newDate = indexedEntry?.date || fallbackDate;
     if (newDate) {

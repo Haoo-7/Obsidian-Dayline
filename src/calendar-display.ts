@@ -27,19 +27,39 @@ export interface CalendarDisplaySettings {
 export function calendarEntryAffectsDisplay(previous?: JournalEntry, entry?: JournalEntry): boolean {
   if (!previous || !entry) return previous !== entry;
 
-  const projection = (value: JournalEntry) => JSON.stringify({
-    path: value.path,
-    date: value.date,
-    sourceId: value.sourceId,
-    sourceType: value.sourceType,
-    createdAt: value.createdAt,
-    media: value.media,
-    cover: value.cover,
-    weather: value.weather,
-    mood: value.mood ? { score: value.mood.score } : undefined,
-  });
+  // Field-by-field instead of two `JSON.stringify` projections: this runs once
+  // per changed journal file, and a sync burst serializes every media array and
+  // weather object in the vault twice over.
+  if (previous.path !== entry.path
+    || previous.date !== entry.date
+    || previous.sourceId !== entry.sourceId
+    || previous.sourceType !== entry.sourceType
+    || previous.createdAt !== entry.createdAt
+    || previous.cover !== entry.cover
+    || previous.mood?.score !== entry.mood?.score) return true;
 
-  return projection(previous) !== projection(entry);
+  // `JSON.stringify` compared media by value, so a re-indexed entry whose
+  // attachments are unchanged must still read as unchanged.
+  const previousMedia = previous.media || [];
+  const media = entry.media || [];
+  if (previousMedia.length !== media.length) return true;
+  for (let index = 0; index < media.length; index++) {
+    const left = previousMedia[index];
+    const right = media[index];
+    if (left.normalizedLink !== right.normalizedLink
+      || left.link !== right.link
+      || left.sourcePath !== right.sourcePath
+      || left.kind !== right.kind
+      || left.extension !== right.extension
+      || left.external !== right.external) return true;
+  }
+
+  // The weather object is a handful of scalar fields plus the occasional nested
+  // value, so serializing just this field costs about the same as the previous
+  // whole-projection stringify while staying exactly as strict. A hand-rolled
+  // field walk was not: `null` versus `0`, or an absent key versus an undefined
+  // one, both have to read as a change.
+  return JSON.stringify(previous.weather) !== JSON.stringify(entry.weather);
 }
 
 /** Keep the media name available to keyboard users without creating a hover label. */

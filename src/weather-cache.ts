@@ -17,16 +17,34 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** Fields that never prove a record holds fetchable weather data. */
 const NON_PAYLOAD_FIELDS = new Set(['cachedAt', 'configKey', 'stale', 'offline']);
 
+/**
+ * The config key is derived from four settings and is recomputed for every
+ * cached-snapshot probe — a calendar render probes about a hundred of them, each
+ * of which used to stringify the same object several times. Keying a cache on
+ * the resolved inputs keeps the result identical while skipping the work.
+ */
+const CONFIG_KEYS = new Map<string, string>();
+const CONFIG_KEY_LIMIT = 256;
+
 export function weatherConfigKey(settings: WeatherSettings): string {
   const latitude = Number.parseFloat(String(settings.weatherLatitude));
   const longitude = Number.parseFloat(String(settings.weatherLongitude));
-  return JSON.stringify({
+  const units = settings.weatherUnits === 'imperial' ? 'imperial' : 'metric';
+  const timezone = settings.weatherTimezone || 'auto';
+  const cacheKey = `${latitude}\u0000${longitude}\u0000${units}\u0000${timezone}`;
+  const cached = CONFIG_KEYS.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const key = JSON.stringify({
     latitude: Number.isFinite(latitude) ? Number(latitude.toFixed(6)) : null,
     longitude: Number.isFinite(longitude) ? Number(longitude.toFixed(6)) : null,
-    units: settings.weatherUnits === 'imperial' ? 'imperial' : 'metric',
-    timezone: settings.weatherTimezone || 'auto',
+    units,
+    timezone,
     apiVersion: WEATHER_API_VERSION,
   });
+  if (CONFIG_KEYS.size >= CONFIG_KEY_LIMIT) CONFIG_KEYS.clear();
+  CONFIG_KEYS.set(cacheKey, key);
+  return key;
 }
 
 export function migrateCompatibleSnapshot(

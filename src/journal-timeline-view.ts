@@ -1,8 +1,9 @@
 // @ts-nocheck
 import { ItemView, Notice, TFile, setIcon } from 'obsidian';
 import { MOOD_LEVELS, getMoodColor } from './mood';
-import { buildRecentMoodTrend, calculateJournalStats } from './journal-stats';
-import { formatJournalDate, getDisplayLanguage, LOCALE_TAGS, moodLabel, t } from './i18n';
+import { buildRecentMoodTrend, calculateJournalStreakSummary } from './journal-stats';
+import { getTodayDate } from './date-utils';
+import { formatJournalDate, getDisplayLanguage, LOCALE_TAGS, moodLabel, resolveWeekStart, t } from './i18n';
 import { isGenericJournalTitle } from './excerpt';
 import { createMediaAttachment } from './media-links';
 import { displayedTimelineTitle, shouldShowTimelineMoodTrend, shouldShowTimelineTitles, timelineDayGroups } from './journal-timeline-display';
@@ -27,6 +28,18 @@ const timelineDatePartsFormatters = new Map();
 const timelineEntryTimeFormatters = new Map();
 const timelineMonthFormatters = new Map();
 
+function isPreferredThumbnail(result, links, explicitCover) {
+  // loadFirstCover tries the explicit cover first, even if it appears last
+  // in links. Cached attachments need not have the same object identity.
+  if (result?.attachment) {
+    const first = explicitCover || links[0];
+    return result.attachment.sourcePath === first.sourcePath
+      && result.attachment.normalizedLink === first.normalizedLink;
+  }
+  // ThumbnailService.loadFirst uses list order and reports the chosen index.
+  return result?.index === 0 || links.length === 1;
+}
+
 function localeForSettings(settings) {
   return LOCALE_TAGS[getDisplayLanguage(settings)] || 'en-US';
 }
@@ -40,10 +53,28 @@ function cachedDateTimeFormatter(cache, locale, options) {
   return formatter;
 }
 
+/** Whether a `<select>` already holds exactly this option list, in order. */
+function optionsMatch(select: HTMLSelectElement, nextOptions: ReadonlyArray<{ value: string; label: string }>): boolean {
+  if (select.options.length !== nextOptions.length) return false;
+  for (let index = 0; index < nextOptions.length; index++) {
+    const option = select.options[index];
+    if (option.value !== nextOptions[index].value) return false;
+    if (option.textContent !== nextOptions[index].label) return false;
+  }
+  return true;
+}
+
 function timelineDateParts(date, settings) {
-  const value = new Date(`${date}T12:00:00`);
+  // A journal date is a calendar day, not an instant: build it at UTC noon and
+  // format it in UTC so the weekday cannot drift with the host timezone. The
+  // cached formatter would otherwise keep the zone it was constructed under.
+  const value = new Date(`${date}T12:00:00Z`);
   const locale = localeForSettings(settings);
-  const formatter = cachedDateTimeFormatter(timelineDatePartsFormatters, locale, { weekday: 'short', day: 'numeric' });
+  const formatter = cachedDateTimeFormatter(timelineDatePartsFormatters, locale, {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
   const parts = formatter.formatToParts(value);
   return {
     weekday: parts.find((part) => part.type === 'weekday')?.value || '',
@@ -80,6 +111,16 @@ export class JournalTimelineView extends ItemView {
     this.thumbnailObserver = null;
     this.thumbnailLayoutObserver = null;
     this.thumbnailVisibilityChecks = new Map();
+    this.failedThumbnails = new WeakSet();
+    this.fallbackThumbnails = new WeakMap();
+    this.thumbnailInputs = new WeakMap();
+    this.entryCards = new WeakSet();
+    this.mediaRevision = 0;
+    this.renderedMediaRevision = 0;
+    this.delegatedRelease = null;
+    this.renderedCards = new Map();
+    this.thumbnailVisibilityFrame = null;
+    this.thumbnailVisibilityFrameIsRaf = false;
     this.thumbnailLoaders = new Map();
     this.thumbnailScrollTimer = null;
     this.mediaRefreshTimer = null;
@@ -88,11 +129,10 @@ export class JournalTimelineView extends ItemView {
     this.renderScheduled = false;
     this.renderScheduleTimer = null;
     this.thumbnailScrollHandler = () => {
-      if (this.thumbnailScrollTimer) return;
-      this.thumbnailScrollTimer = window.setTimeout(() => {
-        this.thumbnailScrollTimer = null;
-        for (const check of this.thumbnailVisibilityChecks.values()) check();
-      }, 50);
+      // Scrolling keeps the original 50 ms throttle. Coalescing to a frame
+      // instead measured every container on every frame of a continuous scroll,
+      // which is more rect reads than the timer it replaced.
+      this._scheduleThumbnailVisibilityPass(50);
     };
   }
 
@@ -141,9 +181,9 @@ export class JournalTimelineView extends ItemView {
     root.removeClass('cal-calendar-content');
     root.addEventListener('scroll', this.thumbnailScrollHandler, { passive: true });
     if (typeof ResizeObserver !== 'undefined') {
-      this.thumbnailLayoutObserver = new ResizeObserver(() => {
-        for (const check of this.thumbnailVisibilityChecks.values()) check();
-      });
+      // A resize delivers one callback per layout tick; coalescing into a single
+      // frame keeps a sidebar drag from re-measuring every container per tick.
+      this.thumbnailLayoutObserver = new ResizeObserver(() => this._scheduleThumbnailVisibilityPass());
       this.thumbnailLayoutObserver.observe(root);
     }
     this.unsubscribe = this.index.subscribe(() => this.scheduleRender());
@@ -177,6 +217,15 @@ export class JournalTimelineView extends ItemView {
     this.thumbnailLayoutObserver = null;
     if (this.thumbnailScrollTimer) window.clearTimeout(this.thumbnailScrollTimer);
     this.thumbnailScrollTimer = null;
+    if (this.thumbnailVisibilityFrame != null && typeof window !== 'undefined') {
+      // Cancel with the scheduler that produced the id. Handing the same number
+      // to both `cancelAnimationFrame` and `clearTimeout` can cancel an
+      // unrelated timer that happens to share it.
+      if (this.thumbnailVisibilityFrameIsRaf) window.cancelAnimationFrame?.(this.thumbnailVisibilityFrame);
+      else window.clearTimeout?.(this.thumbnailVisibilityFrame);
+    }
+    this.thumbnailVisibilityFrame = null;
+    this.thumbnailVisibilityFrameIsRaf = false;
     if (this.mediaRefreshTimer) window.clearTimeout(this.mediaRefreshTimer);
     this.mediaRefreshTimer = null;
     this.cancelSearchUpdate();
@@ -185,6 +234,9 @@ export class JournalTimelineView extends ItemView {
     this.renderScheduled = false;
     this.thumbnailVisibilityChecks.clear();
     this.thumbnailLoaders.clear();
+    this.delegatedRelease?.();
+    this.delegatedRelease = null;
+    this.renderedCards.clear();
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (!usesPhoneLayout(this.plugin.capabilities)) {
@@ -228,6 +280,9 @@ export class JournalTimelineView extends ItemView {
       }
       return;
     }
+    this.delegatedRelease?.();
+    this.delegatedRelease = null;
+    this.renderedCards.clear();
     root.empty();
     this.renderLanguage = language;
     root.addClass('journal-timeline-view');
@@ -268,7 +323,7 @@ export class JournalTimelineView extends ItemView {
     const entries = this.index.getEntries();
     // `today` and the week start come from the configured timezone/settings so the
     // streak and month figures match the dates the rest of the plugin shows.
-    const stats = calculateJournalStats(entries, new Date(), this.plugin.settings);
+    const stats = this._journalStats(entries);
     const details = root.createEl('details', { cls: 'journal-timeline-stats-details' });
     if (before) root.insertBefore(details, before);
     const summary = details.createEl('summary');
@@ -293,7 +348,7 @@ export class JournalTimelineView extends ItemView {
     const trend = section.createDiv({ cls: 'journal-stat-trend' });
     trend.createDiv({ cls: 'journal-stat-label', text: t(this.plugin.settings, 'moodTrend') });
     const grid = trend.createDiv({ cls: 'journal-stat-trend-grid' });
-    for (const item of buildRecentMoodTrend(entries, new Date(), 7, this.plugin.settings?.weatherTimezone)) {
+    for (const item of this._moodTrend(entries)) {
       const cell = grid.createDiv({ cls: 'journal-stat-trend-cell' });
       cell.style.backgroundColor = getMoodColor(item.score);
       cell.setAttribute('aria-label', `${item.date}: ${item.score === undefined ? t(this.plugin.settings, 'noMood') : moodLabel(this.plugin.settings, item.score)}`);
@@ -301,12 +356,58 @@ export class JournalTimelineView extends ItemView {
     }
   }
 
+  /**
+   * The stats block runs several passes and sorts over the whole index, and the
+   * timeline re-renders on every note save. Key the result on the index
+   * generation plus the day it was computed for, so a real change to the entry
+   * list or a midnight rollover recomputes it and nothing else does.
+   */
+  _journalStats(entries) {
+    const version = this.index.version;
+    const day = getTodayDate(this.plugin.settings?.weatherTimezone || 'auto');
+    // `weeklyMood` buckets by the configured week start, so that setting is an
+    // input to the cached result too.
+    const weekStart = resolveWeekStart(this.plugin.settings);
+    if (this._statsCache
+      && this._statsCache.version === version
+      && this._statsCache.entries === entries
+      && this._statsCache.day === day
+      && this._statsCache.weekStart === weekStart) {
+      return this._statsCache.stats;
+    }
+    // Only the three figures the summary shows; the full report would also build
+    // three period aggregations and four mood reports nobody is looking at.
+    const stats = calculateJournalStreakSummary(entries, new Date(), this.plugin.settings);
+    this._statsCache = { version, entries, day, weekStart, stats };
+    return stats;
+  }
+
+  _moodTrend(entries) {
+    const version = this.index.version;
+    const day = getTodayDate(this.plugin.settings?.weatherTimezone || 'auto');
+    if (this._trendCache
+      && this._trendCache.version === version
+      && this._trendCache.entries === entries
+      && this._trendCache.day === day) {
+      return this._trendCache.trend;
+    }
+    const trend = buildRecentMoodTrend(entries, new Date(), 7, this.plugin.settings?.weatherTimezone);
+    this._trendCache = { version, entries, day, trend };
+    return trend;
+  }
+
   /** Media changes do not alter index data, but visible thumbnail URLs may. */
   _onMediaChanged() {
+    if (this.closed) return;
+    this.mediaRevision++;
+    // A replacement can keep the exact same link and note timestamps.
+    for (const [path, { card }] of this.renderedCards) {
+      if (card.classList.contains('has-thumbnail')) this.renderedCards.delete(path);
+    }
     if (this.mediaRefreshTimer) window.clearTimeout(this.mediaRefreshTimer);
     this.mediaRefreshTimer = window.setTimeout(() => {
       this.mediaRefreshTimer = null;
-      this.render();
+      if (!this.closed) this.render();
     }, 100);
   }
 
@@ -443,24 +544,52 @@ export class JournalTimelineView extends ItemView {
   }
 
   updateFilterOptions() {
-    const sources = this.sourceOptions().map(item => ({ value: item.id, label: item.label }));
-    const locations = buildJournalLocationOptions(this.index.getEntries()).map(item => ({
-      value: item.value,
-      label: item.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, 'noLocation') : item.label,
-    }));
-    const tags = buildJournalTagOptions(this.index.getEntries());
-    for (const [key, options] of [['sourceId', sources], ['location', locations], ['tag', tags]]) {
+    const options = this._filterOptions();
+    const sources = options.sources;
+    const locations = options.locations;
+    const tags = options.tags;
+    for (const [key, list] of [['sourceId', sources], ['location', locations], ['tag', tags]]) {
       const select = this.filterControls?.[key];
       if (!select || select === document.activeElement) continue;
       const current = this.filter[key] || '';
-      const nextOptions = [{ value: '', label: select.options[0].textContent }, ...options];
+      const nextOptions = [{ value: '', label: select.options[0].textContent }, ...list];
       if (current && !nextOptions.some(item => item.value === current)) nextOptions.push({ value: current, label: current });
-      if (JSON.stringify([...select.options].map(item => [item.value, item.textContent]))
-        === JSON.stringify(nextOptions.map(item => [item.value, item.label]))) continue;
+      // Element-wise comparison: the previous `JSON.stringify` pair built two
+      // arrays of pairs per select on every index event.
+      if (optionsMatch(select, nextOptions)) continue;
       select.empty();
       for (const item of nextOptions) select.createEl('option', { text: item.label, attr: { value: item.value } });
       select.value = current;
     }
+  }
+
+  /**
+   * Both option lists walk the whole index and normalize every tag and location,
+   * and the timeline rebuilds them on every note save. Key them on the index
+   * generation.
+   */
+  _filterOptions() {
+    const version = this.index.version;
+    const entries = this.index.getEntries();
+    // "No location" and the source labels are localized, so a language switch
+    // has to invalidate the list even though the index did not change.
+    const language = getDisplayLanguage(this.plugin.settings);
+    if (this._filterOptionsCache
+      && this._filterOptionsCache.version === version
+      && this._filterOptionsCache.entries === entries
+      && this._filterOptionsCache.language === language) {
+      return this._filterOptionsCache.options;
+    }
+    const options = {
+      sources: this.sourceOptions().map(item => ({ value: item.id, label: item.label })),
+      locations: buildJournalLocationOptions(entries).map(item => ({
+        value: item.value,
+        label: item.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, 'noLocation') : item.label,
+      })),
+      tags: buildJournalTagOptions(entries),
+    };
+    this._filterOptionsCache = { version, entries, language, options };
+    return options;
   }
 
   clearFilters() {
@@ -559,6 +688,17 @@ export class JournalTimelineView extends ItemView {
 
   renderList(list, entries = this.index.filter(this.filter)) {
     const edit = this.titleEdit;
+    // A filtered draft is not part of the page plan. Its image can change
+    // independently of the editor, even without a media notification.
+    const draftEntry = edit && this._thumbnailEntry(edit.path);
+    const draftInputs = draftEntry && this._thumbnailInputs(draftEntry);
+    const refreshThumbnail = this.renderedMediaRevision !== this.mediaRevision
+      || (edit && (this.failedThumbnails.has(edit.card)
+        || this.thumbnailInputs.get(edit.card)?.key !== draftInputs?.key));
+    // An intervening index/filter paint already consumes the media invalidation.
+    this.renderedMediaRevision = this.mediaRevision;
+    if (this.mediaRefreshTimer != null) window.clearTimeout(this.mediaRefreshTimer);
+    this.mediaRefreshTimer = null;
     const focused = list.contains(document.activeElement) ? document.activeElement : null;
     const editingFocused = edit?.card.contains(document.activeElement);
     const focusedPath = focused?.closest('.journal-timeline-entry')?.dataset.path;
@@ -566,7 +706,7 @@ export class JournalTimelineView extends ItemView {
     const loadingMore = focused?.classList.contains('journal-timeline-load-more');
     const previousCount = list.querySelectorAll('.journal-timeline-entry').length;
     this.renderToken++;
-    if (!edit) {
+    if (!edit || refreshThumbnail) {
       this.thumbnailObserver?.disconnect();
       this.thumbnailObserver = null;
       this.thumbnailVisibilityChecks.clear();
@@ -580,6 +720,18 @@ export class JournalTimelineView extends ItemView {
         }
       }
     }
+    if (edit && refreshThumbnail) {
+      // Only replace the thumbnail. The editor, focus and save error belong to the live draft.
+      this.fallbackThumbnails.delete(edit.card);
+      this.failedThumbnails.delete(edit.card);
+      this.thumbnailInputs.delete(edit.card);
+      edit.card.querySelector('.journal-timeline-thumbnail')?.remove();
+      edit.card.classList.toggle('has-thumbnail', Boolean(draftInputs));
+      if (draftInputs) this._renderThumbnail(edit.card, draftEntry, draftInputs, this.renderToken);
+    } else if (edit) {
+      // A draft may be outside the results, including when the list is empty.
+      this.fallbackThumbnails.get(edit.card)?.();
+    }
     const editIndex = edit ? entries.findIndex(entry => entry.path === edit.path) : -1;
     // A matching draft stays in the results, even if a refresh moves it beyond the current page.
     if (editIndex >= this.visibleEntryLimit) this.visibleEntryLimit = editIndex + 1;
@@ -592,11 +744,16 @@ export class JournalTimelineView extends ItemView {
       }
       this.moveTitleEditCard(pending);
     }
-    for (const child of [...list.childNodes]) {
-      if (child !== edit?.card) child.remove();
-    }
+    this._ensureListDelegation(list, edit && editIndex === -1 ? pending : null);
+    this.delegatedRelease.cancel();
     if (!edit) pending?.remove();
     if (entries.length === 0) {
+      // Nothing survives an empty result set, so the previous cards have to go
+      // before the empty state is drawn.
+      for (const child of [...list.childNodes]) {
+        if (child !== edit?.card) child.remove();
+      }
+      this.renderedCards = new Map();
       const empty = list.createDiv({ cls: 'journal-timeline-empty' });
       const hasEntries = this.index.getEntries().length > 0;
       empty.createDiv({ text: t(this.plugin.settings, hasEntries ? 'noResults' : 'noJournalEntries') });
@@ -605,33 +762,63 @@ export class JournalTimelineView extends ItemView {
       if (focused && !editingFocused) action.focus();
       return;
     }
+    const pageEntries = entries.slice(0, this.visibleEntryLimit);
+    // Groups read from the full filtered list, not the rendered page, so a
+    // day is never split by the "show more" boundary.
+    const dayGroups = timelineDayGroups(entries);
+    const settingsToken = `${getDisplayLanguage(this.plugin.settings)}|${shouldShowTimelineTitles(this.plugin.settings) ? 1 : 0}|${this.plugin.capabilities?.coarsePointer ? 1 : 0}`;
+    // Decide what survives before touching the DOM: an unchanged card keeps its
+    // nodes, its loaded thumbnail and its observers instead of being rebuilt.
+    const plan = pageEntries.map((entry, index) => {
+      const fingerprint = this._cardFingerprint(entry, dayGroups[index], settingsToken);
+      const existing = this.renderedCards.get(entry.path);
+      // The entry being edited is represented by the draft card, not by a card
+      // this render owns, so it must never survive as a stale duplicate.
+      const reusable = existing && existing.fingerprint === fingerprint
+        && !(edit && entry.path === edit.path)
+        && this._cardReusable(existing.card)
+        ? existing.card
+        : null;
+      return { entry, index, fingerprint, card: reusable };
+    });
+    const survivors = new Set(plan.map((step) => step.card).filter(Boolean));
+    if (edit) survivors.add(edit.card);
+    for (const child of [...list.childNodes]) {
+      if (!survivors.has(child)) child.remove();
+    }
+    const nextCards = new Map();
+
     let month;
     let beforeEdit = editIndex >= 0 && edit.card.parentElement === list;
     const positionNewNode = (node) => {
       if (beforeEdit) list.insertBefore(node, edit.card);
     };
-    const pageEntries = entries.slice(0, this.visibleEntryLimit);
-    // Groups read from the full filtered list, not the rendered page, so a
-    // day is never split by the "show more" boundary.
-    const dayGroups = timelineDayGroups(entries);
-    for (let index = 0; index < pageEntries.length; index += 1) {
-      const entry = pageEntries[index];
+    for (const step of plan) {
+      const { entry, index } = step;
       const key = entry.date.slice(0, 7);
       if (key !== month) {
         month = key;
         const locale = localeForSettings(this.plugin.settings);
         const label = cachedDateTimeFormatter(timelineMonthFormatters, locale,
-          { year: 'numeric', month: 'long' }).format(new Date(`${key}-01T12:00:00`));
+          { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${key}-01T12:00:00Z`));
         positionNewNode(list.createEl('h3', { cls: 'journal-timeline-month', text: label }));
       }
       if (edit && entry.path === edit.path) {
         this.moveTitleEditCard(list);
         beforeEdit = false;
-      } else {
-        this.renderEntry(list, entry, this.renderToken, dayGroups[index]);
-        positionNewNode(list.lastElementChild);
+        continue;
       }
+      let card = step.card;
+      if (card) {
+        list.appendChild(card);
+        this.fallbackThumbnails.get(card)?.();
+      } else {
+        card = this.renderEntry(list, entry, this.renderToken, dayGroups[index]);
+      }
+      nextCards.set(entry.path, { card, fingerprint: step.fingerprint });
+      positionNewNode(card);
     }
+    this.renderedCards = nextCards;
     if (editIndex >= 0) pending?.remove();
     if (entries.length > this.visibleEntryLimit) {
       const remaining = Math.min(TIMELINE_PAGE_SIZE, entries.length - this.visibleEntryLimit);
@@ -672,18 +859,13 @@ export class JournalTimelineView extends ItemView {
   }
 
   renderEntry(list, entry, token, dayGroup = {}) {
-    const media = displayableJournalMedia(entry);
-    const imageLinks = entry.attachments.filter((link) => this.plugin.thumbnailService?.isImageLink(link));
-    const frontmatterCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
-    const validCover = frontmatterCover?.kind !== 'unknown' ? frontmatterCover : null;
-    const thumbnailMedia = media.length > 0
-      ? media.slice()
-      : imageLinks.map((link) => ({ link, normalizedLink: link, sourcePath: entry.path, kind: 'image' }));
-    if (validCover && !thumbnailMedia.some((item) => item.normalizedLink === validCover.normalizedLink)) {
-      thumbnailMedia.unshift(validCover);
-    }
+    // Callers that render a card directly still need the list's delegated
+    // handlers; binding is idempotent.
+    this._ensureListDelegation(list);
+    const inputs = this._thumbnailInputs(entry);
     const scoreClass = entry.mood ? `mood-score-${entry.mood.score}` : 'mood-score-none';
-    const card = list.createEl('article', { cls: `journal-timeline-entry ${scoreClass}${thumbnailMedia.length ? ' has-thumbnail' : ''}` });
+    const card = list.createEl('article', { cls: `journal-timeline-entry ${scoreClass}${inputs ? ' has-thumbnail' : ''}` });
+    this.entryCards.add(card);
     card.tabIndex = 0;
     card.dataset.path = entry.path;
     card.setAttribute('aria-label', `${entry.date}, ${formatJournalDate(entry.date, this.plugin.settings)}${entry.title ? `: ${entry.title}` : ''}`);
@@ -701,7 +883,7 @@ export class JournalTimelineView extends ItemView {
     // writes one), so only inferred titles are screened against template filler
     // — otherwise typing `Freewrite` looked like the title was never saved.
     const title = displayedTimelineTitle(entry, isGenericJournalTitle);
-    const titleEditor = shouldShowTimelineTitles(this.plugin.settings) ? body.createEl('h3', {
+    if (shouldShowTimelineTitles(this.plugin.settings)) body.createEl('h3', {
       cls: `journal-timeline-entry-title${title ? '' : ' is-placeholder'}`,
       text: title || t(this.plugin.settings, 'untitledJournalTitle'),
       attr: {
@@ -712,22 +894,7 @@ export class JournalTimelineView extends ItemView {
           : t(this.plugin.settings, 'addJournalTitle'),
         title: title ? t(this.plugin.settings, 'editJournalTitle') : t(this.plugin.settings, 'addJournalTitle'),
       },
-    }) : null;
-    if (titleEditor) {
-      titleEditor.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        this.editTitleInline(titleEditor, entry.path, title);
-      });
-      titleEditor.addEventListener('keydown', (event) => {
-        if (event.target !== titleEditor) return;
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.editTitleInline(titleEditor, entry.path, title);
-      });
-    }
-
+    });
     const top = body.createDiv({ cls: 'journal-timeline-entry-top' });
     top.createEl('time', { cls: 'journal-timeline-entry-iso', text: entry.date, attr: { datetime: entry.date } });
     if (entry.favorite) top.createSpan({ cls: 'journal-timeline-favorite', text: t(this.plugin.settings, 'favorite') });
@@ -740,25 +907,66 @@ export class JournalTimelineView extends ItemView {
         attr: { datetime: new Date(entry.modifiedAt || entry.createdAt).toISOString() },
       });
     }
-    let thumbnail;
-    if (thumbnailMedia.length > 0) {
-      thumbnail = card.createDiv({ cls: 'journal-timeline-thumbnail' });
-      const image = thumbnail.createEl('img', { attr: { alt: entry.title || entry.date, loading: 'lazy' } });
-      if (thumbnailMedia.length > 1) thumbnail.createSpan({ cls: 'journal-timeline-thumbnail-count', text: `+${thumbnailMedia.length - 1}` });
-      this.observeThumbnail(card, thumbnail, image, entry, thumbnailMedia, token);
-    }
+    if (inputs) this._renderThumbnail(card, entry, inputs, token);
+    return card;
+  }
 
-    const open = () => void this.openEntry(entry.path);
-    bindOpenOnPointer(card, {
-      coarsePointer: this.plugin.capabilities?.coarsePointer,
-      shouldOpen: shouldOpenTimelineEntryFromPointer,
-      onOpen: open,
-    });
-    card.addEventListener('keydown', (event) => {
-      if (shouldOpenTimelineEntryFromKey(event)) { event.preventDefault(); open(); return; }
-      if (isInteractiveTimelineTarget(event.target)) return;
-      if (event.key.toLowerCase() === 'm') { event.preventDefault(); this.plugin.openMoodPicker(entry.path); }
-    });
+  _thumbnailEntry(path) {
+    return this.index.getEntry
+      ? this.index.getEntry(path)
+      : this.index.getEntries().find(item => item.path === path);
+  }
+
+  _thumbnailInputs(entry) {
+    if (!entry) return;
+    const media = displayableJournalMedia(entry);
+    const frontmatterCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
+    const validCover = frontmatterCover && frontmatterCover.kind !== 'unknown' ? frontmatterCover : undefined;
+    const links = media.length ? media : entry.attachments
+      .filter(link => this.plugin.thumbnailService?.isImageLink(link))
+      .map(link => ({ link, normalizedLink: link, sourcePath: entry.path, kind: 'image' }));
+    if (validCover && !links.some(item => item.normalizedLink === validCover.normalizedLink)) {
+      links.unshift(validCover);
+    }
+    if (links.length) return { links, validCover, key: JSON.stringify([validCover, links]) };
+  }
+
+  _renderThumbnail(card, entry, inputs, token) {
+    this.thumbnailInputs.set(card, inputs);
+    const thumbnail = card.createDiv({ cls: 'journal-timeline-thumbnail' });
+    const image = thumbnail.createEl('img', { attr: { alt: entry.title || entry.date, loading: 'lazy' } });
+    if (inputs.links.length > 1) thumbnail.createSpan({ cls: 'journal-timeline-thumbnail-count', text: `+${inputs.links.length - 1}` });
+    this.observeThumbnail(card, thumbnail, image, entry.path, inputs, token);
+  }
+
+  /**
+   * Everything about a card that its DOM depends on.
+   *
+   * A re-index replaces the entry object even when nothing the card shows
+   * changed, so identity is useless for reuse; this compares what is rendered.
+   * The settings token covers the labels and the title toggle, so a language or
+   * settings change rebuilds every card.
+   */
+  _cardFingerprint(entry, dayGroup, settingsToken) {
+    return JSON.stringify([
+      settingsToken, entry.path, entry.date, entry.title, entry.explicitTitle,
+      entry.excerpt, entry.favorite, entry.mood?.score, entry.cover,
+      entry.modifiedAt, entry.createdAt, entry.attachments, entry.media,
+      dayGroup.sameDayAsPrevious, dayGroup.sameDayAsNext,
+    ]);
+  }
+
+  /**
+   * Whether a card's DOM can stand in for a freshly built one.
+   *
+   * A card whose thumbnail is still loading would lose its pending loader, and
+   * a card holding an inline title editor carries state a rebuild would clear.
+   */
+  _cardReusable(card) {
+    if (this.failedThumbnails.has(card) || card.querySelector('.journal-timeline-entry-title input')) return false;
+    const thumbnail = card.querySelector('.journal-timeline-thumbnail');
+    return !thumbnail || (thumbnail.classList.contains('is-loaded')
+      && !thumbnail.querySelector('img')?.src.startsWith('blob:'));
   }
 
   editTitleInline(editor, path, initialTitle) {
@@ -847,26 +1055,76 @@ export class JournalTimelineView extends ItemView {
     input.select();
   }
 
-  observeThumbnail(card, container, image, entry, links, token) {
+  observeThumbnail(card, container, image, path, inputs, token) {
+    const revision = this.mediaRevision;
+    const { links, validCover } = inputs;
+    const version = this.index.version;
+    const current = () => {
+      if (revision !== this.mediaRevision || this.closed || !card.isConnected
+        || !card.contains(container) || this.thumbnailInputs.get(card) !== inputs) return false;
+      const draft = card === this.titleEdit?.card;
+      if (!draft && token !== this.renderToken && this.renderedCards.get(path)?.card !== card) return false;
+      // refreshFile publishes before the scheduled render. Do not apply the
+      // previous lookup or its decode events in that gap.
+      if ((draft || version !== this.index.version)
+        && this._thumbnailInputs(this._thumbnailEntry(path))?.key !== inputs.key) {
+        this.failedThumbnails.add(card);
+        return false;
+      }
+      return true;
+    };
     let started = false;
-    const load = async () => {
-      if (started) return;
+    const resolveCover = async () => {
+      // Only a loaded fallback registers another attempt. Removing it before
+      // awaiting coalesces paints while the same card's lookup is in flight.
+      this.fallbackThumbnails.delete(card);
+      const media = this.plugin.mediaService;
+      let result;
+      try {
+        result = media?.loadFirstCover
+          ? await media.loadFirstCover(links, validCover)
+          : await this.plugin.thumbnailService.loadFirst(links.map((item) => item.link || item.normalizedLink), path);
+      } catch (error) {
+        console.warn('[Dayline] Timeline thumbnail load failed:', error);
+      }
+      if (!current()) return;
+      const preferred = isPreferredThumbnail(result, links, validCover);
+      if (container.classList.contains('is-loaded')) {
+        if (!result?.url || image.getAttribute('src') === result.url) {
+          if (!result?.url || !preferred) this.fallbackThumbnails.set(card, resolveCover);
+          return;
+        }
+        // Keep the previous image while resolving. A new node isolates late
+        // decode events from the old URL and leaves the editor untouched.
+        container.removeClass('is-loaded');
+        const old = image;
+        image = container.createEl('img', { attr: { alt: old.alt, loading: 'lazy' } });
+        old.replaceWith(image);
+      }
+      const target = image;
+      const missing = () => {
+        if (!current() || !container.contains(target)) return;
+        this.fallbackThumbnails.delete(card);
+        this.failedThumbnails.add(card);
+        card.removeClass('has-thumbnail');
+        container.remove();
+      };
+      if (!result?.url) { missing(); return; }
+      target.addEventListener('load', () => {
+        if (!current() || !container.contains(target)) return;
+        container.addClass('is-loaded');
+        if (!preferred) this.fallbackThumbnails.set(card, resolveCover);
+      }, { once: true });
+      target.addEventListener('error', missing, { once: true });
+      target.src = result.url;
+    };
+    const load = () => {
+      if (started || revision !== this.mediaRevision) return;
+      if (card === this.titleEdit?.card && !current()) return;
       started = true;
       this.thumbnailLoaders.delete(container);
       this.thumbnailVisibilityChecks.delete(container);
-      const explicitCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
-      const validCover = explicitCover?.kind !== 'unknown' ? explicitCover : undefined;
-      const result = this.plugin.mediaService?.loadFirstCover
-        ? await this.plugin.mediaService.loadFirstCover(links, validCover)
-        : await this.plugin.thumbnailService.loadFirst(links.map((item) => item.link || item.normalizedLink), entry.path);
-      if ((token !== this.renderToken && card !== this.titleEdit?.card) || !container.isConnected || !card.isConnected) return;
-      if (!result) {
-        card.removeClass('has-thumbnail');
-        container.remove();
-        return;
-      }
-      image.src = result.url;
-      container.addClass('is-loaded');
+      return resolveCover();
     };
     if (typeof IntersectionObserver === 'undefined') { void load(); return; }
     this.thumbnailObserver ??= new IntersectionObserver((observations) => {
@@ -878,14 +1136,120 @@ export class JournalTimelineView extends ItemView {
     }, { root: this.contentEl, rootMargin: '160px' });
     this.thumbnailObserver.observe(container);
     this.thumbnailLoaders.set(container, load);
-    const checkVisible = () => {
+    const checkVisible = (rootRect) => {
       if ((token !== this.renderToken && card !== this.titleEdit?.card) || !container.isConnected) return;
-      const rootRect = this.contentEl.getBoundingClientRect();
+      // Measuring the root once per pass rather than once per card keeps a
+      // 50-card page at one forced layout instead of fifty.
+      const bounds = rootRect || this.contentEl.getBoundingClientRect();
       const rect = container.getBoundingClientRect();
-      if (rect.bottom >= rootRect.top - 160 && rect.top <= rootRect.bottom + 160) void load();
+      if (rect.bottom >= bounds.top - 160 && rect.top <= bounds.bottom + 160) void load();
     };
     this.thumbnailVisibilityChecks.set(container, checkVisible);
-    window.setTimeout(checkVisible, 50);
+    this._scheduleThumbnailVisibilityPass();
+  }
+
+  /** A filtered draft lives in a sibling of the results, outside their event path. */
+  _ensureListDelegation(list, pending = this.delegatedRelease?.pending) {
+    const coarsePointer = Boolean(this.plugin.capabilities?.coarsePointer);
+    const current = this.delegatedRelease;
+    if (current?.list === list && current.pending === pending && current.coarsePointer === coarsePointer) return;
+    current?.();
+    const results = this._bindCardDelegation(list, coarsePointer);
+    const draft = pending && this._bindCardDelegation(pending, coarsePointer, true);
+    this.delegatedRelease = Object.assign(() => {
+      results();
+      draft?.();
+    }, { list, pending, coarsePointer, cancel: () => { results.cancel(); draft?.cancel(); } });
+  }
+
+  _bindCardDelegation(list, coarsePointer, draftOnly = false) {
+    const cardFor = (target) => {
+      const card = target?.closest?.('.journal-timeline-entry');
+      if (!this.entryCards.has(card) || card.parentElement !== list) return null;
+      if (draftOnly && card !== this.titleEdit?.card) return null;
+      return card;
+    };
+    const editTitle = (event, title) => {
+      const card = cardFor(title);
+      if (!card) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // A queued index refresh may already hold a different title.
+      this.editTitleInline(title, card.dataset.path,
+        title.classList.contains('is-placeholder') ? '' : title.textContent);
+    };
+    const click = (event) => {
+      const title = event.target?.closest?.('.journal-timeline-entry-title');
+      if (title) editTitle(event, title);
+    };
+    const keydown = (event) => {
+      const target = event.target;
+      if (target?.closest?.('.journal-timeline-entry-title')) {
+        if (target.matches('.journal-timeline-entry-title') && (event.key === 'Enter' || event.key === ' ')) {
+          editTitle(event, target);
+        }
+        return;
+      }
+      const card = cardFor(target);
+      if (!card) return;
+      if (shouldOpenTimelineEntryFromKey(event)) {
+        event.preventDefault();
+        void this.openEntry(card.dataset.path);
+      } else if (!isInteractiveTimelineTarget(target) && event.key.toLowerCase() === 'm') {
+        event.preventDefault();
+        this.plugin.openMoodPicker(card.dataset.path);
+      }
+    };
+    list.addEventListener('click', click);
+    list.addEventListener('keydown', keydown);
+    const release = bindOpenOnPointer(list, {
+      coarsePointer,
+      shouldOpen: (target) => Boolean(cardFor(target))
+        && !target.closest('.journal-timeline-entry-title') && shouldOpenTimelineEntryFromPointer(target),
+      onOpen: (_, target) => {
+        const card = cardFor(target);
+        if (card) void this.openEntry(card.dataset.path);
+      },
+    });
+    return Object.assign(() => {
+      release();
+      list.removeEventListener('click', click);
+      list.removeEventListener('keydown', keydown);
+    }, { cancel: release.cancel });
+  }
+
+  /** Coalesce the first visibility pass and throttle subsequent scrolling. */
+  _scheduleThumbnailVisibilityPass(throttleMs = 0) {
+    if (this.closed) return;
+    if (throttleMs > 0) {
+      if (this.thumbnailScrollTimer) return;
+      this.thumbnailScrollTimer = window.setTimeout(() => {
+        this.thumbnailScrollTimer = null;
+        this._runThumbnailVisibilityPass();
+      }, throttleMs);
+      return;
+    }
+    if (this.thumbnailVisibilityFrame != null) return;
+    const run = () => {
+      this.thumbnailVisibilityFrame = null;
+      this.thumbnailVisibilityFrameIsRaf = false;
+      this._runThumbnailVisibilityPass();
+    };
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      this.thumbnailVisibilityFrame = window.requestAnimationFrame(run);
+      this.thumbnailVisibilityFrameIsRaf = true;
+    } else if (typeof window !== 'undefined') {
+      this.thumbnailVisibilityFrame = window.setTimeout(run, 0);
+      this.thumbnailVisibilityFrameIsRaf = false;
+    } else {
+      run();
+    }
+  }
+
+  _runThumbnailVisibilityPass() {
+    if (this.closed || this.thumbnailVisibilityChecks.size === 0) return;
+    const rootRect = this.contentEl.getBoundingClientRect();
+    for (const check of [...this.thumbnailVisibilityChecks.values()]) check(rootRect);
   }
 
   async openEntry(path) {

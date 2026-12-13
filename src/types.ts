@@ -75,6 +75,13 @@ export interface MediaMetadata {
   sampleRate?: number;
   channels?: number;
   artwork?: { data: Uint8Array; mimeType: string };
+  /**
+   * Set on a cached record whose artwork bytes were moved to a smaller side
+   * cache and then evicted. It distinguishes "this file has no artwork" from
+   * "the bytes are gone", so the cover path can re-read instead of concluding
+   * the file is cover-less.
+   */
+  hadArtwork?: boolean;
 }
 
 export type JournalSourceType = 'daily' | 'external';

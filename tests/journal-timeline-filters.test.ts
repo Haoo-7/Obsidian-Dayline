@@ -11,6 +11,29 @@ function entry(overrides: Partial<JournalEntry> = {}): JournalEntry {
 }
 
 describe('journal timeline filters', () => {
+  it('keeps text and location queries independent of unrelated tags and media', () => {
+    const item = entry({ normalizedSearchText: 'quiet walk', location: { name: 'Paris' } });
+    const media = vi.fn(() => []);
+    const tags = vi.fn(() => ['#Travel', 'travel']);
+    Object.defineProperties(item, { media: { get: media }, tags: { get: tags } });
+    expect(filterJournalEntries([item], { query: 'walk' })).toHaveLength(1);
+    expect(buildJournalLocationOptions([item])).toEqual([{ value: 'name:paris', label: 'Paris' }]);
+    expect(tags).not.toHaveBeenCalled();
+    expect(media).not.toHaveBeenCalled();
+    expect(buildJournalTagOptions([item])).toEqual([{ value: 'travel', label: '#travel' }]);
+    expect(filterJournalEntries([item], { tag: 'travel' })).toHaveLength(1);
+    expect(filterJournalEntries([item], { tag: 'home', media: 'image' })).toHaveLength(0);
+    expect(tags).toHaveBeenCalledTimes(1);
+    expect(media).not.toHaveBeenCalled();
+  });
+
+  it('keeps a selected hash-only tag distinct from clearing the filter', () => {
+    const entries = [entry({ tags: ['travel'] }), entry({ tags: ['#'] })];
+    expect(filterJournalEntries(entries, { tag: '###' })).toEqual([entries[1]]);
+    expect(filterJournalEntries(entries, { tag: '' })).toEqual(entries);
+    expect(buildJournalTagOptions(entries)).toEqual([{ value: 'travel', label: '#travel' }]);
+  });
+
   it('applies source, media, location, tag, date, mood, favorite, and query with AND semantics', () => {
     const matching = entry({
       sourceId: 'imports', sourcePath: 'Imports', tags: ['travel'], favorite: true,

@@ -901,9 +901,15 @@ describe('mobile Dayline routing', () => {
     expect(pluginOpenSource).toContain('await workspace.revealLeaf?.(leaf);');
     expect(pluginOpenSource).toContain('workspace.setActiveLeaf?.(leaf, { focus: true });');
     expect(calendarOpenSource).toContain('this.plugin.openJournalFile(f)');
-    expect(pluginSource).toContain('bindOpenOnPointer(cell');
-    expect(timelineSource).toContain('bindOpenOnPointer(card');
+    // The calendar delegates its day-cell interactions to the grid, so a month
+    // paint binds one set of handlers instead of four listeners per cell.
+    expect(pluginSource).toContain('bindOpenOnPointer(grid');
+    expect(pluginSource).not.toContain('bindOpenOnPointer(cell');
+    // The timeline delegates its card interactions to the list, so one binding
+    // serves every card instead of four listeners per card per refresh.
+    expect(timelineSource).toContain('bindOpenOnPointer(list');
     expect(timelineSource).not.toContain("card.addEventListener('click'");
+    expect(timelineSource).not.toContain("card.addEventListener('keydown'");
     expect(timelineSource).not.toContain("getLeaf('split')");
   });
 

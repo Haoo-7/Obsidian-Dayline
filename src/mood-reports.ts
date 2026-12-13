@@ -120,9 +120,22 @@ function entryDate(record: { date?: unknown; recordedAt?: unknown }, path?: unkn
   return localDateFromTimestamp(record.recordedAt) ?? '';
 }
 
+/**
+ * `buildMoodReports` normalizes the same input four times — once per period
+ * report plus the label trends — and each pass re-spreads every entry.
+ *
+ * The marker is set only on arrays this function built, never on caller input,
+ * so a caller that mutates its own array between calls still gets a fresh
+ * normalization. The marked array never escapes: the report builders sort it in
+ * place and return reports, not the array.
+ */
+const NORMALIZED_ENTRIES = new WeakSet<MoodReportEntry[]>();
+
 function normalizeEntries(input: MoodReportEntry[] | Record<string, MoodRecord> | MoodRecord[]): MoodReportEntry[] {
   if (Array.isArray(input)) {
-    return input.map((value, index) => {
+    // Only arrays this function produced are in the set, so the cast is safe.
+    if (NORMALIZED_ENTRIES.has(input as MoodReportEntry[])) return input as MoodReportEntry[];
+    const normalized = input.map((value, index) => {
       if ('date' in (value as object)) {
         const item = value as MoodReportEntry;
         return { ...item, mood: item.mood || item.record };
@@ -131,6 +144,8 @@ function normalizeEntries(input: MoodReportEntry[] | Record<string, MoodRecord> 
       const path = typeof record.path === 'string' ? record.path : String(index);
       return { date: entryDate(record, path), path, mood: record };
     }).filter((item) => DATE_PATTERN.test(item.date) && Boolean(item.mood));
+    NORMALIZED_ENTRIES.add(normalized);
+    return normalized;
   }
   return Object.entries(input || {}).map(([path, mood]) => ({
     path,
@@ -228,11 +243,14 @@ export function summarizeMoodLabelTrends(input: MoodReportEntry[] | Record<strin
 }
 
 export function buildMoodReports(input: MoodReportEntry[] | Record<string, MoodRecord> | MoodRecord[], options: MoodReportOptions = {}): MoodReports {
+  // Normalize once; the sub-builders recognize the result and skip their own
+  // pass instead of re-spreading every entry four times.
+  const entries = normalizeEntries(input);
   return {
-    weekly: buildMoodPeriodReport(input, 'week', options),
-    monthly: buildMoodPeriodReport(input, 'month', options),
-    yearly: buildMoodPeriodReport(input, 'year', options),
-    labelTrends: summarizeMoodLabelTrends(input, 'month', options),
+    weekly: buildMoodPeriodReport(entries, 'week', options),
+    monthly: buildMoodPeriodReport(entries, 'month', options),
+    yearly: buildMoodPeriodReport(entries, 'year', options),
+    labelTrends: summarizeMoodLabelTrends(entries, 'month', options),
   };
 }
 

@@ -199,13 +199,23 @@ export class OnThisDayProvider {
     // February 28 and February 29 share one view in a common year, so a change
     // to either note has to recompute both markers.
     const affected = mmdd === '02-28' || mmdd === '02-29' ? ['02-28', '02-29'] : [mmdd];
+    // One pass answers every affected key; the previous loop rescanned the whole
+    // index once per key.
+    const wanted = new Set<string>();
+    for (const key of affected) for (const viewKey of this.viewKeys(key)) wanted.add(viewKey);
+    const found = new Set<string>();
+    for (const entry of this.plugin.journalIndex?.getEntries?.() || []) {
+      // Nothing left to learn once every affected key is accounted for; the
+      // previous loop read every remaining date in the vault regardless.
+      if (found.size >= wanted.size) break;
+      const monthDay = entry.date.slice(5);
+      if (!wanted.has(monthDay)) continue;
+      if (Number(entry.date.slice(0, 4)) < thisYear) found.add(monthDay);
+    }
     for (const key of affected) {
       this.entryCache.delete(key);
-      const wanted = new Set(this.viewKeys(key));
-      const hasHistoricalEntry = (this.plugin.journalIndex?.getEntries?.() || []).some((entry: any) => (
-        wanted.has(entry.date.slice(5)) && Number(entry.date.slice(0, 4)) < thisYear
-      ));
-      if (hasHistoricalEntry) this.dateIndex.add(key);
+      const keyWanted = this.viewKeys(key);
+      if (keyWanted.some((viewKey) => found.has(viewKey))) this.dateIndex.add(key);
       else this.dateIndex.delete(key);
     }
   }
@@ -266,6 +276,7 @@ export class OnThisDayModal {
     this._requestToken = 0;
     this._closed = false;
     this._returnFocusTo = null;
+    this._photoObservers = [];
     this._onKey = this._onKeyDown.bind(this);
   }
 
@@ -434,6 +445,9 @@ export class OnThisDayModal {
    */
   _renderMessage(message, icon, detail) {
     this.bodyEl.empty();
+    // The empty, loading and error states replace the wall, so the observers
+    // still watching the removed cards have to go with it.
+    this._releasePhotoObservers();
     const state = this.bodyEl.createDiv({ cls: 'cal-otd-empty-state' });
     if (icon) {
       const iconEl = state.createDiv({ cls: 'cal-otd-empty-icon', attr: { 'aria-hidden': 'true' } });
@@ -448,6 +462,7 @@ export class OnThisDayModal {
     if (this._closed) return;
     this._closed = true;
     this._requestToken++;
+    this._releasePhotoObservers();
     document.removeEventListener('keydown', this._onKey);
     if (activeOnThisDayModal === this) activeOnThisDayModal = null;
     if (this.provider && this.provider._activeModal === this) this.provider._activeModal = null;
@@ -570,6 +585,8 @@ export class OnThisDayModal {
 
   _renderGrid() {
     this.bodyEl.empty();
+    // The previous wall's card observers belong to nodes that are gone now.
+    this._releasePhotoObservers();
     const lang = this._displayLanguage();
     const currentYear = Number(daylineDate(this.plugin.settings).slice(0, 4));
     const openLabel = _l(lang, 'otd_openNote');
@@ -643,14 +660,42 @@ export class OnThisDayModal {
     }
   }
 
+  _releasePhotoObservers() {
+    for (const observer of this._photoObservers) observer.disconnect();
+    this._photoObservers.length = 0;
+  }
+
   _setPhotoBackground(bgEl, imageLink, dateStr, sourcePath) {
-    try {
-      const notePath = sourcePath || joinVaultPath(this.plugin.settings.dailyFolder, `${dateStr}.md`);
-      this.plugin.thumbnailService.load(imageLink, notePath)
-        .then((result) => {
-          if (result && bgEl.isConnected) bgEl.style.backgroundImage = `url(${result.url})`;
-        })
-        .catch((error) => console.warn('[Dayline] On This Day thumbnail load failed:', error?.message || error));
-    } catch { /* silently fail */ }
+    const load = () => {
+      // A queued callback can still fire after the wall was replaced or closed.
+      if (this._closed || !bgEl.isConnected) return;
+      try {
+        const notePath = sourcePath || joinVaultPath(this.plugin.settings.dailyFolder, `${dateStr}.md`);
+        this.plugin.thumbnailService.load(imageLink, notePath)
+          .then((result) => {
+            if (result && bgEl.isConnected) bgEl.style.backgroundImage = `url(${result.url})`;
+          })
+          .catch((error) => console.warn('[Dayline] On This Day thumbnail load failed:', error?.message || error));
+      } catch { /* silently fail */ }
+    };
+    // A twenty-year wall renders twenty cards and used to start twenty store
+    // reads at once. Only the cards the reader can actually see are worth the
+    // IO; the rest load as they scroll into view.
+    if (typeof IntersectionObserver === 'undefined') {
+      // The grid is drawn before the panel is attached, so a synchronous check
+      // would see a detached node and load nothing. A microtask runs after the
+      // mount that follows in the same turn.
+      void Promise.resolve().then(load);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.disconnect();
+        load();
+      }
+    }, { rootMargin: '200px' });
+    observer.observe(bgEl);
+    this._photoObservers.push(observer);
   }
 }

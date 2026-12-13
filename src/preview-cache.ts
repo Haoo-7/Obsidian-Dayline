@@ -77,7 +77,7 @@ export interface PreviewCacheOptions {
 export interface PreviewCacheLike {
   enabled?: boolean;
   read(file: any): Promise<PreviewResult | null>;
-  generate?(file: any): Promise<PreviewResult | null>;
+  generate?(file: any, options?: { skipRead?: boolean }): Promise<PreviewResult | null>;
   invalidate?(path?: string): void;
 }
 
@@ -222,14 +222,22 @@ export class PreviewCache implements PreviewCacheLike {
    * Produce and persist a downscaled preview. Returns null when the file cannot
    * be previewed (unsupported format, already small, decode failure) — callers
    * then fall back to the original resource URL.
+   *
+   * Pass `skipRead` when the caller has just read the store and knows there is
+   * no stored preview: `build()` would otherwise repeat the same disk round
+   * trip before decoding the original.
    */
-  async generate(file: any): Promise<PreviewResult | null> {
+  async generate(file: any, options: { skipRead?: boolean } = {}): Promise<PreviewResult | null> {
     if (this.disposed || !file?.path || !this.canGenerate(file)) return null;
     if (!this.allowsGeneration()) return null;
     const key = this.skipKey(file);
     const pending = this.pending.get(key);
     if (pending) return pending;
-    const task = this.withSlot(() => this.build(file, key));
+    // A caller that just read the store knows there is no preview yet, but only
+    // for a run that starts immediately. A queued run waits for a decode slot,
+    // and by then another pane or the pre-warm may have written one.
+    const startsImmediately = this.active < this.concurrency;
+    const task = this.withSlot(() => this.build(file, key, options.skipRead === true && startsImmediately));
     this.pending.set(key, task);
     try {
       return await task;
@@ -306,11 +314,13 @@ export class PreviewCache implements PreviewCacheLike {
     if (next) next();
   }
 
-  private async build(file: any, key: string): Promise<PreviewResult | null> {
+  private async build(file: any, key: string, skipRead = false): Promise<PreviewResult | null> {
     try {
       // Another pane, tab, or the pre-warm may have produced it meanwhile.
-      const stored = await this.read(file);
-      if (stored) return stored;
+      if (!skipRead) {
+        const stored = await this.read(file);
+        if (stored) return stored;
+      }
       const buffer = await this.app?.vault?.readBinary?.(file);
       if (!buffer) {
         this.markSkipped(key);

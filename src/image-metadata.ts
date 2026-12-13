@@ -13,6 +13,13 @@ import pluginManifest from '../manifest.json';
 const GEOCODER_LANGUAGES = ['en', 'zh', 'zh-tw', 'ja', 'ko', 'fr', 'de', 'es', 'ru'];
 
 /**
+ * Parsed `cachedAt` per geocoder record. Pruning used to run `Date.parse` twice
+ * per record and twice per sort comparison, on every lookup including pure
+ * cache hits; records are immutable once stored, so the parsed value is stable.
+ */
+const RECORD_TIMESTAMPS = new WeakMap<object, number>();
+
+/**
  * Nominatim requires a User-Agent that names the application and offers a way
  * to contact its author (`https://operations.osmfoundation.org/policies/nominatim/`).
  * The version comes from the shipped plugin manifest so it cannot drift from a
@@ -73,9 +80,16 @@ function getRequestUrl() {
 const MAX_EXIF_BLOCK_BYTES = 8 * 1024 * 1024;
 export const MAX_HEIC_TIFF_SCAN_BYTES = 16 * 1024 * 1024;
 
-function _parseExifData(exifBytes) {
-  if (!exifBytes || exifBytes.byteLength === 0 || exifBytes.byteLength > MAX_EXIF_BLOCK_BYTES) return null;
-  const dv = new DataView(exifBytes);
+/**
+ * Parse the TIFF block that starts at `byteOffset` inside `buffer`.
+ *
+ * The callers used to hand over `buffer.slice(...)`, which copies up to 8 MB of
+ * EXIF out of an already fully-read photo. A DataView over the original buffer
+ * reads the same bytes without the copy.
+ */
+function _parseExifData(buffer, byteOffset = 0, byteLength = buffer?.byteLength ?? 0) {
+  if (!buffer || byteLength === 0 || byteLength > MAX_EXIF_BLOCK_BYTES) return null;
+  const dv = new DataView(buffer, byteOffset, byteLength);
   let le = true;
   const valid = (offset, length = 1) => Number.isSafeInteger(offset) && Number.isSafeInteger(length)
     && offset >= 0 && length >= 0 && offset <= dv.byteLength - length;
@@ -117,18 +131,27 @@ function _parseExifData(exifBytes) {
         continue;
       }
       if (tag === 0x8825) { gpsOff = r32(vo); continue; }
-      const val = _readTag(eo, type, count, tiffBase);
-      if (val === undefined) continue;
+      // Decode only the tags that end up in the result. `_readTag` materializes
+      // the whole value — a 64 KB MakerNote became a 65 536-element array and a
+      // long text tag a char-by-char concatenation — and every one of those was
+      // discarded for the other ~240 entries in the IFD.
+      const assign = (field) => {
+        const value = _readTag(eo, type, count, tiffBase);
+        if (value !== undefined) result[field] = value;
+      };
+      // A tag that fails to decode must leave an earlier valid value in place,
+      // which is what the previous `if (val === undefined) continue` did.
       switch (tag) {
-        case 0x010F: result.make = val; break;
-        case 0x0110: result.model = val; break;
-        case 0x0131: result.software = val; break;
-        case 0x9003: result.dateTimeOriginal = val; break;
-        case 0x829A: result.exposureTime = val; break;
-        case 0x829D: result.fNumber = val; break;
-        case 0x8827: result.iso = val; break;
-        case 0x920A: result.focalLength = val; break;
-        case 0xA434: result.lensModel = val; break;
+        case 0x010F: assign('make'); break;
+        case 0x0110: assign('model'); break;
+        case 0x0131: assign('software'); break;
+        case 0x9003: assign('dateTimeOriginal'); break;
+        case 0x829A: assign('exposureTime'); break;
+        case 0x829D: assign('fNumber'); break;
+        case 0x8827: assign('iso'); break;
+        case 0x920A: assign('focalLength'); break;
+        case 0xA434: assign('lensModel'); break;
+        default: break;
       }
     }
     if (gpsOff && gpsOff <= MAX_EXIF_BLOCK_BYTES) {
@@ -241,7 +264,7 @@ function parseJpegExif(arrayBuffer) {
       const segmentLength = dv.getUint16(offset + 2);
       if (segmentLength < 8 || offset + 2 + segmentLength > dv.byteLength) return null;
       if (dv.getUint32(offset + 4) === 0x45786966) {
-        return _parseExifData(arrayBuffer.slice(offset + 10, offset + 2 + segmentLength));
+        return _parseExifData(arrayBuffer, offset + 10, segmentLength - 8);
       }
     }
     if (marker < 0xFF00 || marker === 0xFFD8 || marker === 0xFFD9) break;
@@ -266,7 +289,7 @@ function parsePngExif(arrayBuffer) {
     if (type === 0x65584966) { // "eXIf"
       if (len > MAX_EXIF_BLOCK_BYTES) return null;
       // Chunk data starts at offset + 8, length is `len`
-      return _parseExifData(arrayBuffer.slice(offset + 8, offset + 8 + len));
+      return _parseExifData(arrayBuffer, offset + 8, len);
     }
     if (type === 0x49454E44) break; // "IEND" — end of PNG
     offset += 12 + len; // length(4) + type(4) + data(len) + crc(4)
@@ -288,7 +311,7 @@ function parseWebpExif(arrayBuffer) {
     if (chunkSize > dv.byteLength - offset - 8) break;
     if (fourCC === 0x45584946) { // "EXIF"
       if (chunkSize > MAX_EXIF_BLOCK_BYTES) return null;
-      return _parseExifData(arrayBuffer.slice(offset + 8, offset + 8 + chunkSize));
+      return _parseExifData(arrayBuffer, offset + 8, chunkSize);
     }
     offset += 8 + chunkSize + (chunkSize % 2); // chunks are padded to even
   }
@@ -454,8 +477,8 @@ function _hasTiffHeader(dv, offset) {
  * TIFF block normally begins at `itemStart + 4` (some writers count the field
  * itself, so the declared offset is probed too).
  */
-function _locateHeicExifBuffer(arrayBuffer, dv) {
-  const meta = _readIsoBoxes(dv, 0, dv.byteLength).find((box) => box.type === 'meta');
+function _locateHeicExifBuffer(arrayBuffer, dv, topLevelBoxes) {
+  const meta = topLevelBoxes.find((box) => box.type === 'meta');
   if (!meta || meta.start + 4 > meta.end) return null;
   // `meta` is a FullBox: its children start after version + flags.
   const children = _readIsoBoxes(dv, meta.start + 4, meta.end);
@@ -474,37 +497,58 @@ function _locateHeicExifBuffer(arrayBuffer, dv) {
   if (declared > 0) probes.unshift(start + declared, start + 4 + declared);
   for (const probe of probes) {
     if (probe + 8 <= end && _hasTiffHeader(dv, probe)) {
-      return arrayBuffer.slice(probe, Math.min(end, probe + MAX_EXIF_BLOCK_BYTES));
+      return { offset: probe, length: Math.min(end, probe + MAX_EXIF_BLOCK_BYTES) - probe };
     }
   }
   // Last resort: a bounded scan inside the located item, never the whole file.
   const scanEnd = Math.min(end - 8, start + 4096);
-  for (let probe = start; probe < scanEnd; probe++) {
-    if (_hasTiffHeader(dv, probe)) {
-      return arrayBuffer.slice(probe, Math.min(end, probe + MAX_EXIF_BLOCK_BYTES));
-    }
+  const found = _findTiffHeader(dv, start, scanEnd);
+  if (found >= 0) {
+    return { offset: found, length: Math.min(end, found + MAX_EXIF_BLOCK_BYTES) - found };
   }
   return null;
+}
+
+/**
+ * First offset in `[from, to)` that holds a TIFF header.
+ *
+ * The previous loop probed every byte with two bounds checks and two `getUint16`
+ * reads; a 16 MB fallback scan was millions of iterations on the main thread.
+ * Searching a `Uint8Array` for the byte-order mark lets the engine use its
+ * vectorized scan and only the candidates get verified.
+ */
+function _findTiffHeader(dv, from, to) {
+  const bytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  const limit = Math.max(from, Math.min(to, bytes.length - 8));
+  // One linear pass with a single-byte reject. Searching with `indexOf` for
+  // each byte order instead re-scanned to the end of the buffer for every
+  // candidate, which is quadratic when the marks are dense.
+  for (let offset = from; offset < limit; offset++) {
+    const mark = bytes[offset];
+    if (mark !== 0x49 && mark !== 0x4D) continue;
+    if (_hasTiffHeader(dv, offset)) return offset;
+  }
+  return -1;
 }
 
 /** Extract EXIF from HEIC/HEIF (ISOBMFF container, Exif item via iinf/iloc). */
 function parseHeicExif(arrayBuffer) {
   const dv = new DataView(arrayBuffer);
+  // The top-level box list is read once and shared: the previous code built it
+  // again for the fallback check.
+  const topLevelBoxes = _readIsoBoxes(dv, 0, dv.byteLength);
   // Preferred path: the Exif item the writer declared in `meta`. Searching the
   // first 16MB for a TIFF header can hit arbitrary bytes inside `mdat`.
-  const located = _locateHeicExifBuffer(arrayBuffer, dv);
-  if (located) return _parseExifData(located);
+  const located = _locateHeicExifBuffer(arrayBuffer, dv, topLevelBoxes);
+  if (located) return _parseExifData(arrayBuffer, located.offset, located.length);
 
   // Fallback for containers whose item tables cannot be read: keep the previous
   // bounded scan so an unusual writer does not lose its metadata entirely.
-  if (_readIsoBoxes(dv, 0, dv.byteLength).some((box) => box.type === 'meta')) return null;
+  if (topLevelBoxes.some((box) => box.type === 'meta')) return null;
   const scanEnd = Math.min(dv.byteLength, MAX_HEIC_TIFF_SCAN_BYTES);
-  const max = Math.max(0, scanEnd - 8);
-  for (let i = 0; i < max; i++) {
-    if (_hasTiffHeader(dv, i)) {
-      const exifSlice = arrayBuffer.slice(i, Math.min(arrayBuffer.byteLength, i + MAX_EXIF_BLOCK_BYTES));
-      return _parseExifData(exifSlice);
-    }
+  const found = _findTiffHeader(dv, 0, Math.max(0, scanEnd - 8));
+  if (found >= 0) {
+    return _parseExifData(arrayBuffer, found, Math.min(arrayBuffer.byteLength, found + MAX_EXIF_BLOCK_BYTES) - found);
   }
   return null;
 }
@@ -871,6 +915,12 @@ export class HeicCache {
       const thumbCtx = thumb.getContext('2d');
       thumbCtx.drawImage(canvas, 0, 0, tw, th);
 
+      // The full-resolution canvas can back up to 200 MB at the dimension cap.
+      // The thumbnail already holds everything that is needed, so release the
+      // backing store before the synchronous JPEG encode allocates its own.
+      canvas.width = 0;
+      canvas.height = 0;
+
       const dataUrl = thumb.toDataURL('image/jpeg', 0.75);
 
       return { dataUrl, width: tw, height: th };
@@ -1019,8 +1069,8 @@ export class ReverseGeocoder {
   _prune(now = this._now(), notify = true) {
     let changed = false;
     for (const [key, record] of this._cache.entries()) {
-      if (!record?.name || !Number.isFinite(Date.parse(record.cachedAt))
-        || now - Date.parse(record.cachedAt) > this._ttlMs) {
+      const cachedAt = this._cachedAtMs(record);
+      if (!record?.name || cachedAt === null || now - cachedAt > this._ttlMs) {
         this._cache.delete(key);
         if (this._persistentCache) delete this._persistentCache[key];
         changed = true;
@@ -1029,18 +1079,34 @@ export class ReverseGeocoder {
     for (const [key, failedAt] of this._failed.entries()) {
       if (now - failedAt > this._negativeTtlMs) this._failed.delete(key);
     }
-    const ordered = [...this._cache.entries()]
-      .sort((a, b) => Date.parse(b[1].cachedAt) - Date.parse(a[1].cachedAt));
-    for (const [key] of ordered.slice(this._maxEntries)) {
-      this._cache.delete(key);
-      if (this._persistentCache) delete this._persistentCache[key];
-      changed = true;
+    // Trimming to the entry limit needs an ordering, but a cache that is within
+    // its limit does not. Sorting every lookup used to cost a full array copy
+    // plus two `Date.parse` calls per comparison even when nothing was evicted.
+    if (this._cache.size > this._maxEntries) {
+      const ordered = [...this._cache.entries()]
+        .sort((a, b) => (this._cachedAtMs(b[1]) ?? 0) - (this._cachedAtMs(a[1]) ?? 0));
+      for (const [key] of ordered.slice(this._maxEntries)) {
+        this._cache.delete(key);
+        if (this._persistentCache) delete this._persistentCache[key];
+        changed = true;
+      }
     }
     while (this._failed.size > this._maxEntries) {
       this._failed.delete(this._failed.keys().next().value);
     }
     if (changed && notify) this._onChange?.();
     return changed;
+  }
+
+  /** Parsed `cachedAt`, memoized so pruning does not re-parse it per comparison. */
+  _cachedAtMs(record) {
+    if (!record || typeof record !== 'object') return null;
+    let parsed = RECORD_TIMESTAMPS.get(record);
+    if (parsed === undefined) {
+      parsed = Date.parse(record.cachedAt);
+      RECORD_TIMESTAMPS.set(record, parsed);
+    }
+    return Number.isFinite(parsed) ? parsed : null;
   }
 
   _isNegativelyCached(key, now) {

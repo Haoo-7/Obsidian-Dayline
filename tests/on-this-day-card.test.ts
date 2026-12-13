@@ -247,6 +247,30 @@ describe('On This Day card: title zone vs body zone', () => {
     expect(document.querySelector('.cal-otd-wall-badge')?.textContent).toBe(`2年前  ·  ${CURRENT_YEAR - 2}`);
   });
 
+  it('still paints the photo wall on a host without IntersectionObserver', async () => {
+    const original = globalThis.IntersectionObserver;
+    // The grid is drawn before the panel is attached, so the fallback must not
+    // check connectivity synchronously and give up.
+    delete globalThis.IntersectionObserver;
+    try {
+      const loads = [];
+      const provider = createProvider([
+        { date: `${CURRENT_YEAR - 1}-07-18`, path: 'x.md', attachments: ['a.png'], searchText: '![[a.png]]\n' },
+      ]);
+      const plugin = createPlugin();
+      plugin.thumbnailService = { load: (link) => { loads.push(link); return Promise.resolve({ url: 'blob:photo' }); } };
+      const entries = await provider.getEntries(7, 18);
+      new OnThisDayModal({}, plugin, provider, 7, 18, entries).open();
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(loads).toEqual(['a.png']);
+      expect(document.querySelector('.cal-otd-wall-photo')?.style.backgroundImage).toContain('blob:photo');
+    } finally {
+      if (original === undefined) delete globalThis.IntersectionObserver;
+      else globalThis.IntersectionObserver = original;
+    }
+  });
+
   it('leaves a photo-only card without a text row, and marks a truly empty one', async () => {
     const photoOnly = createProvider([
       { date: `${CURRENT_YEAR - 1}-07-18`, path: 'x.md', attachments: ['a.png'], searchText: '![[a.png]]\n' },

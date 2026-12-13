@@ -39,6 +39,13 @@ export function bindMoodModalViewport(modalEl: HTMLElement, contentEl: HTMLEleme
   let baselineWidth: number | undefined;
   let baselineHeight: number | undefined;
   let previousDimensions: number[] | undefined;
+  // Last values written to the modal. Writing the same custom properties again
+  // invalidates style for the whole modal, which then forces a synchronous
+  // layout for the scroll correction below — on every frame of a keyboard
+  // animation, including the many frames where nothing actually moved.
+  let writtenGeometry: string | null = null;
+  let writtenCompact: boolean | null = null;
+  const keyboardHosts = [modalEl, doc.body, doc.documentElement];
   const sync = () => {
     frame = null;
     if (disposed) return;
@@ -47,9 +54,14 @@ export function bindMoodModalViewport(modalEl: HTMLElement, contentEl: HTMLEleme
     const layoutWidth = layout.width > 0 ? layout.width : view.innerWidth;
     const viewportHeight = viewport && viewport.height > 0 ? viewport.height : view.innerHeight;
     const viewportWidth = viewport && viewport.width > 0 ? viewport.width : view.innerWidth;
-    const keyboardValue = [modalEl, doc.body, doc.documentElement]
-      .map((element) => view.getComputedStyle(element).getPropertyValue('--keyboard-height').trim())
-      .find((value) => value !== '') || '0';
+    // `getComputedStyle` forces a style recalc, so stop at the first host that
+    // actually defines the inset instead of recalculating for all three.
+    let keyboardValue = '';
+    for (const host of keyboardHosts) {
+      keyboardValue = view.getComputedStyle(host).getPropertyValue('--keyboard-height').trim();
+      if (keyboardValue !== '') break;
+    }
+    if (keyboardValue === '') keyboardValue = '0';
     const keyboard = /^(?:\d+(?:\.\d+)?|\.\d+)(?:px)?$/.test(keyboardValue)
       ? Number.parseFloat(keyboardValue) : 0;
     if (baselineWidth !== layoutWidth) {
@@ -72,11 +84,20 @@ export function bindMoodModalViewport(modalEl: HTMLElement, contentEl: HTMLEleme
     const left = Math.max(0, viewport?.offsetLeft || 0);
     const height = Math.max(0, Math.min(top + viewportHeight, availableBottom) - top);
     const width = Math.max(0, Math.min(left + viewportWidth, layoutWidth) - left);
-    for (const [index, value] of [height, width, top, left].entries()) {
-      modalEl.style.setProperty(VIEWPORT_PROPERTIES[index], `${value}px`);
+    const geometry = `${height}|${width}|${top}|${left}`;
+    if (geometry !== writtenGeometry) {
+      writtenGeometry = geometry;
+      const values = [height, width, top, left];
+      for (const [index, value] of values.entries()) {
+        modalEl.style.setProperty(VIEWPORT_PROPERTIES[index], `${value}px`);
+      }
     }
     modalEl.classList.add('has-mood-viewport');
-    modalEl.classList.toggle('is-compact-viewport', height < 480);
+    const compact = height < 480;
+    if (compact !== writtenCompact) {
+      writtenCompact = compact;
+      modalEl.classList.toggle('is-compact-viewport', compact);
+    }
     const dimensions = [layoutHeight, layoutWidth, viewportHeight, viewportWidth, availableBottom];
     const shouldReveal = revealFocus || (previousDimensions !== undefined
       && dimensions.some((value, index) => value !== previousDimensions![index]));

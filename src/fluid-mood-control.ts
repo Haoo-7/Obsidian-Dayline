@@ -148,6 +148,8 @@ export function drawFluidMood(
   value: number,
   phase = 0,
   dimensions?: { width: number; height: number; pixelRatio?: number },
+  /** Colour the caller already interpolated for `value`, to avoid doing it twice. */
+  color?: string,
 ): boolean {
   const context = canvas.getContext('2d');
   if (!context) return false;
@@ -172,14 +174,14 @@ export function drawFluidMood(
   context.clearRect(0, 0, width, height);
 
   const clamped = clampMoodValue(value);
-  const color = interpolateMoodColor(clamped);
+  const activeColor = color ?? interpolateMoodColor(clamped);
   const centerX = width / 2;
   const centerY = height / 2;
   const baseRadius = Math.min(width, height) * (0.225 + ((clamped + 2) / 4) * 0.025);
   const glow = context.createRadialGradient(centerX, centerY, baseRadius * 0.1, centerX, centerY, baseRadius * 1.72);
-  glow.addColorStop(0, colorWithAlpha(color, 0.45));
-  glow.addColorStop(0.55, colorWithAlpha(color, 0.2));
-  glow.addColorStop(1, colorWithAlpha(color, 0));
+  glow.addColorStop(0, colorWithAlpha(activeColor, 0.45));
+  glow.addColorStop(0.55, colorWithAlpha(activeColor, 0.2));
+  glow.addColorStop(1, colorWithAlpha(activeColor, 0));
   context.fillStyle = glow;
   context.fillRect(0, 0, width, height);
 
@@ -195,12 +197,12 @@ export function drawFluidMood(
       radius * 1.18,
     );
     fill.addColorStop(0, colorWithAlpha('#ffffff', 0.58 - layer * 0.08));
-    fill.addColorStop(0.44, colorWithAlpha(color, 0.22 + layer * 0.08));
-    fill.addColorStop(1, colorWithAlpha(color, 0.05 + layer * 0.09));
+    fill.addColorStop(0.44, colorWithAlpha(activeColor, 0.22 + layer * 0.08));
+    fill.addColorStop(1, colorWithAlpha(activeColor, 0.05 + layer * 0.09));
     context.fillStyle = fill;
     context.fill();
     context.lineWidth = Math.max(1, 1.35 - layer * 0.12);
-    context.strokeStyle = colorWithAlpha(layer === 0 ? '#ffffff' : color, 0.58 - layer * 0.07);
+    context.strokeStyle = colorWithAlpha(layer === 0 ? '#ffffff' : activeColor, 0.58 - layer * 0.07);
     context.stroke();
   }
 
@@ -227,6 +229,8 @@ export class FluidMoodControl {
   private animationFrame: number | null = null;
   private frameRunning = false;
   private canvasSize: { width: number; height: number; pixelRatio: number } | null = null;
+  /** Track box captured for the current gesture; see `updateFromPointer`. */
+  private trackBox: DOMRect | null = null;
   private gestureDoc: Document | null = null;
   private activePointerId: number | null = null;
   private pendingTouch: { pointerId: number; x: number; y: number; onTrack: boolean } | null = null;
@@ -238,6 +242,12 @@ export class FluidMoodControl {
   private phase = 0;
   private lastFrame = 0;
   private lastPreviewColor: string | null = null;
+  // Last values written to the DOM, so an unchanged frame writes nothing.
+  private writtenColor: string | null = null;
+  private writtenPosition: string | null = null;
+  private writtenEmpty: boolean | null = null;
+  private writtenAriaValue: string | null = null;
+  private writtenLabel: string | null = null;
   private destroyed = false;
 
   constructor(root: HTMLElement, options: FluidMoodControlOptions) {
@@ -304,6 +314,7 @@ export class FluidMoodControl {
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver((entries) => {
         this.cacheCanvasSize(entries?.[0]?.contentRect);
+        this.trackBox = null;
         this.renderFrame();
       });
       this.resizeObserver.observe(this.canvas);
@@ -325,6 +336,7 @@ export class FluidMoodControl {
     this.stopListeningForGesture();
     if (pointerId !== undefined && pointerId !== null) this.releasePointer(pointerId);
     this.root.classList.remove('is-dragging');
+    this.trackBox = null;
     this.stopAnimation();
     this.resizeObserver?.disconnect();
     this.root.removeEventListener('pointerdown', this.handlePointerDown);
@@ -353,6 +365,8 @@ export class FluidMoodControl {
 
   private beginPointerDrag(event: PointerEvent): void {
     event.preventDefault();
+    // A new gesture starts a new measurement; the box is reused for its moves.
+    this.trackBox = null;
     this.activePointerId = event.pointerId;
     this.dragStartScore = this.selectedScore;
     this.dragStartValue = this.displayValue;
@@ -497,7 +511,11 @@ export class FluidMoodControl {
   };
 
   private updateFromPointer(clientX: number): void {
-    const rect = this.track.getBoundingClientRect();
+    // Measuring the track on every pointermove interleaved a layout read with
+    // the style writes below, so a 120 Hz stylus forced 120 layouts a second.
+    // The box only changes on a resize or a scroll, so it is cached per gesture.
+    const rect = this.trackBox ?? this.track.getBoundingClientRect();
+    this.trackBox = rect;
     this.targetValue = moodValueFromPosition(clientX, rect.left, rect.width);
     // Pointer tracking should feel attached to the finger. The eased motion
     // is reserved for the settle from a fractional release to the stored
@@ -525,21 +543,43 @@ export class FluidMoodControl {
       ? this.options.emptyLabel
       : this.options.labelForScore(presentedScore);
     const color = interpolateMoodColor(this.displayValue);
-    const position = ((this.displayValue + 2) / 4) * 100;
-    this.root.style.setProperty('--journal-mood-active', color);
-    this.root.style.setProperty('--journal-mood-position', `${position}%`);
+    const position = `${((this.displayValue + 2) / 4) * 100}%`;
+    // Every one of these writes invalidates style for the slider subtree, and
+    // this runs on each pointermove and on each animation frame. Writing only
+    // what changed keeps a drag from re-styling the control 120 times a second
+    // for values that are already on screen.
+    if (color !== this.writtenColor) {
+      this.writtenColor = color;
+      this.root.style.setProperty('--journal-mood-active', color);
+    }
+    if (position !== this.writtenPosition) {
+      this.writtenPosition = position;
+      this.root.style.setProperty('--journal-mood-position', position);
+    }
     if (color !== this.lastPreviewColor) {
       this.lastPreviewColor = color;
       this.options.onPreview?.(this.displayValue, color);
     }
-    this.root.classList.toggle('is-empty', this.selectedScore === null && this.activePointerId === null);
-    const ariaValue = this.activePointerId === null ? (this.selectedScore ?? 0) : this.displayValue;
-    this.root.setAttribute('aria-valuenow', String(Number(ariaValue.toFixed(3))));
-    this.root.setAttribute('aria-valuetext', label);
-    this.valueLabel.textContent = label;
-    this.handle.setAttribute('data-label', label);
+    const empty = this.selectedScore === null && this.activePointerId === null;
+    if (empty !== this.writtenEmpty) {
+      this.writtenEmpty = empty;
+      this.root.classList.toggle('is-empty', empty);
+    }
+    const ariaValue = String(Number((this.activePointerId === null ? (this.selectedScore ?? 0) : this.displayValue).toFixed(3)));
+    if (ariaValue !== this.writtenAriaValue) {
+      this.writtenAriaValue = ariaValue;
+      this.root.setAttribute('aria-valuenow', ariaValue);
+    }
+    if (label !== this.writtenLabel) {
+      this.writtenLabel = label;
+      this.root.setAttribute('aria-valuetext', label);
+      this.valueLabel.textContent = label;
+      this.handle.setAttribute('data-label', label);
+    }
     if (announce) this.liveRegion.textContent = label;
-    if (render) this.renderFrame();
+    // During a drag the animation loop already redraws every frame, so a second
+    // redraw here doubled the canvas work for the same frame.
+    if (render && this.animationFrame === null && !this.frameRunning) this.renderFrame();
     this.startAnimation();
   }
 
@@ -608,6 +648,12 @@ export class FluidMoodControl {
 
   private renderFrame(): void {
     if (!this.canvasSize) this.measureCanvas();
-    drawFluidMood(this.canvas, this.displayValue, this.phase, this.canvasSize ?? undefined);
+    drawFluidMood(
+      this.canvas,
+      this.displayValue,
+      this.phase,
+      this.canvasSize ?? undefined,
+      this.writtenColor ?? undefined,
+    );
   }
 }

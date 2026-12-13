@@ -710,6 +710,8 @@ export class MoodStore {
         data.orphans[newKey] = data.orphans[oldKey];
         delete data.orphans[oldKey];
       }
+    }, {
+      skipWhen: (data) => !data.entries[oldKey] && !data.orphans?.[oldKey],
     });
     this.emit(newKey, this.get(newKey));
   }
@@ -724,6 +726,8 @@ export class MoodStore {
       delete data.entries[key];
       (data as MoodMetadataWithTombstones).tombstones ??= {};
       (data as MoodMetadataWithTombstones).tombstones![key] = { deletedAt: new Date().toISOString() };
+    }, {
+      skipWhen: (data) => !data.entries[key],
     });
     this.emit(key, undefined);
   }
@@ -817,7 +821,10 @@ export class MoodStore {
       data.entries[key] = restored;
       delete data.orphans?.[key];
       delete (data as MoodMetadataWithTombstones).tombstones?.[key];
-    }, { overwritePath: key });
+    }, {
+      overwritePath: key,
+      skipWhen: (data) => !data.orphans?.[key] || Boolean(data.entries[key]),
+    });
     if (restored) this.emit(key, restored);
     return restored !== undefined;
   }
@@ -1018,7 +1025,10 @@ export class MoodStore {
     await this.writeQueue;
   }
 
-  private async mutate(mutator: (data: MoodMetadata) => void | MoodMetadata, options: MoodMutateOptions = {}): Promise<void> {
+  private async mutate(
+    mutator: (data: MoodMetadata) => void | MoodMetadata,
+    options: MoodMutateOptions & { skipWhen?: (data: MoodMetadata) => boolean } = {},
+  ): Promise<void> {
     return this.enqueue(async (context) => {
       if (!this.loaded) await this.loadState(context);
       this.assertContext(context);
@@ -1033,6 +1043,13 @@ export class MoodStore {
         this.recoveredFromBackup = false;
       }
       const base = this.data;
+      // A vault event for a note that carries no mood record cannot change
+      // anything, and every `.md` create, delete and rename reaches this
+      // function. Answering from the loaded snapshot first turns a full
+      // stringify/parse/migrate/deep-compare of the whole metadata into a
+      // constant-time check. The read-only and backup-recovery work above still
+      // runs, so a store that needs to repair itself is not skipped.
+      if (options.skipWhen?.(base)) return;
       const cloned = normalizeMetadata(cloneUnknown(base));
       const result = mutator(cloned);
       const local = result && typeof result === 'object' && 'entries' in result ? result : cloned;

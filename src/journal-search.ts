@@ -9,7 +9,9 @@ export function normalizeJournalText(value: unknown): string {
   } catch {
     // Older embedded runtimes may not expose Unicode normalization.
   }
-  return text.toLocaleLowerCase().replace(/\s+/gu, ' ').trim();
+  // A single ASCII space is already normalized. Replace only longer runs
+  // and other whitespace, avoiding a replacement for every word boundary.
+  return text.toLocaleLowerCase().replace(/\s{2,}|[^\S ]/gu, ' ').trim();
 }
 
 function valuesFromTag(value: unknown): string[] {

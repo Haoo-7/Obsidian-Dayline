@@ -757,6 +757,159 @@ describe('journal index', () => {
     expect(moods.get('Calendar/Daily/2026-07-19.md')).toMatchObject({ score: 1 });
   });
 
+  it('keeps one entry per path when a rename lands on a path a metadata event already indexed', async () => {
+    const oldFile = { path: 'Calendar/Daily/2026-07-01.md', name: '2026-07-01.md', frontmatter: {}, content: 'old' };
+    const newFile = { path: 'Calendar/Daily/2026-07-02.md', name: '2026-07-02.md', frontmatter: {}, content: 'new' };
+    const index = new JournalIndex(makeApp([oldFile, newFile]), () => undefined);
+    const settings = { dailyFolder: 'Calendar/Daily' };
+    await index.refresh(settings);
+
+    // A metadata event for the destination can arrive before the rename.
+    await index.refreshFile(newFile.path, settings);
+    index.renameFile(oldFile.path, newFile.path);
+    await index.refreshFile(newFile.path, settings);
+
+    expect(index.getEntries().filter((entry) => entry.path === newFile.path)).toHaveLength(1);
+
+    index.removeFile(newFile.path);
+    expect(index.getEntries()).toEqual([]);
+  });
+
+  it('does not accumulate paths or copy snapshots for events it does not index', async () => {
+    const note = { path: 'Calendar/Daily/2026-07-18.md', name: '2026-07-18.md', frontmatter: {}, content: '# a' };
+    const index = new JournalIndex(makeApp([note]), () => undefined);
+    await index.refresh({ dailyFolder: 'Calendar/Daily' });
+
+    const before = index.getEntries();
+    const versionBefore = index.version;
+    // A bulk sync deletes files that were never journal notes.
+    for (let i = 0; i < 1000; i++) index.removeFile(`Attachments/photo-${i}.jpg`);
+
+    expect(index.version).toBe(versionBefore);
+    expect(index.getEntries()).toBe(before);
+    expect((index as any).mutatedPaths.size).toBe(0);
+    expect((index as any).fileRefreshTokens.size).toBe(0);
+  });
+
+  it('keeps a destination entry when a rename has no old entry to move', async () => {
+    const oldFile = { path: 'Inbox/2026-07-01.md', name: '2026-07-01.md', frontmatter: {}, content: 'old' };
+    const newFile = { path: 'Calendar/Daily/2026-07-02.md', name: '2026-07-02.md', frontmatter: {}, content: 'new' };
+    const index = new JournalIndex(makeApp([oldFile, newFile]), () => undefined);
+    const settings = { dailyFolder: 'Calendar/Daily' };
+    await index.refresh(settings);
+
+    // The destination is already indexed, but the source path never was, so
+    // there is nothing to move and the destination must stay visible.
+    index.renameFile(oldFile.path, newFile.path);
+
+    expect(index.getEntry(newFile.path)).toBeDefined();
+    expect(index.getEntries().map((entry) => entry.path)).toEqual([newFile.path]);
+    expect(index.getEntriesInDateRange('2026-07-02', '2026-07-02')).toHaveLength(1);
+  });
+
+  it('reads tags, title and search text from one frontmatter version', async () => {
+    const file = {
+      path: 'Calendar/Daily/2026-07-18.md',
+      name: '2026-07-18.md',
+      frontmatter: { title: 'First', tags: ['old'], location: { name: 'Paris' } } as Record<string, unknown>,
+      content: '# body',
+    };
+    let releaseRead: (() => void) | undefined;
+    const app = makeApp([file]);
+    app.vault.cachedRead = async () => {
+      await new Promise<void>((resolve) => { releaseRead = resolve; });
+      return file.content;
+    };
+    const index = new JournalIndex(app, () => undefined);
+
+    const rebuilding = index.refresh({ dailyFolder: 'Calendar/Daily' });
+    await vi.waitFor(() => expect(releaseRead).toBeTypeOf('function'));
+    // Mutate the live record, including a nested value, while the read is pending.
+    file.frontmatter.title = 'Second';
+    file.frontmatter.tags = ['new'];
+    (file.frontmatter.location as Record<string, unknown>).name = 'Tokyo';
+    releaseRead?.();
+    await rebuilding;
+
+    // The snapshot is taken before the read yields, so every field — including
+    // the lazily built search text and the nested location — has to agree on
+    // that one version rather than mixing in the mutation.
+    const entry = index.getEntries()[0];
+    expect(entry.title).toBe('First');
+    expect(entry.tags).toEqual(['old']);
+    expect(entry.location?.name).toBe('Paris');
+    const text = entry.normalizedSearchText!;
+    expect(text).toContain('first');
+    expect(text).toContain('paris');
+    expect(text).not.toContain('second');
+    expect(text).not.toContain('tokyo');
+    expect(text).not.toContain('new');
+  });
+
+  it('drops carried-over reads when the effective sources change mid-rebuild', async () => {
+    const inA = { path: 'A/2026-07-01.md', name: '2026-07-01.md', frontmatter: {}, content: '# a' };
+    const inB = { path: 'B/2026-07-02.md', name: '2026-07-02.md', frontmatter: {}, content: '# b' };
+    const other = { path: 'A/2026-07-03.md', name: '2026-07-03.md', frontmatter: {}, content: '# c' };
+    let releaseRead: (() => void) | undefined;
+    const app = makeApp([inA, inB, other]);
+    app.vault.cachedRead = async (file: any) => {
+      if (file === inA) await new Promise<void>((resolve) => { releaseRead = resolve; });
+      return file.content;
+    };
+    // The settings object never changes; the native Daily Notes folder does, so
+    // the effective sources move while a rebuild is in flight.
+    const core = { enabled: true, instance: { options: { folder: 'A', format: 'YYYY-MM-DD' } } };
+    (app as any).internalPlugins = { getPluginById: () => core };
+    const index = new JournalIndex(app, () => undefined);
+    const settings = { followDailyNotes: true };
+
+    const rebuilding = index.refresh(settings);
+    await vi.waitFor(() => expect(releaseRead).toBeTypeOf('function'));
+    core.instance.options.folder = 'B';
+    releaseRead?.();
+    // An unrelated delete interrupts the pass, so it retries and reuses reads.
+    index.removeFile(other.path);
+    await rebuilding;
+
+    expect(index.getEntries().map((entry) => entry.path)).toEqual(['B/2026-07-02.md']);
+  });
+
+  it('re-reads carried entries when a source changes how it resolves dates', async () => {
+    const note = {
+      path: 'Journal/Ext/note.md',
+      name: 'note.md',
+      frontmatter: { date: '2026-07-01', when: '2026-08-02' },
+      content: '# n',
+    };
+    const unrelated = { path: 'Other/x.md', name: 'x.md', frontmatter: {}, content: '# x' };
+    let releaseRead: (() => void) | undefined;
+    let blocked = false;
+    const app = makeApp([note, unrelated]);
+    app.vault.cachedRead = async (file: any) => {
+      // Only the first read blocks; the retry has to be able to finish.
+      if (file === note && !blocked) {
+        blocked = true;
+        await new Promise<void>((resolve) => { releaseRead = resolve; });
+      }
+      return file.content;
+    };
+    const index = new JournalIndex(app, () => undefined);
+    // The candidate set never changes; only the field the source reads the date
+    // from does, so reusing a carried entry would keep the old date.
+    // A nested folder, so the source is not deduplicated against the daily one.
+    const sources = [{ id: 'x', path: 'Journal/Ext', type: 'external' as const, dateField: 'date' }];
+    const settings = { dailyFolder: 'Journal', journalSources: sources };
+
+    const rebuilding = index.refresh(settings);
+    await vi.waitFor(() => expect(releaseRead).toBeTypeOf('function'));
+    sources[0].dateField = 'when';
+    releaseRead?.();
+    index.removeFile(unrelated.path);
+    await rebuilding;
+
+    expect(index.getEntries().map((entry) => entry.date)).toEqual(['2026-08-02']);
+  });
+
   it('matches the longest source prefix so a nested source wins over its ancestor', async () => {
     const files = [
       { path: 'Journal/2026-07-18.md', name: '2026-07-18.md', frontmatter: {}, content: '# outer' },

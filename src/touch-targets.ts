@@ -27,7 +27,8 @@ export type BindOpenOnPointerOptions = {
    * pointer and keyboard paths never both fire for one interaction.
    */
   keyboard?: boolean;
-  onOpen: (event: Event) => void;
+  /** For delayed taps, target is the original press, even on a window release. */
+  onOpen: (event: Event, target: EventTarget | null) => void;
 };
 
 /** Enter/Space activation keys for a `role="button"` host. */
@@ -35,80 +36,74 @@ const KEYBOARD_ACTIVATION_KEYS = ['Enter', ' ', 'Spacebar'];
 
 /**
  * Desktop opens on pointerdown so the first click after sidebar focus loss is
- * not absorbed by Obsidian's leaf activation. Coarse pointers wait for release
- * and cancel when movement exceeds the tap threshold.
+ * not absorbed by leaf activation. A touch belongs to the accepted press until
+ * it ends. Keyboard activation and rejected presses cannot change its target.
+ * Cancel on repaint, dispose the entire binding on mode change or teardown.
  */
-export function bindOpenOnPointer(
-  element: { addEventListener: (type: string, listener: (event: PointerEvent) => void, options?: AddEventListenerOptions) => void },
-  options: BindOpenOnPointerOptions,
-): void {
+export function bindOpenOnPointer(element: HTMLElement, options: BindOpenOnPointerOptions) {
   const shouldOpen = options.shouldOpen ?? (() => true);
-  const { onOpen } = options;
+  const host = element.ownerDocument.defaultView!;
+  let gesture: { id: number; x: number; y: number; attached: boolean; target: Node } | null = null;
 
-  if (options.keyboard) {
-    element.addEventListener('keydown', (event) => {
-      if (!KEYBOARD_ACTIVATION_KEYS.includes((event as unknown as KeyboardEvent).key)) return;
-      if (!shouldOpen(event.target)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onOpen(event);
-    });
-  }
-
-  if (options.coarsePointer) {
-    let gesture: { pointerId: number; startX: number; startY: number; canceled: boolean } | null = null;
-    const eventTarget = typeof window !== 'undefined' ? window : element as unknown as Window;
-    const cleanup = () => {
-      eventTarget.removeEventListener('pointermove', onMove);
-      eventTarget.removeEventListener('pointerup', onUp);
-      eventTarget.removeEventListener('pointercancel', onCancel);
-      gesture = null;
-    };
-    const onMove = (event: Event) => {
-      const pointer = event as PointerEvent;
-      if (!gesture || pointer.pointerId !== gesture.pointerId) return;
-      if (!isCalendarTapGesture(gesture.startX, gesture.startY, pointer.clientX, pointer.clientY)) {
-        gesture.canceled = true;
-      }
-    };
-    const onUp = (event: Event) => {
-      const pointer = event as PointerEvent;
-      if (!gesture || pointer.pointerId !== gesture.pointerId) return;
-      const tap = !gesture.canceled
-        && isCalendarTapGesture(gesture.startX, gesture.startY, pointer.clientX, pointer.clientY);
-      cleanup();
-      if (!tap) return;
-      pointer.preventDefault();
-      pointer.stopPropagation();
-      onOpen(pointer);
-    };
-    const onCancel = (event: Event) => {
-      const pointer = event as PointerEvent;
-      if (!gesture || pointer.pointerId !== gesture.pointerId) return;
-      cleanup();
-    };
-    element.addEventListener('pointerdown', (event) => {
-      if (!shouldOpen(event.target)) return;
-      if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
-      cleanup();
-      gesture = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        canceled: false,
-      };
-      eventTarget.addEventListener('pointermove', onMove, { passive: true });
-      eventTarget.addEventListener('pointerup', onUp, { passive: false });
-      eventTarget.addEventListener('pointercancel', onCancel, { passive: true });
-    });
-    return;
-  }
-
-  element.addEventListener('pointerdown', (event) => {
-    if (!shouldOpen(event.target)) return;
+  const onKey = (event: KeyboardEvent) => {
+    if (!KEYBOARD_ACTIVATION_KEYS.includes(event.key) || !shouldOpen(event.target)) return;
+    event.preventDefault();
     event.stopPropagation();
-    onOpen(event);
-  });
+    options.onOpen(event, event.target);
+  };
+  const cancel = () => {
+    if (!gesture) return;
+    gesture = null;
+    host.removeEventListener('pointermove', onMove);
+    host.removeEventListener('pointerup', onUp);
+    host.removeEventListener('pointercancel', onCancel);
+    host.removeEventListener('blur', cancel);
+  };
+  const isTap = (event: PointerEvent) => gesture
+    && (!gesture.attached || element.isConnected)
+    && element.contains(gesture.target)
+    && isCalendarTapGesture(gesture.x, gesture.y, event.clientX, event.clientY);
+  const onMove = (event: PointerEvent) => {
+    if (gesture && gesture.id === event.pointerId && !isTap(event)) cancel();
+  };
+  const onUp = (event: PointerEvent) => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const target = gesture.target;
+    const tap = isTap(event);
+    cancel();
+    if (!tap) return;
+    event.preventDefault();
+    event.stopPropagation();
+    options.onOpen(event, target);
+  };
+  const onCancel = (event: PointerEvent) => {
+    if (gesture && gesture.id === event.pointerId) cancel();
+  };
+  const onDown = (event: PointerEvent) => {
+    if (options.coarsePointer && (event.isPrimary === false || (event.button !== undefined && event.button !== 0))) return;
+    if (!shouldOpen(event.target)) return;
+    if (!options.coarsePointer) {
+      event.stopPropagation();
+      options.onOpen(event, event.target);
+      return;
+    }
+    cancel();
+    gesture = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      attached: element.isConnected, target: event.target as Node,
+    };
+    host.addEventListener('pointermove', onMove, { passive: true });
+    host.addEventListener('pointerup', onUp, { passive: false });
+    host.addEventListener('pointercancel', onCancel, { passive: true });
+    host.addEventListener('blur', cancel);
+  };
+  if (options.keyboard) element.addEventListener('keydown', onKey);
+  element.addEventListener('pointerdown', onDown);
+  return Object.assign(() => {
+    cancel();
+    element.removeEventListener('pointerdown', onDown);
+    if (options.keyboard) element.removeEventListener('keydown', onKey);
+  }, { cancel });
 }
 
 /** A coarse-pointer release is a tap only when it stayed within this radius. */
@@ -119,9 +114,18 @@ export function isCalendarTapGesture(
   endY: unknown,
   threshold = CALENDAR_POINTER_MOVE_THRESHOLD,
 ): boolean {
-  const values = [startX, startY, endX, endY, threshold].map(Number);
-  if (!values.every(Number.isFinite) || values[4] < 0) return false;
-  return Math.hypot(values[2] - values[0], values[3] - values[1]) <= values[4];
+  // This runs on every pointermove of a touch gesture. Coercing the four
+  // coordinates and the threshold individually avoids the five-element array
+  // and its `map` the previous version allocated per event.
+  const fromX = Number(startX);
+  const fromY = Number(startY);
+  const toX = Number(endX);
+  const toY = Number(endY);
+  const limit = Number(threshold);
+  if (!Number.isFinite(fromX) || !Number.isFinite(fromY)
+    || !Number.isFinite(toX) || !Number.isFinite(toY)
+    || !Number.isFinite(limit) || limit < 0) return false;
+  return Math.hypot(toX - fromX, toY - fromY) <= limit;
 }
 
 export function calendarCellTouchRouting(coarsePointer: boolean, phoneLayout = coarsePointer): CalendarCellTouchRouting {

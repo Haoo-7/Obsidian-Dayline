@@ -73,6 +73,9 @@ export class JournalSourceSettingsEditor {
     this.dirty = false;
     this.error = null;
     this.saved = false;
+    // Force the next `updateState()` to redo the work it would otherwise skip.
+    this.lastDisabledKey = null;
+    this.lastPreviewKey = null;
   }
 
   label(key, values = {}) { return t(this.plugin.settings, key, values); }
@@ -144,6 +147,10 @@ export class JournalSourceSettingsEditor {
 
   renderFields() {
     this.fields.empty();
+    // Every node below is new, so the state `updateState()` already applied to
+    // the previous nodes no longer holds.
+    this.lastDisabledKey = null;
+    this.lastPreviewKey = null;
     const config = resolveDailyNoteConfig(this.plugin.app, this.draftSettings());
     const daily = this.fields.createDiv({ cls: 'dayline-source-daily-fields' });
     daily.hidden = this.followDailyNotes;
@@ -301,14 +308,25 @@ export class JournalSourceSettingsEditor {
   updateState() {
     if (!this.root) return;
     this.root.setAttribute('aria-busy', String(Boolean(this.busy)));
-    for (const input of this.fields.querySelectorAll('input, select, textarea, button')) {
-      input.disabled = Boolean(this.busy) || (this.followDailyNotes && Boolean(input.closest('.dayline-source-daily-fields')));
+    // Every input listener calls this, so it runs per keystroke. Walking the
+    // whole editor to rewrite `disabled`, and re-resolving the preview path,
+    // only matter when the state they depend on actually changed.
+    const disabledKey = `${Boolean(this.busy)}|${Boolean(this.followDailyNotes)}`;
+    if (disabledKey !== this.lastDisabledKey) {
+      this.lastDisabledKey = disabledKey;
+      for (const input of this.fields.querySelectorAll('input, select, textarea, button')) {
+        input.disabled = Boolean(this.busy) || (this.followDailyNotes && Boolean(input.closest('.dayline-source-daily-fields')));
+      }
     }
-    try {
-      const target = resolveDailyNoteTarget(this.plugin.app, this.draftSettings(), getTodayDate());
-      this.preview.textContent = this.label('sourceDailyPreview', { path: target.path });
-    } catch (error) {
-      this.preview.textContent = this.label(error.message);
+    const previewKey = `${this.followDailyNotes}|${this.dailyFolder}|${this.dailyNoteFormat}`;
+    if (previewKey !== this.lastPreviewKey) {
+      this.lastPreviewKey = previewKey;
+      try {
+        const target = resolveDailyNoteTarget(this.plugin.app, this.draftSettings(), getTodayDate());
+        this.preview.textContent = this.label('sourceDailyPreview', { path: target.path });
+      } catch (error) {
+        this.preview.textContent = this.label(error.message);
+      }
     }
     this.applyButton.disabled = Boolean(this.busy) || (!this.dirty && !this.refreshNeeded);
     this.resetButton.disabled = Boolean(this.busy) || !this.dirty;

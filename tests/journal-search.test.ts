@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { buildJournalSearchText, normalizeJournalText, parseJournalTags } from '../src/journal-search';
 
 describe('journal search and tags', () => {
+  it('collapses mixed runs across ordinary spaces, line breaks and compatibility spaces', () => {
+    const body = ' A b \t \n C\u00a0D\u3000\u3000Ｅ\r\nf\u2028g  ';
+    expect(normalizeJournalText(body)).toBe('a b c d e f g');
+  });
+
   it('normalizes Unicode compatibility forms, case, and whitespace', () => {
     expect(normalizeJournalText('  ＡＢＣ\n  Café  ')).toBe('abc café');
   });

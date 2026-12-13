@@ -16,6 +16,18 @@ export const AUDIO_ARTWORK_MAX_BYTES = 8 * 1024 * 1024;
  */
 export const MEDIA_DEFERRED_REVOKE_LIMIT = 256;
 
+/**
+ * Audio artwork is only ever consumed to mint one blob URL, yet a cached
+ * `MediaMetadata` carried up to `AUDIO_ARTWORK_MAX_BYTES` of it — 128 entries
+ * of an audio-heavy vault could retain about a gigabyte. The metadata cache
+ * therefore stores the record without its artwork, and the bytes live in this
+ * much smaller side cache that only the cover path reads.
+ */
+export const ARTWORK_CACHE_LIMIT = 8;
+
+/** Upper bound for the memo of successfully resolved attachment paths. */
+export const RESOLVED_PATH_LIMIT = 4096;
+
 const SAFE_ARTWORK_MIME_TYPES = new Set([
   'image/avif',
   'image/gif',
@@ -271,6 +283,9 @@ export class MediaService {
   private readonly metadataPending = new Map<string, Promise<MediaMetadata | null>>();
   private readonly coverCache = new Map<string, CoverResult | null>();
   private readonly coverPending = new Map<string, Promise<CoverResult | null>>();
+  /** Link resolution memo for `key()`; cleared whenever a cache is invalidated. */
+  private readonly resolvedPaths = new Map<string, string>();
+  private readonly artworkCache = new Map<string, NonNullable<MediaMetadata['artwork']>>();
   /** Blob URLs evicted from the LRU that a mounted view node may still show. */
   private readonly deferredCoverUrls = new Set<string>();
   private disposed = false;
@@ -302,12 +317,50 @@ export class MediaService {
 
   private resolvedPath(attachment: MediaAttachment): string {
     if (attachment.external) return '';
-    const file = this.resolveFile(attachment);
-    return typeof file?.path === 'string' ? file.path : '';
+    const memoKey = `${attachment.sourcePath}\u0000${attachment.normalizedLink}`;
+    const memoized = this.resolvedPaths.get(memoKey);
+    if (memoized !== undefined) return memoized;
+    // Only the metadata cache's answer is remembered. The vault path fallback
+    // can name a different file that happens to share the link's name, and
+    // Obsidian replaces it with the real target once the note is parsed — a
+    // remembered fallback would keep painting the wrong image until something
+    // explicitly invalidated this service. A remembered miss is dropped for the
+    // same reason: the note may simply not be parsed yet.
+    const target = this.app.metadataCache?.getFirstLinkpathDest?.(attachment.normalizedLink, attachment.sourcePath);
+    const resolved = typeof target?.path === 'string' ? target.path : '';
+    if (resolved) {
+      if (this.resolvedPaths.size >= RESOLVED_PATH_LIMIT) this.resolvedPaths.clear();
+      this.resolvedPaths.set(memoKey, resolved);
+      return resolved;
+    }
+    const fallback = this.app.vault?.getAbstractFileByPath?.(attachment.normalizedLink) || null;
+    return typeof fallback?.path === 'string' ? fallback.path : '';
+  }
+
+  /**
+   * Forget every memoized link resolution. Link targets change when Obsidian
+   * re-parses a note, which is not always a change to the note's own media, so
+   * the metadata handler calls this for any Markdown change.
+   */
+  invalidateResolvedPaths(): void {
+    this.resolvedPaths.clear();
   }
 
   private key(attachment: MediaAttachment): string {
     return `${attachment.sourcePath}\u0000${attachment.normalizedLink}\u0000${this.resolvedPath(attachment)}`;
+  }
+
+  /**
+   * Read a cached value and mark it most-recently-used. Without the promotion
+   * the caches evicted in insertion order, so scrolling back to the top of a
+   * long timeline re-decoded every video and audio cover it had already built.
+   */
+  private read<K, V>(map: Map<K, V>, key: K): V | undefined {
+    if (!map.has(key)) return undefined;
+    const value = map.get(key) as V;
+    map.delete(key);
+    map.set(key, value);
+    return value;
   }
 
   private touch<K, V>(map: Map<K, V>, key: K, value: V, limit: number, onEvict?: (value: V) => void): void {
@@ -347,7 +400,7 @@ export class MediaService {
     if (this.disposed || attachment.kind === 'unknown' || (attachment.external && attachment.kind !== 'image')) return null;
     if (attachment.kind !== 'image' && this.route('mediaMetadata') === 'disabled') return null;
     const key = this.key(attachment);
-    const cached = this.metadataCache.get(key);
+    const cached = this.read(this.metadataCache, key);
     if (cached !== undefined) return cached;
     const pending = this.metadataPending.get(key);
     if (pending) return pending;
@@ -358,7 +411,29 @@ export class MediaService {
     this.metadataPending.set(key, promise);
     try {
       const value = await promise;
-      if (this.metadataPending.get(key) === promise) this.touch(this.metadataCache, key, value, METADATA_CACHE_LIMIT);
+      if (this.metadataPending.get(key) === promise) {
+        const artwork = value?.artwork;
+        if (artwork) {
+          this.artworkCache.delete(key);
+          this.artworkCache.set(key, artwork);
+          while (this.artworkCache.size > ARTWORK_CACHE_LIMIT) {
+            const oldest = this.artworkCache.keys().next().value;
+            if (oldest === undefined) break;
+            this.artworkCache.delete(oldest);
+          }
+        }
+        // The caller still receives the full record; only the long-lived cache
+        // entry drops the bytes. `hadArtwork` records that they existed, so a
+        // later miss in the small artwork cache can tell "never had artwork"
+        // from "the bytes were evicted" and re-read instead of caching a
+        // cover-less result.
+        this.touch(
+          this.metadataCache,
+          key,
+          artwork ? { ...value, artwork: undefined, hadArtwork: true } : value,
+          METADATA_CACHE_LIMIT,
+        );
+      }
       return value;
     } finally {
       if (this.metadataPending.get(key) === promise) this.metadataPending.delete(key);
@@ -505,7 +580,7 @@ export class MediaService {
     if (this.disposed || attachment.kind === 'unknown' || (attachment.external && attachment.kind !== 'image')) return null;
     if (attachment.kind !== 'image' && this.route('mediaCover') === 'disabled') return null;
     const key = this.key(attachment);
-    const cached = this.coverCache.get(key);
+    const cached = this.read(this.coverCache, key);
     if (cached !== undefined) return cached;
     const pending = this.coverPending.get(key);
     if (pending) return pending;
@@ -559,16 +634,26 @@ export class MediaService {
         return converted?.url ? { url: converted.url, attachment } : null;
       }
       // First sighting of an ordinary photo: convert it once so the next launch
-      // (and the next scroll back to this card) has a small file to paint.
-      const preview = await this.previewCache?.generate?.(file);
+      // (and the next scroll back to this card) has a small file to paint. The
+      // store was just read above, so the generator must not read it again.
+      const preview = await this.previewCache?.generate?.(file, { skipRead: true });
       if (preview?.url) return { url: preview.url, attachment };
       const url = this.app.vault?.getResourcePath?.(file);
       return url ? { url, attachment } : null;
     }
     if (attachment.kind === 'audio') {
       if (this.route('audioArtwork') === 'disabled') return null;
-      const metadata = await this.getMetadata(attachment);
-      const artwork = sanitizeArtwork(metadata?.artwork);
+      const key = this.key(attachment);
+      let metadata = await this.getMetadata(attachment);
+      // A metadata cache hit carries no artwork; the side cache still has it.
+      let artwork = sanitizeArtwork(metadata?.artwork ?? this.artworkCache.get(key));
+      if (!artwork && metadata?.hadArtwork) {
+        // The bytes were evicted while the record stayed cached. Re-read once
+        // rather than treating this file as cover-less from now on.
+        this.metadataCache.delete(key);
+        metadata = await this.getMetadata(attachment);
+        artwork = sanitizeArtwork(metadata?.artwork ?? this.artworkCache.get(key));
+      }
       if (!artwork) return null;
       const artworkBuffer = artwork.data.buffer.slice(
         artwork.data.byteOffset,
@@ -662,8 +747,11 @@ export class MediaService {
   async loadFirstCover(media: MediaAttachment[], explicit?: MediaAttachment): Promise<CoverResult | null> {
     const candidates = media.filter((item) => item?.kind !== 'unknown');
     const validExplicit = explicit?.kind === 'unknown' ? undefined : explicit;
+    // The explicit cover's key was recomputed inside the filter for every
+    // candidate, doubling the link resolutions for the whole list.
+    const explicitKey = validExplicit ? this.key(validExplicit) : null;
     const ordered = validExplicit
-      ? [validExplicit, ...candidates.filter((item) => this.key(item) !== this.key(validExplicit))]
+      ? [validExplicit, ...candidates.filter((item) => this.key(item) !== explicitKey)]
       : candidates;
     for (const attachment of ordered) {
       try {
@@ -678,6 +766,16 @@ export class MediaService {
 
   invalidate(path?: string): void {
     this.previewCache?.invalidate?.(path);
+    this.resolvedPaths.clear();
+    // Only this file's artwork is stale; dropping every entry would evict the
+    // bytes of unrelated tracks that are still cached.
+    if (path) {
+      for (const key of this.artworkCache.keys()) {
+        if (this.cacheKeyMatchesPath(key, path)) this.artworkCache.delete(key);
+      }
+    } else {
+      this.artworkCache.clear();
+    }
     if (!path) {
       this.clearMap(this.coverCache);
       this.revokeDeferredCovers();
@@ -698,9 +796,17 @@ export class MediaService {
   }
 
   private cacheKeyMatchesPath(key: string, path: string): boolean {
-    const parts = key.split('\u0000');
-    if (parts.length < 2) return key === path;
-    return parts[0] === path || parts[1] === path || parts[2] === path;
+    // The key is `sourcePath \0 normalizedLink \0 resolvedPath`; scanning it
+    // avoids the array `split` allocated for every key on every file change.
+    let start = 0;
+    while (start <= key.length) {
+      let end = key.indexOf('\u0000', start);
+      if (end < 0) end = key.length;
+      if (key.slice(start, end) === path) return true;
+      if (end >= key.length) break;
+      start = end + 1;
+    }
+    return false;
   }
 
   private revokeCoverResult(value: CoverResult | null | undefined): void {
@@ -746,6 +852,8 @@ export class MediaService {
     this.metadataCache.clear();
     this.coverPending.clear();
     this.metadataPending.clear();
+    this.resolvedPaths.clear();
+    this.artworkCache.clear();
   }
 }
 

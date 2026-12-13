@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateJournalPeriods, buildRecentMoodTrend, calculateJournalStats } from '../src/journal-stats';
+import { aggregateJournalPeriods, buildRecentMoodTrend, calculateJournalStats, calculateJournalStreakSummary } from '../src/journal-stats';
 import type { JournalEntry } from '../src/types';
 
 function entry(date: string, score?: -2 | -1 | 0 | 1 | 2): JournalEntry {
@@ -12,6 +12,26 @@ function entry(date: string, score?: -2 | -1 | 0 | 1 | 2): JournalEntry {
 }
 
 describe('journal stats', () => {
+  it('stops the current streak at today or yesterday while retaining longer future runs', () => {
+    const now = new Date('2024-03-01T12:00:00Z');
+    const entries = ['2024-03-03', '2024-02-29', '2024-03-02', '2024-02-28', '2024-02-29', '2024-03-04']
+      .map(date => entry(date));
+    const summary = () => calculateJournalStreakSummary(entries, now, { weatherTimezone: 'UTC' });
+    expect(summary()).toMatchObject({ currentStreak: 2, longestStreak: 3, monthRecordedDays: 0 });
+    entries.push(entry('2024-03-01'));
+    expect(summary()).toMatchObject({ currentStreak: 3, longestStreak: 6, monthRecordedDays: 1 });
+  });
+
+  it('selects the latest mood by timestamp, then path, then stable input order', () => {
+    const date = '2026-01-01';
+    const items = [entry(date, 1), entry(date, 0), entry(date, 2), entry(date, -1)];
+    items[0].path = items[2].path = 'b.md';
+    items[1].path = 'a.md';
+    items[3].path = 'c.md';
+    items[3].mood!.updatedAt = '2025-12-31';
+    expect(buildRecentMoodTrend(items, new Date(2026, 0, 1, 12), 1)).toEqual([{ date, score: 2 }]);
+  });
+
   it('calculates current and longest streaks and mood distribution', () => {
     const stats = calculateJournalStats([
       entry('2026-07-15', 1), entry('2026-07-16', 2), entry('2026-07-18', -1),

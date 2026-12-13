@@ -1748,7 +1748,11 @@ input.cal-wt-value:focus-visible {
 .journal-stat-label-trend-row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .journal-stat-label-trend-row span:last-child { flex: 0 0 auto; color: var(--text-faint); }
 .journal-timeline-list { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; gap: 8px; }
-.journal-timeline-entry { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; gap: 10px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--background-modifier-border); border-radius: 0; cursor: pointer; background: transparent; transition: background-color 120ms ease; }
+/* "Show more" grows the list without bound, and every card is a live grid item.
+   `content-visibility` lets the browser skip layout and paint for the cards that
+   are off screen, which is what keeps a long timeline cheap to scroll; the
+   intrinsic size keeps the scrollbar stable while a card is still unrendered. */
+.journal-timeline-entry { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; gap: 10px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--background-modifier-border); border-radius: 0; cursor: pointer; background: transparent; transition: background-color 120ms ease; content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .journal-timeline-entry.has-thumbnail { grid-template-columns: 30px minmax(0, 1fr) 88px; }
 /* Adjacent cards sharing a journal date form one day group: the earlier card
    drops its separator, and the view omits the repeated weekday/day glyph on

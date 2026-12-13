@@ -9,12 +9,10 @@ function normalizedPath(value: unknown): string {
   return typeof value === 'string' ? normalizeVaultPath(value.trim()) : '';
 }
 
-function attachmentPaths(attachment: MediaAttachment): Set<string> {
-  return new Set([
-    normalizedPath(attachment.normalizedLink),
-    normalizedPath(attachment.link),
-    normalizedPath(normalizeMediaLink(attachment.link)),
-  ].filter(Boolean));
+function attachmentMatchesPath(attachment: MediaAttachment, normalizedFilePath: string): boolean {
+  return normalizedPath(attachment.normalizedLink) === normalizedFilePath
+    || normalizedPath(attachment.link) === normalizedFilePath
+    || normalizedPath(normalizeMediaLink(attachment.link)) === normalizedFilePath;
 }
 
 /**
@@ -33,6 +31,26 @@ export function cachedMonthsReferencingMedia(
   const normalizedFilePath = normalizedPath(filePath);
   if (!normalizedFilePath) return affected;
 
+  // A media change walks every attachment of every cached month, and the same
+  // photo is usually referenced from one note only, but a rename or a repeated
+  // alias makes the same pair come up again. Resolving a link is a metadata
+  // lookup, so answer each pair once per call.
+  const resolutions = new Map<string, string>();
+  const resolveOnce = (attachment: MediaAttachment): string => {
+    const memoKey = `${attachment.sourcePath}\u0000${attachment.normalizedLink}`;
+    const memoized = resolutions.get(memoKey);
+    if (memoized !== undefined) return memoized;
+    let resolvedPath: string | undefined;
+    try {
+      resolvedPath = resolveAttachment(attachment);
+    } catch {
+      // A stale metadata cache is equivalent to an unresolved attachment.
+    }
+    const normalized = normalizedPath(resolvedPath);
+    resolutions.set(memoKey, normalized);
+    return normalized;
+  };
+
   for (const [monthKey, days] of monthCache) {
     let unresolvedLocalMedia = false;
     for (const summary of days.values()) {
@@ -42,19 +60,13 @@ export function cachedMonthsReferencingMedia(
 
         // Keep direct path matches independent of metadata-cache resolution so
         // deleted or renamed files can still invalidate their old cache entry.
-        if (attachmentPaths(attachment).has(normalizedFilePath)) {
+        if (attachmentMatchesPath(attachment, normalizedFilePath)) {
           affected.add(monthKey);
           unresolvedLocalMedia = false;
           break;
         }
 
-        let resolvedPath: string | undefined;
-        try {
-          resolvedPath = resolveAttachment(attachment);
-        } catch {
-          // A stale metadata cache is equivalent to an unresolved attachment.
-        }
-        const normalizedResolvedPath = normalizedPath(resolvedPath);
+        const normalizedResolvedPath = resolveOnce(attachment);
         if (normalizedResolvedPath === normalizedFilePath) {
           affected.add(monthKey);
           unresolvedLocalMedia = false;

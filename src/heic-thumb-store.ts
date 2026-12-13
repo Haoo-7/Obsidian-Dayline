@@ -73,14 +73,25 @@ export function isUnderCacheDir(path: unknown, dir: unknown): boolean {
  * FNV-1a 64-bit over the vault-relative path. The index entry records the real
  * path and lookups verify it, so a hash collision degrades to a cache miss
  * rather than showing the wrong image.
+ *
+ * The digest is memoized: BigInt arithmetic allocates per character, and the
+ * same path is hashed on every read, write, freshness check and forget.
  */
+const SOURCE_KEYS = new Map<string, string>();
+const SOURCE_KEY_LIMIT = 8192;
+
 export function sourceKey(path: string): string {
+  const cached = SOURCE_KEYS.get(path);
+  if (cached !== undefined) return cached;
   let hash = 0xcbf29ce484222325n;
   for (let index = 0; index < path.length; index++) {
     hash ^= BigInt(path.charCodeAt(index));
     hash = BigInt.asUintN(64, hash * 0x100000001b3n);
   }
-  return hash.toString(16).padStart(16, '0');
+  const key = hash.toString(16).padStart(16, '0');
+  if (SOURCE_KEYS.size >= SOURCE_KEY_LIMIT) SOURCE_KEYS.clear();
+  SOURCE_KEYS.set(path, key);
+  return key;
 }
 
 function emptyIndex(): HeicThumbIndex {
@@ -544,10 +555,14 @@ export class HeicThumbStore {
     let totalBytes = entries.reduce((sum, [, entry]) => sum + (Number(entry.bytes) || 0), 0);
     if (entries.length <= HEIC_THUMB_CACHE_MAX_ENTRIES && totalBytes <= HEIC_THUMB_CACHE_MAX_BYTES) return;
     const oldestFirst = entries.sort((a, b) => a[1].createdAt - b[1].createdAt);
+    // Counting the remaining entries with `Object.keys` inside the loop made
+    // evicting K entries cost K x N key arrays; a running counter is enough
+    // because every iteration removes exactly one entry.
+    let count = entries.length;
     for (const [key, entry] of oldestFirst) {
-      const count = Object.keys(index.entries).length;
       if (count <= HEIC_THUMB_CACHE_MAX_ENTRIES && totalBytes <= HEIC_THUMB_CACHE_MAX_BYTES) break;
       delete index.entries[key];
+      count -= 1;
       totalBytes -= Number(entry.bytes) || 0;
       void this.removeThumb(entry);
     }

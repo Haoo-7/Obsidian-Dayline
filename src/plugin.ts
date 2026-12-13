@@ -256,7 +256,10 @@ class DaylinePlugin extends Plugin {
       // devices receive thumbnails without waiting for a desktop calendar visit.
       void this._desktopJournalIndexStartup.then(() => this._scheduleHeicThumbPrewarm()).catch(() => undefined);
     }
+    // Registered with Obsidian so the interval is torn down with the plugin
+    // rather than outliving it.
     this._reminderTimer = window.setInterval(() => this._maybeRemind(), 60 * 1000);
+    this.registerInterval(this._reminderTimer);
 
     // Initialize shared WeatherService (singleton across all calendar views)
     this.weatherService = new WeatherService(this);
@@ -470,6 +473,9 @@ class DaylinePlugin extends Plugin {
       registerEvent: (eventRef) => this.registerEvent(eventRef),
       journalIndex: this.journalIndex,
       getSettings: () => this.settings,
+      // Re-parsing a note can move a link's target without changing the note's
+      // own media, so every Markdown change drops the memoized resolutions.
+      onAnyChange: () => this.mediaService?.invalidateResolvedPaths?.(),
       onError: (error, file) => console.warn('[Dayline] Journal metadata refresh failed:', file?.path, error?.message || error),
     });
   }
@@ -1396,10 +1402,21 @@ class DaylinePlugin extends Plugin {
    * it ignore the value; the onboarding tour needs it to close the picker when
    * the tour moves on, because a modal belongs to its opener, not to the DOM.
    */
+  /**
+   * One indexed entry by vault path. The index keeps a path map, so this is a
+   * hash lookup rather than a scan of every note; hosts and test doubles that
+   * only expose `getEntries()` still work.
+   */
+  _indexedEntry(path) {
+    const index = this.journalIndex;
+    if (typeof index?.getEntry === 'function') return index.getEntry(path);
+    return index?.getEntries?.().find((item) => item.path === path);
+  }
+
   async openMoodPicker(path, options = {}) {
     if (this._warnIfMoodStoreReadOnly()) return null;
     if (path && options.ensureFile !== false) await this._ensureMoodJournalFile(path);
-    const entry = this.journalIndex.getEntries().find((item) => item.path === path);
+    const entry = this._indexedEntry(path);
     const modal = new MoodPickerModal(this.app, {
       filePath: path,
       // The index already knows the note's date. Without it the picker read the
@@ -1413,7 +1430,7 @@ class DaylinePlugin extends Plugin {
       allowDateSelection: options.allowDateSelection === true,
       onDateChange: async (date) => {
         const nextPath = this.getDailyNoteTarget(date).path;
-        const nextEntry = this.journalIndex.getEntries().find((item) => item.path === nextPath);
+        const nextEntry = this._indexedEntry(nextPath);
         return {
           filePath: nextPath,
           initial: this.moodStore.get(nextPath) || nextEntry?.mood,
@@ -1450,10 +1467,12 @@ class DaylinePlugin extends Plugin {
     const label = t(this.settings, 'deleteMoodConfirm');
     if (typeof window !== 'undefined' && !window.confirm(`${label}\n${path}`)) return false;
     try {
-      const visibleMood = this.journalIndex.getEntries().find((entry) => entry.path === path)?.mood;
+      const visibleMood = this._indexedEntry(path)?.mood;
       const deleted = await this.moodStore.deleteRecord(path, true, visibleMood);
       if (!deleted) return false;
-      await this.journalIndex.refresh(this.settings);
+      // One note changed, so re-read one note. A full index rebuild here made
+      // deleting a single mood re-read every journal file in the vault.
+      await this.journalIndex.refreshFile(path, this.settings);
       new Notice(t(this.settings, 'moodDeleted'));
       return true;
     } catch (error) {
@@ -1485,6 +1504,8 @@ class DaylinePlugin extends Plugin {
 
   _maybeRemind() {
     if (!this.settings.reminderEnabled) return;
+    // A hidden window cannot show a notice, and the scan below is O(vault).
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const now = new Date();
     const date = _daylineDate(this.settings, now);
     // The interval is throttled in the background, so it can land well after the
@@ -1505,7 +1526,10 @@ class DaylinePlugin extends Plugin {
    */
   _hasJournalEntryForDate(date) {
     if (this.journalIndex?.isReady && typeof this.journalIndex.getEntries === 'function') {
-      if (this.journalIndex.getEntries().some((entry) => entry.date === date)) return true;
+      // The sorted snapshot makes a one-day range a binary search rather than a
+      // scan of every note, and this runs once a minute all day.
+      const inRange = this.journalIndex.getEntriesInDateRange?.(date, date);
+      if (inRange ? inRange.length > 0 : this.journalIndex.getEntries().some((entry) => entry.date === date)) return true;
     }
     const path = resolveDailyNotePath(this.app, this.settings, date);
     return Boolean(path && this.app?.vault?.getAbstractFileByPath?.(path));
@@ -1756,7 +1780,12 @@ class DaylinePlugin extends Plugin {
       this.heicThumbStore?.invalidateIndex?.();
       this.mediaService?.invalidate?.();
       for (const viewType of DAYLINE_VIEW_TYPES) {
-        for (const leaf of this.app.workspace.getLeavesOfType(viewType)) leaf.view?.render?.();
+        for (const { view } of this.app.workspace.getLeavesOfType(viewType)) {
+          // A synced HEIC may supersede a successfully loaded fallback JPG.
+          // Calendar needs its normal repaint, since the cache file isn't a journal attachment.
+          if (viewType === JOURNAL_TIMELINE_VIEW) view?._onMediaChanged?.(file);
+          else view?.render?.();
+        }
       }
     }, HEIC_THUMB_REFRESH_DELAY_MS);
   }
@@ -2591,6 +2620,11 @@ class CalendarView extends ItemView {
     this._otdProvider?.closeModal?.();
     this._clearMidnightRefresh();
     this._cancelScheduledRender();
+    // A coarse-pointer gesture still holding window listeners must not outlive
+    // the view that started it.
+    this._gridGestureRelease?.();
+    this._gridGestureRelease = null;
+    this._gridCells?.clear();
     window.clearTimeout(this._refreshTimer);
     window.clearTimeout(this._exifNoteTimer);
     this.plugin._endExifHover();
@@ -2760,7 +2794,9 @@ class CalendarView extends ItemView {
     }
     if (!displayAffected) return;
     await this.buildMonthCache(this.displayMonth);
-    this.render();
+    // Coalesce: a sync burst delivers one event per changed note, and each one
+    // used to tear down and rebuild the whole grid.
+    this._scheduleRender();
   }
 
   /* ----- Public refresh (called from plugin and index updates) ----- */
@@ -2772,15 +2808,31 @@ class CalendarView extends ItemView {
     this._otdDotCache = null;
     await this.buildMonthCache(this.displayMonth);
     this.render();
-    // Rebuild the past-year index the header button's badge reads
+    // Rebuild the past-year index the header button's badge reads. Only the
+    // badge changes, so patch that one button instead of tearing down and
+    // rebuilding the whole month grid a second time.
     if (this._otdProvider && shouldShowHeaderOnThisDayEntry(this.plugin.settings)) {
       this._otdProvider.ensureDateIndex().then(() => {
         this._otdDotCache = this._otdProvider.dateIndexSnapshot;
-        this.render();
+        this._syncOnThisDayHeaderBadge();
       }).catch((error) => {
         console.warn('[Dayline] On This Day index refresh failed:', error?.message || error);
         new Notice(t(this.plugin.settings, 'onThisDayLoadFailed', { error: error?.message || error }));
       });
+    }
+  }
+
+  /** Add or drop the header badge in place once the past-year index resolves. */
+  _syncOnThisDayHeaderBadge() {
+    const btn = this.contentEl?.querySelector?.('.cal-otd-header-button');
+    if (!btn) return;
+    const dateStr = this._onThisDayTargetDate();
+    const existing = btn.querySelector('.cal-otd-header-badge');
+    const wanted = Boolean(this._otdDotCache?.has(dateStr.slice(5)));
+    if (wanted && !existing) {
+      btn.createDiv({ cls: 'cal-otd-header-badge', attr: { 'aria-hidden': 'true' } });
+    } else if (!wanted && existing) {
+      existing.remove();
     }
   }
 
@@ -2813,10 +2865,26 @@ class CalendarView extends ItemView {
 
     const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
     const map = new Map();
+    // Probing a cached snapshot resolves a daily-note path and reads the vault,
+    // and a month build asks about the same dates repeatedly. Answer each
+    // (date, path) pair once per build.
+    const probes = new Map();
+    const hasSnapshot = (dateStr, path) => {
+      const probeKey = `${dateStr}\u0000${path ?? ''}`;
+      let value = probes.get(probeKey);
+      if (value === undefined) {
+        value = Boolean(this.weather?.hasCachedSnapshot?.(dateStr, path));
+        probes.set(probeKey, value);
+      }
+      return value;
+    };
     const cachedWeatherDates = Object.keys(this.plugin.weatherCache || {})
-      .filter((dateStr) => dateStr.startsWith(prefix) && this.weather?.hasCachedSnapshot?.(dateStr));
+      .filter((dateStr) => dateStr.startsWith(prefix) && hasSnapshot(dateStr, undefined));
+    // The index keeps its entries sorted by date, so the month's slice is a
+    // contiguous range; filtering every note in the vault per month was O(N).
     const recordSummaries = aggregateCalendarDays(
-      (this.plugin.journalIndex?.getEntries?.() || []).filter((entry) => entry.date.startsWith(prefix)),
+      this.plugin.journalIndex?.getEntriesInDateRange?.(`${prefix}-01`, `${prefix}-31`)
+        ?? (this.plugin.journalIndex?.getEntries?.() || []).filter((entry) => entry.date.startsWith(prefix)),
     );
     const summaries = withWeatherOnlyDays(recordSummaries, cachedWeatherDates,
       (date) => resolveDailyNotePath(this.app, this.plugin.settings, date));
@@ -2832,7 +2900,7 @@ class CalendarView extends ItemView {
           summary.cover = summary.media[0];
         }
       }
-      if (summary.entries?.some((entry) => this.weather?.hasCachedSnapshot?.(dateStr, entry.path))) {
+      if (summary.entries?.some((entry) => hasSnapshot(dateStr, entry.path))) {
         summary.hasWeather = true;
       }
       map.set(dateStr, summary);
@@ -2846,14 +2914,17 @@ class CalendarView extends ItemView {
     if (this.closed) return;
     // Capture at repaint time, not when an async navigation started.
     const active = this.contentEl.ownerDocument.activeElement;
+    const focusedCell = this.contentEl.contains(active) ? active?.closest?.('.cal-day') : null;
     const focusKey = this.contentEl.contains(active)
-      ? active?.getAttribute('data-calendar-focus')
+      ? (focusedCell || active)?.getAttribute('data-calendar-focus')
       : null;
+    const nestedFocus = active?.matches?.('.cal-mood-button') ? '.cal-mood-button'
+      : active?.matches?.('.cal-day-bg') ? '.cal-day-bg[tabindex]' : null;
     const jumpYear = this.contentEl.querySelector('[data-calendar-focus="jump-year"]');
     const jumpMonth = this.contentEl.querySelector('[data-calendar-focus="jump-month"]');
     const jumpDraft = this._calendarJumpOpen && jumpYear && jumpMonth
       ? { year: jumpYear.value, month: jumpMonth.value } : null;
-    this._renderCalendar();
+    this._renderCalendar(focusedCell);
     if (jumpDraft) {
       const year = this.contentEl.querySelector('[data-calendar-focus="jump-year"]');
       const month = this.contentEl.querySelector('[data-calendar-focus="jump-month"]');
@@ -2863,8 +2934,37 @@ class CalendarView extends ItemView {
     if (focusKey) {
       const target = this.contentEl.querySelector(`[data-calendar-focus="${focusKey}"]`)
         || (focusKey.startsWith('jump-') ? this.contentEl.querySelector('.cal-title-button') : null);
-      target?.focus({ preventScroll: true });
+      const control = nestedFocus && target?.querySelector(nestedFocus);
+      (control || target)?.focus({ preventScroll: true });
     }
+  }
+
+  /**
+   * A cached-snapshot probe resolves a daily-note path and reads the vault and
+   * the metadata cache, and a single paint asks about the same (date, path)
+   * several times per cell. Memoize for the duration of one render.
+   */
+  _hasWeatherSnapshot(dateStr, path) {
+    const probes = this._weatherProbes;
+    const key = `${dateStr}\u0000${path ?? ''}`;
+    if (probes) {
+      const hit = probes.get(key);
+      if (hit !== undefined) return hit;
+    }
+    const value = Boolean(this.weather?.hasCachedSnapshot?.(dateStr, path));
+    probes?.set(key, value);
+    return value;
+  }
+
+  _dailyNotePathFor(dateStr) {
+    const cache = this._dailyNotePaths;
+    if (cache) {
+      const hit = cache.get(dateStr);
+      if (hit !== undefined) return hit;
+    }
+    const value = resolveDailyNotePath(this.app, this.plugin.settings, dateStr);
+    cache?.set(dateStr, value);
+    return value;
   }
 
   _syncCalendarMoodMarkerClass() {
@@ -2877,9 +2977,18 @@ class CalendarView extends ItemView {
     }
   }
 
-  _renderCalendar() {
+  _renderCalendar(focusedCell) {
     // Bump fetch token so stale async results are discarded
     this._fetchToken = (this._fetchToken || 0) + 1;
+    // End input and retire the old snapshot even on loading/error paints.
+    this._gridGestureRelease?.();
+    this._gridGestureRelease = null;
+    const previousCells = this._gridCells;
+    this._gridCells = new Map();
+    // A paint is synchronous, so every weather probe and daily-note path it
+    // makes can be answered once and reused across the grid.
+    this._weatherProbes = new Map();
+    this._dailyNotePaths = new Map();
     this._syncCalendarMoodMarkerClass();
 
     const el = this.contentEl;
@@ -2992,6 +3101,8 @@ class CalendarView extends ItemView {
       usesPhoneLayout(this.plugin.capabilities),
     );
 
+    this._bindGridDelegation(grid);
+
     const firstDay = getCalendarGridOffset(year, month, this.plugin.settings);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -3011,38 +3122,88 @@ class CalendarView extends ItemView {
       const cover = dateEntry.cover || media[0];
       const isToday = dateStr === todayStr;
 
-      // Day cells are buttons: keyboard and screen-reader users must be able to
-      // reach and activate the same open-journal path the pointer uses. The
-      // `data-calendar-focus` key lets `render()` put focus back on this exact
-      // date after the grid is rebuilt.
-      const cell = grid.createDiv({
-        cls: 'cal-day',
-        attr: {
-          role: 'button',
-          tabindex: '0',
-          'data-calendar-focus': `day-${dateStr}`,
-        },
-      });
-      if (cover) cell.addClass('cal-has-image');
-      else cell.addClass('cal-no-image');
-      if (dateEntry.hasRecord) cell.addClass('cal-has-record');
-      // Day One-style written marker: a journaled date without a photo fills
-      // the whole cell with the accent colour; photo dates already fill with
-      // the image itself.
-      if (dateEntry.hasRecord && !cover && shouldShowCalendarWrittenMarker(this.plugin.settings)) cell.addClass('cal-written');
-      if (dateEntry.hasWeather) cell.addClass('cal-has-weather');
-      const entryCountLabel = t(this.plugin.settings, dateEntry.entryCount === 1 ? 'calendarEntryCountOne' : 'calendarEntryCount', { count: dateEntry.entryCount });
-      // U-02: the raw ISO date is not what a screen reader should read out.
-      const localizedDate = formatJournalDate(dateStr, this.plugin.settings);
+      const settings = this.plugin.settings;
+      const entryCountLabel = t(settings, dateEntry.entryCount === 1 ? 'calendarEntryCountOne' : 'calendarEntryCount', { count: dateEntry.entryCount });
+      const localizedDate = formatJournalDate(dateStr, settings);
       const dateLabel = dateEntry.entryCount
-        ? t(this.plugin.settings, 'calendarEntriesOnDate', { date: localizedDate, entries: entryCountLabel })
+        ? t(settings, 'calendarEntriesOnDate', { date: localizedDate, entries: entryCountLabel })
         : localizedDate;
-      cell.setAttribute('aria-label', [
-        dateLabel,
-        dateEntry.hasWeather ? t(this.plugin.settings, 'calendarWeatherAvailable') : '',
-      ].filter(Boolean).join(', '));
-      if (isToday) cell.addClass('cal-today');
-      if (dateStr === this.activeDate && !isToday) cell.addClass('cal-active');
+      const classes = ['cal-day', cover ? 'cal-has-image' : 'cal-no-image'];
+      if (dateEntry.hasRecord) classes.push('cal-has-record');
+      if (dateEntry.hasRecord && !cover && shouldShowCalendarWrittenMarker(settings)) classes.push('cal-written');
+      if (dateEntry.hasWeather) classes.push('cal-has-weather');
+      if (isToday) classes.push('cal-today');
+      else if (dateStr === this.activeDate) classes.push('cal-active');
+      const cellOptions = {
+        cls: classes.join(' '),
+        attr: {
+          role: 'button', tabindex: '0',
+          'data-calendar-focus': `day-${dateStr}`,
+          'data-primary-path': dateEntry.primaryEntryPath || dateEntry.path || '',
+          'data-entry-count': String(dateEntry.entryCount || 0),
+          'aria-label': [dateLabel, dateEntry.hasWeather ? t(settings, 'calendarWeatherAvailable') : ''].filter(Boolean).join(', '),
+        },
+      };
+      const countOptions = touchRouting.showEntryCountControl && settings.showCalendarEntryCount !== false && dateEntry.entryCount > 1
+        ? {
+          cls: 'cal-entry-count', text: `+${dateEntry.entryCount - 1}`,
+          attr: { 'aria-label': t(settings, 'calendarEntriesOnDate', { date: dateStr, entries: entryCountLabel }) },
+        } : null;
+
+      // Weather-only dates do not get a badge. Read fresh conditions even when
+      // the journal index and its hasWeather bit haven't changed.
+      let badgeOptions = null;
+      if (settings.weatherEnabled && dateEntry.hasRecord && shouldShowCalendarWeatherBadge(settings)) {
+        const weatherEntry = dateEntry.entries?.find((entry) => this._hasWeatherSnapshot(dateStr, entry.path));
+        const weatherPath = weatherEntry?.path || dateEntry.path;
+        const snap = this._hasWeatherSnapshot(dateStr, weatherPath) && this._readCachedWeather(dateStr, weatherPath);
+        if (snap) {
+          const iconFile = weatherBadgeIcon(snap);
+          const category = BADGE_ICON_CATEGORY[iconFile] ?? 'weather-cat-cloud';
+          const condition = weatherConditionLabel(snap, settings);
+          const temperature = `${snap.temperature}${this._unitSymbol(snap.units)}`;
+          badgeOptions = {
+            iconFile,
+            span: {
+              cls: `cal-weather-badge ${category}`,
+              attr: { 'aria-label': `${condition}, ${temperature}`, title: `${condition} · ${temperature}` },
+            },
+          };
+        }
+      }
+
+      const moodPath = dateEntry.primaryEntryPath || dateEntry.path || this._dailyNotePathFor(dateStr);
+      const mood = shouldShowCalendarMood(settings) ? this.plugin.moodStore?.get(moodPath) || dateEntry.mood : undefined;
+      const hasMoodTarget = Boolean(mood) || Boolean(dateEntry.hasRecord);
+      let moodOptions = null;
+      if (touchRouting.showMoodControl && shouldShowCalendarMood(settings) && hasMoodTarget) {
+        const label = `${t(settings, 'recordMood')}: ${localizedDate}`;
+        moodOptions = {
+          color: mood && getMoodColor(mood.score),
+          button: {
+            cls: `cal-mood-button ${mood ? `mood-${mood.score}` : 'cal-mood-empty'}`,
+            attr: {
+              'data-mood-path': moodPath || '', type: 'button',
+              'aria-label': label, title: mood ? moodLabel(settings, mood.score) : label,
+            },
+          },
+        };
+      }
+
+      // Serialize the actual DOM inputs. Covers have independent URL lifetimes,
+      // pending decodes, hover state and focus listeners, so always renew them.
+      // A focused control is also rebuilt and explicitly restored by render().
+      const numberOptions = { cls: 'cal-day-num', text: String(d) };
+      const fingerprint = cover ? null : JSON.stringify([cellOptions, countOptions, badgeOptions, moodOptions, numberOptions]);
+      const previous = previousCells?.get(dateStr);
+      if (fingerprint && previous?.fingerprint === fingerprint && previous.cell !== focusedCell) {
+        grid.appendChild(previous.cell);
+        // Menu rows can change without changing the count, mood or primary path.
+        this._gridCells.set(dateStr, { cell: previous.cell, fingerprint, dateEntry });
+        continue;
+      }
+      const cell = grid.createDiv(cellOptions);
+      this._gridCells.set(dateStr, { cell, fingerprint, dateEntry });
 
       // Background image (first image as thumbnail)
       if (cover) {
@@ -3060,8 +3221,12 @@ class CalendarView extends ItemView {
           : cell.createDiv({ cls: 'cal-day-bg' });
         cell.createDiv({ cls: 'cal-day-overlay' });
         if (mobileImage) {
-          bg.addEventListener('load', () => bg.addClass('is-loaded'));
+          const token = this._fetchToken;
+          bg.addEventListener('load', () => {
+            if (token === this._fetchToken && bg.isConnected && bg.hasAttribute('src')) bg.addClass('is-loaded');
+          });
           bg.addEventListener('error', () => {
+            if (token !== this._fetchToken || !bg.isConnected) return;
             bg.removeAttribute('src');
             bg.removeClass('is-loaded');
             cell.removeClass('cal-has-image');
@@ -3099,96 +3264,60 @@ class CalendarView extends ItemView {
         }
       }
 
-      if (touchRouting.showEntryCountControl
-        && this.plugin.settings.showCalendarEntryCount !== false
-        && dateEntry.entryCount > 1) {
-        cell.createSpan({
-          cls: 'cal-entry-count',
-          text: `+${dateEntry.entryCount - 1}`,
-          attr: {
-            'aria-label': t(this.plugin.settings, 'calendarEntriesOnDate', { date: dateStr, entries: entryCountLabel }),
-          },
-        });
+      if (countOptions) cell.createSpan(countOptions);
+      if (badgeOptions) {
+        const badge = cell.createSpan(badgeOptions.span);
+        appendBadgeSvg(badge, BADGE_SVG[badgeOptions.iconFile] ?? BADGE_SVG['badge-cloud.svg']);
       }
-
-      // Weather badge, only on dates that have a journal entry: the icon is part
-      // of that day's record. A weather-only date (browsed or backfilled) stays
-      // plain, so the grid does not turn into a weather calendar of sun icons.
-      const weatherEntry = dateEntry.entries?.find((entry) => this.weather.hasCachedSnapshot(dateStr, entry.path));
-      const weatherPath = weatherEntry?.path || dateEntry.path;
-      if (this.plugin.settings.weatherEnabled
-        && dateEntry.hasRecord
-        && shouldShowCalendarWeatherBadge(this.plugin.settings)
-        && this.weather.hasCachedSnapshot(dateStr, weatherPath)) {
-        const snap = this._readCachedWeather(dateStr, weatherPath);
-        if (snap) {
-          const iconFile = weatherBadgeIcon(snap);
-          const category = BADGE_ICON_CATEGORY[iconFile] ?? 'weather-cat-cloud';
-          const badge = cell.createSpan({ cls: `cal-weather-badge ${category}` });
-          appendBadgeSvg(badge, BADGE_SVG[iconFile] ?? BADGE_SVG['badge-cloud.svg']);
-          const condition = weatherConditionLabel(snap, this.plugin.settings);
-          badge.setAttribute('aria-label', `${condition}, ${snap.temperature}${this._unitSymbol(snap.units)}`);
-          badge.title = `${condition} · ${snap.temperature}${this._unitSymbol(snap.units)}`;
-        }
-      }
-
-      // Mood is stored outside Markdown. A frontmatter-only mood remains
-      // visible through the index until the user explicitly imports it.
-      const dailyPath = resolveDailyNotePath(this.app, this.plugin.settings, dateStr);
-      // P-14: read the mood from the same path the picker edits. With several
-      // configured sources the primary entry and today's daily note can differ,
-      // and the cell used to display one while editing the other.
-      const moodPath = dateEntry.primaryEntryPath || dateEntry.path || dailyPath;
-      const mood = shouldShowCalendarMood(this.plugin.settings)
-        ? this.plugin.moodStore?.get(moodPath)
-          || dateEntry.mood
-        : undefined;
-      // Only offer the control where a mood is already recorded or the date has a
-      // journal entry. Rendering an empty frame on every date littered the grid
-      // with targets that claimed taps meant for the date itself.
-      const hasMoodTarget = Boolean(mood) || Boolean(dateEntry.hasRecord);
-      if (touchRouting.showMoodControl && shouldShowCalendarMood(this.plugin.settings) && hasMoodTarget) {
-        // The mood level is carried by color plus the hover `title`. A non-color
-        // visual cue (marker size) was tried for M-11 and reverted by the
-        // maintainer: at 6-10px it was too subtle to help anyone and it put the
-        // marker's shape at risk, so the pip is deliberately left uniform.
-        const moodButton = cell.createEl('button', {
-          cls: `cal-mood-button ${mood ? `mood-${mood.score}` : 'cal-mood-empty'}`,
-          attr: {
-            type: 'button',
-            'aria-label': `${t(this.plugin.settings, 'recordMood')}: ${localizedDate}`,
-            title: mood ? moodLabel(this.plugin.settings, mood.score) : `${t(this.plugin.settings, 'recordMood')}: ${localizedDate}`,
-          },
-        });
-        if (mood) moodButton.style.setProperty('--journal-mood-color', getMoodColor(mood.score));
+      if (moodOptions) {
+        const moodButton = cell.createEl('button', moodOptions.button);
+        if (moodOptions.color) moodButton.style.setProperty('--journal-mood-color', moodOptions.color);
         moodButton.createSpan({ cls: 'cal-mood-dot', attr: { 'aria-hidden': 'true' } });
-        // Claim the press so the cell's date gesture never starts here.
-        moodButton.addEventListener('pointerdown', (event) => {
-          event.stopPropagation();
-        });
-        // Open on the tap's final event. Opening on pointerdown placed the modal
-        // under the finger before release, so the trailing click landed on the
-        // modal backdrop — which Obsidian uses to dismiss — and the picker only
-        // survived while the finger was held down.
-        moodButton.addEventListener('click', (event) => {
-          event.stopPropagation();
-          void this.plugin.openMoodPicker(moodPath, { allowDateSelection: true, ensureFile: false });
-        });
       }
-
       // Date number
-      cell.createSpan({ cls: 'cal-day-num', text: String(d) });
-
-      const openDate = () => (dateEntry.entries?.length > 1
-        ? this._chooseDateEntry(cell, dateStr, dateEntry)
-        : this._openNote(dateStr, dateEntry.primaryEntryPath || dateEntry.path));
-      bindOpenOnPointer(cell, {
-        coarsePointer: this.plugin.capabilities?.coarsePointer,
-        shouldOpen: shouldOpenCalendarDateFromPointer,
-        keyboard: true,
-        onOpen: openDate,
-      });
+      cell.createSpan(numberOptions);
     }
+  }
+
+  _bindGridDelegation(grid) {
+    this._gridGestureRelease?.();
+    const cellOf = (target) => {
+      const cell = target?.closest?.('.cal-day:not(.cal-day-empty)');
+      return cell && grid.contains(cell) ? cell : null;
+    };
+    const controller = new grid.ownerDocument.defaultView.AbortController();
+    const { signal } = controller;
+    grid.addEventListener('pointerdown', (event) => {
+      if (event.target?.closest?.('.cal-mood-button')) event.stopPropagation();
+    }, { signal });
+    // Open on click so the trailing tap cannot dismiss a newly opened modal.
+    grid.addEventListener('click', (event) => {
+      const button = event.target?.closest?.('.cal-mood-button');
+      if (!button || !grid.contains(button)) return;
+      event.stopPropagation();
+      void this.plugin.openMoodPicker(button.dataset.moodPath, { allowDateSelection: true, ensureFile: false });
+    }, { signal });
+    const release = bindOpenOnPointer(grid, {
+      coarsePointer: this.plugin.capabilities?.coarsePointer,
+      keyboard: true,
+      // stopPropagation does not block another listener on the same grid.
+      shouldOpen: (target) => Boolean(cellOf(target))
+        && !target.closest('.cal-mood-button') && shouldOpenCalendarDateFromPointer(target),
+      onOpen: (_, target) => this._openGridCell(cellOf(target)),
+    });
+    this._gridGestureRelease = () => {
+      release();
+      controller.abort();
+    };
+  }
+
+  _openGridCell(cell) {
+    const dateStr = cell?.dataset.calendarFocus?.slice(4);
+    const painted = this._gridCells.get(dateStr);
+    if (!painted || painted.cell !== cell) return;
+    const { dateEntry } = painted;
+    if (dateEntry.entries?.length > 1) this._chooseDateEntry(cell, dateStr, dateEntry);
+    else this._openNote(dateStr, dateEntry.primaryEntryPath || dateEntry.path || undefined);
   }
 
   _renderMonthJump(containerEl) {
@@ -3860,22 +3989,25 @@ class CalendarView extends ItemView {
 
   /* ----- Resolve and set background image ----- */
   async _setBackground(bgEl, summary) {
+    const token = this._fetchToken;
+    const current = () => !this.closed && token === this._fetchToken && bgEl.isConnected;
     try {
       if (this.plugin.capabilities?.isMobile) {
         const directUrl = this._resolveImmediateImageResource(summary);
-        if (directUrl && bgEl.isConnected) {
+        if (directUrl && current()) {
           this._applyBackgroundResource(bgEl, directUrl);
           return;
         }
       }
       const result = await this.mediaService?.loadFirstCover?.(summary.media || [], summary.cover);
-      if (result && bgEl.isConnected) {
+      if (!current()) return;
+      if (result) {
         this._applyBackgroundResource(bgEl, result.url);
         return;
       }
       this._markBackgroundMissing(bgEl);
     } catch {
-      this._markBackgroundMissing(bgEl);
+      if (current()) this._markBackgroundMissing(bgEl);
     }
   }
 
@@ -3942,7 +4074,12 @@ class CalendarView extends ItemView {
    */
   _chooseDateEntry(cell, dateStr, dateEntry) {
     const primaryPath = dateEntry.primaryEntryPath || dateEntry.path;
-    const entries = dateEntry.entries.slice().sort((a, b) => Number(b.path === primaryPath) - Number(a.path === primaryPath));
+    // Body-only index updates skip the grid. A renamed title still belongs in
+    // the menu, while membership and ordering belong to the painted date.
+    const entries = dateEntry.entries.map((entry) => {
+      const current = this.plugin.journalIndex?.getEntry?.(entry.path);
+      return current?.date === dateStr ? current : entry;
+    }).sort((a, b) => Number(b.path === primaryPath) - Number(a.path === primaryPath));
     const doc = cell.ownerDocument || document;
     const menu = new Menu();
     for (const entry of entries) {
@@ -4038,9 +4175,12 @@ class CalendarView extends ItemView {
     }
 
     const mdLeaves = this.app.workspace.getLeavesOfType('markdown');
-    const indexedEntries = new Map(
-      (this.plugin.journalIndex?.getEntries?.() || []).map((entry) => [entry.path, entry]),
-    );
+    // Only the paths this walk actually looks up are needed; building a Map of
+    // every entry on each workspace event was O(vault) for a handful of leaves.
+    const indexedEntries = this.plugin.journalIndex;
+    const lookupEntry = (path) => (typeof indexedEntries?.getEntry === 'function'
+      ? indexedEntries.getEntry(path)
+      : indexedEntries?.getEntries?.().find((entry) => entry.path === path));
     const validJournalFiles = new Set();
 
     // Collect leaves backed by an indexed journal entry. This keeps overlays
@@ -4048,7 +4188,7 @@ class CalendarView extends ItemView {
     for (const leaf of mdLeaves) {
       const file = leaf.view?.file;
       if (!(file instanceof TFile)) continue;
-      const entry = indexedEntries.get(file.path);
+      const entry = lookupEntry(file.path);
       if (!entry) continue;
 
       validJournalFiles.add(file.path);
@@ -4095,9 +4235,8 @@ class CalendarView extends ItemView {
       if (this.closed || !this.plugin.settings.showExif) return;
 
       // Disconnect old observers for leaves no longer showing journal notes
-      const indexedPaths = new Set(
-        (this.plugin.journalIndex?.getEntries?.() || []).map((entry) => entry.path),
-      );
+      const indexedPaths = this.plugin.journalIndex?.getEntryPaths?.()
+        ?? new Set((this.plugin.journalIndex?.getEntries?.() || []).map((entry) => entry.path));
       const activeJournalLeaves = new Set();
       const mdLeaves = this.app.workspace.getLeavesOfType('markdown');
       for (const leaf of mdLeaves) {
@@ -4768,7 +4907,7 @@ class CalendarView extends ItemView {
       this._clearActiveDate();
       return;
     }
-    const indexedEntry = this.plugin.journalIndex?.getEntries?.().find((entry) => entry.path === file.path);
+    const indexedEntry = this.plugin.journalIndex?.getEntry?.(file.path);
     const fallbackDate = parseDailyNotePath(resolveDailyNoteConfig(this.app, this.plugin.settings), file.path);
     const newDate = indexedEntry?.date
       || fallbackDate;

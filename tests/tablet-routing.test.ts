@@ -112,15 +112,16 @@ describe('tablet vs phone layout routing', () => {
     // Opening on pointerdown put the modal under the finger before release, so
     // the tap's trailing click hit the modal backdrop and dismissed the picker
     // unless the user kept holding the button down.
-    const renderSource = sliceBetween(pluginSource, 'const hasMoodTarget', '// Date number');
-    const clickHandler = renderSource.slice(renderSource.indexOf("addEventListener('click'"));
+    // The handler is delegated to the grid, so it lives outside the cell loop.
+    const gridSource = sliceBetween(pluginSource, '_bindGridDelegation(grid)', '_openGridCell(cell)');
+    const clickHandler = gridSource.slice(gridSource.indexOf("addEventListener('click'"));
     expect(clickHandler.slice(0, clickHandler.indexOf('});'))).toContain('openMoodPicker');
 
-    // The pointerdown handler must only claim the press; opening there is the bug.
-    const downHandler = renderSource.slice(renderSource.indexOf("addEventListener('pointerdown'"));
-    const downBody = downHandler.slice(0, downHandler.indexOf('});'));
-    expect(downBody).toContain('stopPropagation');
-    expect(downBody).not.toContain('openMoodPicker');
+    // The press must only be claimed, never acted on: the gesture's `shouldOpen`
+    // rejects the mood button so no date gesture starts there.
+    const guard = gridSource.slice(gridSource.indexOf('shouldOpen:'));
+    expect(guard.slice(0, guard.indexOf('onOpen:'))).toContain('.cal-mood-button');
+    expect(guard.slice(0, guard.indexOf('onOpen:'))).not.toContain('openMoodPicker');
   });
 
   it('squares the tablet icon buttons that Obsidian pads as text buttons', () => {

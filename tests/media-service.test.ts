@@ -533,7 +533,77 @@ describe('cached image previews', () => {
     const attachment = createMediaAttachment('Photos/IMG_0002.jpg', 'Calendar/Daily/2026-10-08.md')!;
 
     await expect(service.loadCover(attachment)).resolves.toMatchObject({ url: 'data:image/jpeg;base64,preview' });
-    expect(generate).toHaveBeenCalledWith(file);
+    // The store was already read above, so the generator is told not to read it
+    // a second time before decoding the original.
+    expect(generate).toHaveBeenCalledWith(file, { skipRead: true });
+  });
+
+  it('recovers a link that was unresolved when the key was first built', async () => {
+    const file = { path: 'Photos/alias.jpg', extension: 'jpg', stat: { mtime: 7, size: 9 } };
+    // Obsidian has not parsed the note yet, so the first resolution misses.
+    let resolved: any = null;
+    const service = new MediaService({
+      metadataCache: { getFirstLinkpathDest: () => resolved },
+      vault: { getResourcePath: () => 'resource://photo', getAbstractFileByPath: () => null },
+    }, undefined, { previewCache: { read: async () => null, generate: async () => null } });
+    const attachment = createMediaAttachment('alias.jpg', 'Calendar/Daily/2026-10-08.md')!;
+
+    await expect(service.loadCover(attachment)).resolves.toBeNull();
+
+    // The metadata cache catches up with no explicit invalidate in between.
+    resolved = file;
+    await expect(service.loadCover(attachment)).resolves.toMatchObject({ url: 'resource://photo' });
+  });
+
+  it('does not keep a vault fallback path once the metadata cache resolves the link', async () => {
+    const wrong = { path: 'pic.jpg', extension: 'jpg', stat: { mtime: 1, size: 9 } };
+    const right = { path: 'D/pic.jpg', extension: 'jpg', stat: { mtime: 2, size: 9 } };
+    let metadataTarget: any = null;
+    const service = new MediaService({
+      metadataCache: { getFirstLinkpathDest: () => metadataTarget },
+      vault: {
+        getResourcePath: (file: any) => `resource://${file.path}`,
+        getAbstractFileByPath: () => wrong,
+      },
+    }, undefined, { previewCache: { read: async () => null, generate: async () => null } });
+    const attachment = createMediaAttachment('pic.jpg', 'D/Note.md')!;
+
+    await expect(service.loadCover(attachment)).resolves.toMatchObject({ url: 'resource://pic.jpg' });
+
+    // Obsidian finishes parsing and resolves the link to the note-relative file.
+    // No explicit invalidation: the fallback answer must not have been kept.
+    metadataTarget = right;
+    await expect(service.loadCover(attachment)).resolves.toMatchObject({ url: 'resource://D/pic.jpg' });
+  });
+
+  it('keeps serving audio artwork after the side cache evicted the bytes', async () => {
+    const file = { path: 'Audio/track.mp3', extension: 'mp3', stat: { mtime: 7, size: 9 } };
+    const artwork = { data: new Uint8Array([1, 2, 3]), mimeType: 'image/png' };
+    let reads = 0;
+    const service = new MediaService({
+      metadataCache: { getFirstLinkpathDest: () => file },
+      vault: { getResourcePath: () => 'resource://audio' },
+    }, undefined, {
+      previewCache: { read: async () => null, generate: async () => null },
+      inputFactory: () => null,
+    });
+    // Drive enough distinct tracks through to push the first one's artwork out
+    // of the small side cache while its metadata record stays cached.
+    const attachments = Array.from({ length: 12 }, (_, index) =>
+      createMediaAttachment(`Audio/track-${index}.mp3`, 'Calendar/Daily/2026-10-08.md')!);
+    (service as any).readMetadata = async () => {
+      reads += 1;
+      return { kind: 'audio', artwork };
+    };
+
+    const first = attachments[0];
+    await expect(service.loadCover(first)).resolves.toMatchObject({ url: expect.stringContaining('blob:') });
+    for (const attachment of attachments.slice(1)) await service.loadCover(attachment);
+    // Drop the finished cover so the next call goes back through metadata; the
+    // artwork bytes are gone but the record that says they existed is not.
+    (service as any).coverCache.clear();
+    await expect(service.loadCover(first)).resolves.toMatchObject({ url: expect.stringContaining('blob:') });
+    expect(reads).toBe(13);
   });
 
   it('falls back to the original when no preview can be produced', async () => {

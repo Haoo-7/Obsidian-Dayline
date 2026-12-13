@@ -52,6 +52,26 @@ describe('display language', () => {
   });
 });
 
+describe('journal date formatting', () => {
+  it('keeps the weekday on the note date after the host timezone changes', () => {
+    const original = process.env.TZ;
+    try {
+      // A formatter cached under one zone keeps that zone. A journal date is a
+      // calendar day, so it must not depend on the host at all.
+      process.env.TZ = 'Asia/Shanghai';
+      const first = formatJournalDate('2026-12-13', { displayLanguage: 'en' });
+      process.env.TZ = 'America/New_York';
+      const second = formatJournalDate('2026-12-13', { displayLanguage: 'en' });
+      expect(second).toBe(first);
+      // 2026-12-13 is a Sunday.
+      expect(second).toContain('Sun');
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
+  });
+});
+
 describe('nine-language display support', () => {
   it('ships nine languages behind the system option', () => {
     expect(SUPPORTED_DISPLAY_LANGUAGES).toEqual(['en', 'zh', 'zh-tw', 'ja', 'ko', 'fr', 'de', 'es', 'ru']);

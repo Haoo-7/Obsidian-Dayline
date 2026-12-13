@@ -6,7 +6,8 @@ import ts from 'typescript';
 import moment from 'moment';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { calendarEntryAffectsDisplay, calendarMoodMarkerClass, isCurrentCalendarMonth, shouldShowCalendarMood, shouldShowCalendarWrittenMarker } from '../src/calendar-display';
+import { appendBadgeSvg } from '../src/badge-svg';
+import { calendarMediaAccessibilityLabel, calendarEntryAffectsDisplay, calendarMoodMarkerClass, isCurrentCalendarMonth, shouldShowCalendarMood, shouldShowCalendarWrittenMarker } from '../src/calendar-display';
 import { formatDateParts, joinVaultPath } from '../src/date-utils';
 import {
   formatCalendarMonth,
@@ -111,7 +112,7 @@ const CalendarView = loadClass('CalendarView', {
   shouldShowCalendarWrittenMarker,
   calendarEntryAffectsDisplay,
   calendarMoodMarkerClass,
-  calendarMediaAccessibilityLabel: () => '',
+  calendarMediaAccessibilityLabel,
   isCurrentCalendarMonth,
   getMoodColor,
   _iconUrl: () => 'icon.svg',
@@ -123,10 +124,13 @@ const CalendarView = loadClass('CalendarView', {
   buildWeatherCardParts: () => ({ detail: [], extra: [] }),
   buildWeatherStatus: () => [],
   normalizeWeatherDisplayFields: () => [],
-  weatherBadgeIcon: () => 'badge-sun.svg',
-  BADGE_ICON_CATEGORY: {},
-  BADGE_SVG: {},
-  appendBadgeSvg: () => {},
+  weatherBadgeIcon: (snap) => snap.badge || 'badge-sun.svg',
+  BADGE_ICON_CATEGORY: { 'badge-rain.svg': 'rain' },
+  BADGE_SVG: {
+    'badge-sun.svg': '<svg xmlns="http://www.w3.org/2000/svg"><circle/></svg>',
+    'badge-rain.svg': '<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>',
+  },
+  appendBadgeSvg,
   HEIC_EXTS: ['heic', 'heif'],
   hasExistingImage: () => false,
   resolveCapabilityRoute: () => 'full',
@@ -646,3 +650,246 @@ describe('thumbnail pre-warm after a full index refresh', () => {
   });
 });
 
+
+describe('calendar date identity and delegated interactions', () => {
+  const date = '2026-08-05';
+  const other = '2026-08-06';
+  const summary = {
+    date, hasRecord: true, entryCount: 2, primaryEntryPath: 'a.md',
+    entries: [{ path: 'a.md', title: 'First' }, { path: 'b.md', title: 'Second' }],
+  };
+  function setup() {
+    const view = makeView({ settings: baseSettings({ showCalendarMood: true }) });
+    const days = new Map([[date, summary]]);
+    view.monthCache.set(view._monthKey(view.displayMonth), days);
+    view._openNote = vi.fn();
+    view.plugin.openMoodPicker = vi.fn();
+    view.render();
+    return { view, days, cell: () => cellOf(view, date) };
+  }
+  function key(target, value) {
+    return target.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
+  }
+  function pointer(target, type, id = 1, x = 0, primary = true) {
+    const event = new target.ownerDocument.defaultView.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { pointerId: id, clientX: x, clientY: 1, isPrimary: primary, button: 0 });
+    target.dispatchEvent(event);
+  }
+
+  it('keeps the chooser for the painted date through cache eviction and updates same-count menu rows', () => {
+    const { view, cell, days } = setup();
+    const first = cell();
+    view.monthCache.clear();
+    key(first, 'Enter');
+    expect(view._openNote).not.toHaveBeenCalled();
+    expect(shownMenus[0].items.map(row => row.title)).toEqual(['First', 'Second']);
+    days.set(date, { ...summary, entries: [summary.entries[0], { path: 'c.md', title: 'Updated' }] });
+    view.monthCache.set(view._monthKey(view.displayMonth), days);
+    view.render();
+    expect(cell()).toBe(first);
+    key(cell(), ' ');
+    expect(shownMenus[1].items.map(row => row.title)).toEqual(['First', 'Updated']);
+    shownMenus[1].items[1].handler();
+    expect(view._openNote.mock.calls).toEqual([[date, 'c.md']]);
+  });
+
+  it.each([false, true])('claims mood presses and opens only on click (coarse=%s)', (coarsePointer) => {
+    const { view, cell } = setup();
+    view.plugin.capabilities.coarsePointer = coarsePointer;
+    view.render();
+    const button = cell().querySelector('button');
+    const dot = button.firstElementChild;
+    const bubbled = vi.fn();
+    view.contentEl.addEventListener('pointerdown', bubbled);
+    pointer(dot, 'pointerdown');
+    expect(bubbled).not.toHaveBeenCalled();
+    expect(view.plugin.openMoodPicker).not.toHaveBeenCalled();
+    expect(view._openNote).not.toHaveBeenCalled();
+    expect(shownMenus).toHaveLength(0);
+    pointer(dot, 'pointerup');
+    expect(view.plugin.openMoodPicker).not.toHaveBeenCalled();
+    expect(view._openNote).not.toHaveBeenCalled();
+    expect(shownMenus).toHaveLength(0);
+    expect(key(button, 'Enter')).toBe(true);
+    expect(key(button, ' ')).toBe(true);
+    expect(view.plugin.openMoodPicker).not.toHaveBeenCalled();
+    dot.click();
+    expect(view.plugin.openMoodPicker.mock.calls).toEqual([['a.md', { allowDateSelection: true, ensureFile: false }]]);
+    expect(shownMenus).toHaveLength(0);
+    expect(view._openNote).not.toHaveBeenCalled();
+  });
+
+  it('does not redirect a touch to a secondary press or keyboard activation and cancels on drag or redraw', () => {
+    const { view, cell } = setup();
+    view.plugin.capabilities.coarsePointer = true;
+    view.render();
+    const target = cellOf(view, other);
+    const up = () => pointer(document.body, 'pointerup');
+    pointer(target, 'pointerdown');
+    pointer(cell(), 'pointerdown', 2, 0, false);
+    key(cell(), 'Enter');
+    up();
+    expect(shownMenus).toHaveLength(1);
+    expect(view._openNote.mock.calls).toEqual([[other, undefined]]);
+    pointer(target, 'pointerdown');
+    pointer(document.body, 'pointermove', 1, 20);
+    up();
+    pointer(target, 'pointerdown');
+    view.render();
+    up();
+    expect(view._openNote).toHaveBeenCalledOnce();
+  });
+
+  it('reuses only unchanged dates, updates mood, count, paths, classes and drops hidden or previous months', () => {
+    const { view, days, cell } = setup();
+    const first = cell();
+    const neighbour = cellOf(view, other);
+    days.set(date, { ...summary, primaryEntryPath: 'b.md', mood: { score: 2 } });
+    view.render();
+    expect(cell()).not.toBe(first);
+    expect(cellOf(view, other)).toBe(neighbour);
+    expect(cell().querySelector('.mood-2').dataset.moodPath).toBe('b.md');
+    expect(cell().querySelector('.cal-entry-count').textContent).toBe('+1');
+    view.activeDate = date;
+    view.plugin.settings.showCalendarEntryCount = false;
+    view.render();
+    expect(cell().classList.contains('cal-active')).toBe(true);
+    expect(cell().querySelector('.cal-entry-count')).toBeNull();
+    daylineDate = () => date;
+    view.render();
+    expect(cell().classList.contains('cal-active')).toBe(false);
+    expect(cell().classList.contains('cal-today')).toBe(true);
+    const label = cell().getAttribute('aria-label');
+    view.plugin.settings.displayLanguage = 'zh';
+    view.render();
+    expect(cell().getAttribute('aria-label')).not.toBe(label);
+    view.plugin.journalIndex.isReady = false;
+    view.render();
+    expect(cell()).toBeNull();
+    view.plugin.journalIndex.isReady = true;
+    view.render();
+    expect(cellOf(view, other)).not.toBe(neighbour);
+    view.displayMonth = new Date(2026, 8, 1);
+    view.render();
+    expect(cell()).toBeNull();
+    expect(cellOf(view, '2026-09-05').querySelector('.cal-day-num').textContent).toBe('5');
+    expect(view.contentEl.querySelectorAll('.cal-day-num')).toHaveLength(30);
+  });
+
+  it('refreshes live weather SVG, temperature, units and accessible text without an index change', () => {
+    const { view, cell } = setup();
+    view.plugin.settings.showCalendarWeatherBadge = true;
+    const snap = { temperature: 12, units: 'metric' };
+    view.weather.hasCachedSnapshot = () => true;
+    view.weather.getCachedSnapshot = () => snap;
+    view.render();
+    const glyph = cell().querySelector('svg circle');
+    expect(glyph).toBeTruthy();
+    view.render();
+    expect(cell().querySelector('svg circle')).toBe(glyph);
+    Object.assign(snap, { badge: 'badge-rain.svg', temperature: 55, units: 'imperial' });
+    view.render();
+    const badge = cell().querySelector('.cal-weather-badge.rain');
+    expect(badge.querySelector('svg path')).toBeTruthy();
+    expect(badge.title).toContain('55°F');
+    expect(badge.getAttribute('aria-label')).toContain('55°F');
+    view.weather.hasCachedSnapshot = () => false;
+    view.render();
+    expect(cell().querySelector('.cal-weather-badge')).toBeNull();
+  });
+
+  it('rebuilds covers and ignores superseded completions, keeping overlay and focus behavior local', async () => {
+    const { view, cell, days } = setup();
+    const pending = deferred();
+    view.mediaService = { loadFirstCover: vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue({ url: 'new.jpg' }) };
+    view._onMediaEnter = vi.fn();
+    const cover = { kind: 'image', normalizedLink: 'old.jpg' };
+    days.set(date, { ...summary, cover });
+    view.render();
+    const old = cell().querySelector('.cal-day-bg');
+    days.set(date, { ...summary, cover: { ...cover, normalizedLink: 'new.jpg' } });
+    view.plugin.settings.showExif = true;
+    view.render();
+    await flush();
+    const bg = cell().querySelector('.cal-day-bg');
+    expect(bg).not.toBe(old);
+    expect(bg.style.backgroundImage).toContain('new.jpg');
+    expect(cell().querySelectorAll('.cal-day-overlay')).toHaveLength(1);
+    expect(cell().classList.contains('cal-has-media-tip')).toBe(true);
+    pending.resolve({ url: 'old.jpg' });
+    await flush();
+    expect(old.style.backgroundImage).toBe('');
+    expect(bg.style.backgroundImage).toContain('new.jpg');
+    bg.focus();
+    expect(bg.getAttribute('aria-label')).toContain(date);
+    expect(view._onMediaEnter.mock.calls[0][1].normalizedLink).toBe('new.jpg');
+    bg.blur();
+    expect(bg.hasAttribute('aria-label')).toBe(false);
+    phoneLayout = true;
+    view.plugin.capabilities = { coarsePointer: true, isMobile: true };
+    view._resolveImmediateImageResource = () => 'direct.jpg';
+    view.render();
+    const image = cell().querySelector('img');
+    expect(image.getAttribute('src')).toBe('direct.jpg');
+    expect(image.hasAttribute('tabindex')).toBe(false);
+    expect(image.getAttribute('aria-hidden')).toBe('true');
+    image.dispatchEvent(new document.defaultView.Event('load'));
+    expect(image.classList.contains('is-loaded')).toBe(true);
+    image.dispatchEvent(new document.defaultView.Event('error'));
+    expect(cell().classList.contains('cal-no-image')).toBe(true);
+    expect(image.hasAttribute('src')).toBe(false);
+    view.render();
+    expect(cell().querySelector('img').getAttribute('src')).toBe('direct.jpg');
+    image.dispatchEvent(new document.defaultView.Event('load'));
+    expect(cell().querySelector('img').classList.contains('is-loaded')).toBe(false);
+    days.delete(date);
+    view.render();
+    expect(cell().querySelector('.cal-day-overlay')).toBeNull();
+    expect(cell().querySelector('.cal-day-bg')).toBeNull();
+  });
+
+  it('restores nested focus and uses current chooser titles even when a text-only edit skips painting', () => {
+    const { view, cell } = setup();
+    cell().querySelector('button').focus();
+    view.render();
+    expect(document.activeElement).toBe(cell().querySelector('button'));
+    view.plugin.journalIndex.getEntry = path => path === 'b.md' ? { date, path, title: 'Renamed' } : undefined;
+    key(cell(), 'Enter');
+    expect(shownMenus[0].items[1].title).toBe('Renamed');
+    view.plugin.settings.showCalendarMood = false;
+    view.render();
+    expect(document.activeElement).toBe(cell());
+  });
+
+  it('disposes grid bindings and pending window gestures on load failure and close', () => {
+    const { view, cell } = setup();
+    view.plugin.capabilities.coarsePointer = true;
+    view.render();
+    const old = cell();
+    const host = document.defaultView;
+    const remove = vi.spyOn(host, 'removeEventListener');
+    pointer(old, 'pointerdown');
+    view.journalIndexError = new Error('index unavailable');
+    view.render();
+    expect(remove.mock.calls.map(([type]) => type)).toEqual(expect.arrayContaining(['pointermove', 'pointerup', 'pointercancel', 'blur']));
+    key(old, 'Enter');
+    expect(shownMenus).toHaveLength(0);
+    view.journalIndexError = null;
+    view.render();
+    const grid = cell().parentElement;
+    view._bindGridDelegation(grid);
+    view._bindGridDelegation(grid);
+    cell().querySelector('button').click();
+    expect(view.plugin.openMoodPicker).toHaveBeenCalledOnce();
+    pointer(cell(), 'pointerdown');
+    view._hostPositionMarkers = new Set();
+    view._disposeNoteMediaInstrumentation = vi.fn();
+    view._removeAllOverlaysFromViews = vi.fn();
+    view.onClose();
+    pointer(document.body, 'pointerup');
+    key(cell(), 'Enter');
+    cell().querySelector('button').click();
+    expect(shownMenus).toHaveLength(0);
+    expect(view.plugin.openMoodPicker).toHaveBeenCalledOnce();
+  });
+});

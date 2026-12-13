@@ -31,6 +31,21 @@ describe('calendar display settings', () => {
     expect(calendarEntryAffectsDisplay(previous, entry)).toBe(false);
   });
 
+  it('rebuilds when a weather field moves between null and a value', () => {
+    const base = {
+      path: 'Calendar/Daily/2026-08-15.md',
+      date: '2026-08-15',
+      sourceId: 'daily',
+      sourceType: 'daily',
+      media: [],
+      weather: { weatherCode: null, temperature: 20 },
+    } as any;
+
+    expect(calendarEntryAffectsDisplay(base, { ...base, weather: { weatherCode: 0, temperature: 20 } })).toBe(true);
+    expect(calendarEntryAffectsDisplay(base, { ...base, weather: { temperature: 20 } })).toBe(true);
+    expect(calendarEntryAffectsDisplay(base, { ...base, weather: { weatherCode: null, temperature: 20 } })).toBe(false);
+  });
+
   it('rebuilds the calendar when a date entry changes its visible media or date', () => {
     const previous = {
       path: 'Calendar/Daily/2026-08-15.md',
