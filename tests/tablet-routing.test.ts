@@ -69,7 +69,7 @@ describe('tablet vs phone layout routing', () => {
   });
 
   it('lets tablets open journal entries in the existing leaf without creating a tab', () => {
-    const openSource = sliceBetween(pluginSource, 'async openJournalFile(file)', 'async _openTimelineView()');
+    const openSource = sliceBetween(pluginSource, 'async openJournalFile(file:', 'async _openTimelineView()');
     // getJournalOpenLeaf only creates a tab when the phone layout is active, and
     // phones resolve a main-area leaf (never the Dayline drawer leaf) so dates
     // cannot replace the calendar.
@@ -113,7 +113,7 @@ describe('tablet vs phone layout routing', () => {
     // the tap's trailing click hit the modal backdrop and dismissed the picker
     // unless the user kept holding the button down.
     // The handler is delegated to the grid, so it lives outside the cell loop.
-    const gridSource = sliceBetween(pluginSource, '_bindGridDelegation(grid)', '_openGridCell(cell)');
+    const gridSource = sliceBetween(pluginSource, '_bindGridDelegation(grid)', '_openGridCell(cell:');
     const clickHandler = gridSource.slice(gridSource.indexOf("addEventListener('click'"));
     expect(clickHandler.slice(0, clickHandler.indexOf('});'))).toContain('openMoodPicker');
 

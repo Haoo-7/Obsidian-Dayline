@@ -886,10 +886,10 @@ describe('mobile Dayline routing', () => {
   it('reveals a Markdown leaf after opening a journal entry from calendar or timeline', () => {
     const pluginSource = readFileSync(join(process.cwd(), 'src/plugin.ts'), 'utf8');
     const timelineSource = readFileSync(join(process.cwd(), 'src/journal-timeline-view.ts'), 'utf8');
-    const pluginOpenStart = pluginSource.indexOf('async openJournalFile(file)');
+    const pluginOpenStart = pluginSource.indexOf('async openJournalFile(file:');
     const pluginOpenEnd = pluginSource.indexOf('async _openTimelineView()', pluginOpenStart);
     const pluginOpenSource = pluginSource.slice(pluginOpenStart, pluginOpenEnd);
-    const calendarOpenStart = pluginSource.indexOf('const openFileInLeaf = (f) => {');
+    const calendarOpenStart = pluginSource.indexOf('const openFileInLeaf = (f: TFile) => {');
     const calendarOpenEnd = pluginSource.indexOf('if (file instanceof TFile)', calendarOpenStart);
     const calendarOpenSource = pluginSource.slice(calendarOpenStart, calendarOpenEnd);
 

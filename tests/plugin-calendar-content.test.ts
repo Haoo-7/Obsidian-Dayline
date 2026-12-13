@@ -41,7 +41,8 @@ const source = readFileSync(new URL('../src/plugin.ts', import.meta.url), 'utf8'
 const ast = ts.createSourceFile('plugin.ts', source, ts.ScriptTarget.Latest, true);
 function loadClass(name, dependencies) {
   const node = ast.statements.find((item) => ts.isClassDeclaration(item) && item.name?.text === name);
-  return new Function(...Object.keys(dependencies), `${node.getText(ast)}; return ${name};`)(...Object.values(dependencies));
+  const source = ts.transpile(node.getText(ast), { target: ts.ScriptTarget.ES2022 });
+  return new Function(...Object.keys(dependencies), `${source}; return ${name};`)(...Object.values(dependencies));
 }
 
 let document;

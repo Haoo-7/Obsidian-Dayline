@@ -6,7 +6,7 @@ import { RandomMemoryModal } from '../src/random-memory-modal';
 import { RandomMemoryDeck } from '../src/random-memory';
 import { collectJournalPhotos } from '../src/journal-gallery';
 import { mediaAttachmentsFromLinks } from '../src/media-links';
-import type { JournalEntry } from '../src/types';
+import type { JournalEntry, MediaAttachment } from '../src/types';
 import type { MediaService } from '../src/media-service';
 
 vi.mock('obsidian', () => ({
@@ -132,6 +132,63 @@ describe('random memory modal', () => {
     modal.contentEl.querySelector<HTMLButtonElement>('.mod-cta')!.click();
     expect(plugin.openJournalPath).toHaveBeenCalledWith(entry.path);
     expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a late cover after clicking next and keeps keyboard focus on the new action', async () => {
+    const plugin = actions();
+    const other: JournalEntry = { ...journal('2026-02-01'), mood: {
+      score: 1, labels: [], recordedAt: '2026-02-01T12:00:00Z', updatedAt: '2026-02-01T12:00:00Z',
+    } };
+    const covers = vi.mocked(plugin.mediaService.loadFirstCover);
+    let finish!: (cover: { url: string; attachment: MediaAttachment }) => void;
+    covers.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const modal = new RandomMemoryModal({} as App, plugin, new RandomMemoryDeck([entry, other], () => 0), '2026-02-03', vi.fn());
+    document.body.append(modal.modalEl);
+    try {
+      modal.onOpen();
+      const oldImage = modal.contentEl.querySelector('img')!;
+      modal.contentEl.querySelector<HTMLButtonElement>('button')!.click();
+      const current = modal.contentEl.querySelector('img')!;
+      await vi.waitFor(() => expect(current.getAttribute('src')).toBe('cover.jpg'));
+      expect(modal.contentEl.querySelector('time')?.dateTime).toBe(other.date);
+      expect(modal.contentEl.querySelector('.dayline-memory-mood')).not.toBeNull();
+      expect(document.activeElement).toBe(modal.contentEl.querySelector('button'));
+      finish({ url: 'old.jpg', attachment: entry.media![0] });
+      await Promise.resolve();
+      expect(oldImage.hasAttribute('src')).toBe(false);
+      expect(current.getAttribute('src')).toBe('cover.jpg');
+    } finally {
+      modal.close();
+      modal.modalEl.remove();
+    }
+  });
+
+  it('releases the modal and ignores a cover that arrives after closing', async () => {
+    const plugin = actions();
+    const release = vi.fn();
+    const modal = new RandomMemoryModal({} as App, plugin, new RandomMemoryDeck([entry]), '2026-02-03', release);
+    modal.onOpen();
+    const image = modal.contentEl.querySelector('img')!;
+    modal.close();
+    await Promise.resolve();
+    expect(release).toHaveBeenCalledOnce();
+    expect(image.hasAttribute('src')).toBe(false);
+    expect(modal.contentEl.childElementCount).toBe(0);
+  });
+
+  it('keeps the text and original note available after a failed cover, and skips image loads for text notes', async () => {
+    const plugin = actions();
+    vi.mocked(plugin.mediaService.loadFirstCover).mockRejectedValueOnce(new Error('missing'));
+    const other = { ...journal('2026-02-01'), media: [], cover: undefined };
+    const modal = new RandomMemoryModal({} as App, plugin, new RandomMemoryDeck([entry, other], () => 0), '2026-02-03', vi.fn());
+    modal.onOpen();
+    await vi.waitFor(() => expect(modal.contentEl.querySelector('img')).toBeNull());
+    expect(modal.contentEl.querySelector('p')?.textContent).toBe('Waterfront');
+    press(modal, ' ');
+    expect(modal.contentEl.querySelector('img')).toBeNull();
+    expect(plugin.mediaService.loadFirstCover).toHaveBeenCalledOnce();
+    modal.contentEl.querySelector<HTMLButtonElement>('.mod-cta')!.click();
+    expect(plugin.openJournalPath).toHaveBeenCalledWith(other.path);
   });
 
   it('offers a localized empty state without unusable controls', () => {

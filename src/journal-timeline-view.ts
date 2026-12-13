@@ -1,8 +1,8 @@
 // @ts-nocheck
-import { ItemView, Menu, Notice, TFile, setIcon } from 'obsidian';
+import { ItemView, Menu, Notice, TFile, setIcon, type WorkspaceLeaf } from 'obsidian';
 import type DaylinePlugin from './plugin';
 import type { JournalIndex } from './journal-index';
-import type { JournalEntry, JournalFilter } from './types';
+import type { JournalEntry, JournalFilter, MediaAttachment } from './types';
 import { JournalGalleryView } from './journal-gallery-view';
 import { buildTimelineCardMenuSpec } from './context-menu-actions';
 import { populateJournalMenu } from './journal-menu';
@@ -11,7 +11,7 @@ import { buildRecentMoodTrend, calculateJournalStreakSummary } from './journal-s
 import { getTodayDate } from './date-utils';
 import { formatJournalDate, getDisplayLanguage, LOCALE_TAGS, moodLabel, resolveWeekStart, t } from './i18n';
 import { isGenericJournalTitle } from './excerpt';
-import { createMediaAttachment } from './media-links';
+import { createMediaAttachment, mediaAttachmentsFromLinks } from './media-links';
 import { displayedTimelineTitle, shouldShowTimelineMoodTrend, shouldShowTimelineTitles, timelineDayGroups } from './journal-timeline-display';
 import {
   buildJournalLocationOptions,
@@ -104,7 +104,18 @@ function timelineEntryTime(entry, settings) {
   }).format(value);
 }
 
+interface ThumbnailInputs {
+  links: MediaAttachment[];
+  validCover?: MediaAttachment;
+  key: string;
+}
+
 export class JournalTimelineView extends ItemView {
+  declare entryCards: WeakSet<HTMLElement>;
+  declare filterButton: HTMLButtonElement;
+  declare visibleEntryLimit: number;
+  declare renderToken: number;
+  declare titleEdit: { path: string; card: HTMLElement; editor: HTMLElement; input: HTMLInputElement; moving?: boolean } | null;
   declare plugin: DaylinePlugin;
   declare index: JournalIndex;
   declare gallery: JournalGalleryView | null;
@@ -117,7 +128,7 @@ export class JournalTimelineView extends ItemView {
   declare renderedCards: Map<string, { card: HTMLElement; fingerprint: string }>;
   declare delegatedRelease: ((() => void) & { cancel(): void; list: HTMLElement; pending?: HTMLElement; coarsePointer: boolean }) | null;
 
-  constructor(leaf, plugin: DaylinePlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: DaylinePlugin) {
     super(leaf);
     this.plugin = plugin;
     this.index = plugin.journalIndex;
@@ -340,14 +351,14 @@ export class JournalTimelineView extends ItemView {
       attr: { type: 'button', 'aria-label': t(this.plugin.settings, 'recordMood'), title: t(this.plugin.settings, 'recordMood') },
     });
     setIcon(moodButton, 'heart-pulse');
-    moodButton.addEventListener('click', () => this.plugin.recordCurrentMood());
+    moodButton.addEventListener('click', () => { void this.plugin.recordCurrentMood(); });
     const newButton = actions.createEl('button', {
       attr: { type: 'button', 'aria-label': t(this.plugin.settings, 'createDailyNote'), title: t(this.plugin.settings, 'createDailyNote') },
     });
     setIcon(newButton, 'file-plus-2');
-    newButton.addEventListener('click', () => this.plugin.createDailyNoteForToday());
+    newButton.addEventListener('click', () => { void this.plugin.createDailyNoteForToday(); });
     const modes = root.createDiv({ cls: 'dayline-timeline-modes', attr: { role: 'group', 'aria-label': t(this.plugin.settings, 'timelineTitle') } });
-    for (const [mode, key] of [['list', 'timelineList'], ['gallery', 'photoGallery']]) {
+    for (const [mode, key] of [['list', 'timelineList'], ['gallery', 'photoGallery']] as const) {
       const button = modes.createEl('button', { attr: { type: 'button', 'data-mode': mode } });
       setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), mode === 'gallery' ? 'layout-grid' : 'list');
       button.createSpan({ text: t(this.plugin.settings, key) });
@@ -370,7 +381,7 @@ export class JournalTimelineView extends ItemView {
     }
     if (gallery) gallery.hidden = !showGallery;
     if (list) list.hidden = showGallery;
-    if (showGallery) {
+    if (gallery && showGallery) {
       this.delegatedRelease?.cancel();
       this.thumbnailObserver?.disconnect();
       this.thumbnailLoaders.clear();
@@ -768,7 +779,7 @@ export class JournalTimelineView extends ItemView {
     const focusedTitle = focused?.classList.contains('journal-timeline-entry-title');
     const focusedFavorite = focused?.classList.contains('dayline-card-favorite');
     const loadingMore = focused?.classList.contains('journal-timeline-load-more');
-    const previousCount = list.querySelectorAll('.journal-timeline-entry').length;
+    const previousCount = list.querySelectorAll<HTMLElement>('.journal-timeline-entry').length;
     this.renderToken++;
     if (!edit || refreshThumbnail) {
       this.thumbnailObserver?.disconnect();
@@ -822,7 +833,10 @@ export class JournalTimelineView extends ItemView {
       const hasEntries = this.index.getEntries().length > 0;
       empty.createDiv({ text: t(this.plugin.settings, hasEntries ? 'noResults' : 'noJournalEntries') });
       const action = empty.createEl('button', { text: t(this.plugin.settings, hasEntries ? 'clearFilters' : 'createDailyNote'), attr: { type: 'button' } });
-      action.addEventListener('click', () => hasEntries ? this.clearFilters() : this.plugin.createDailyNoteForToday());
+      action.addEventListener('click', () => {
+        if (hasEntries) this.clearFilters();
+        else void this.plugin.createDailyNoteForToday();
+      });
       if (focused && !editingFocused) action.focus();
       return;
     }
@@ -850,11 +864,11 @@ export class JournalTimelineView extends ItemView {
     for (const child of [...list.childNodes]) {
       if (!survivors.has(child)) child.remove();
     }
-    const nextCards = new Map();
+    const nextCards: typeof this.renderedCards = new Map();
 
     let month;
     let beforeEdit = editIndex >= 0 && edit.card.parentElement === list;
-    const positionNewNode = (node) => {
+    const positionNewNode = (node: HTMLElement) => {
       if (beforeEdit) list.insertBefore(node, edit.card);
     };
     for (const step of plan) {
@@ -897,10 +911,10 @@ export class JournalTimelineView extends ItemView {
       });
     }
     if (focused && !editingFocused) {
-      const cards = [...list.querySelectorAll('.journal-timeline-entry')];
+      const cards = [...list.querySelectorAll<HTMLElement>('.journal-timeline-entry')];
       const card = loadingMore ? cards[previousCount] : cards.find(item => item.dataset.path === focusedPath);
-      ((focusedTitle && card?.querySelector('.journal-timeline-entry-title'))
-        || (focusedFavorite && card?.querySelector('.dayline-card-favorite')) || card || this.filterButton)?.focus({ preventScroll: true });
+      ((focusedTitle && card?.querySelector<HTMLElement>('.journal-timeline-entry-title'))
+        || (focusedFavorite && card?.querySelector<HTMLElement>('.dayline-card-favorite')) || card || this.filterButton)?.focus({ preventScroll: true });
     }
   }
 
@@ -983,21 +997,20 @@ export class JournalTimelineView extends ItemView {
       : this.index.getEntries().find(item => item.path === path);
   }
 
-  _thumbnailInputs(entry) {
+  _thumbnailInputs(entry?: JournalEntry): ThumbnailInputs | undefined {
     if (!entry) return;
     const media = displayableJournalMedia(entry);
     const frontmatterCover = entry.cover ? createMediaAttachment(entry.cover, entry.path) : null;
     const validCover = frontmatterCover && frontmatterCover.kind !== 'unknown' ? frontmatterCover : undefined;
-    const links = media.length ? media : entry.attachments
-      .filter(link => this.plugin.thumbnailService?.isImageLink(link))
-      .map(link => ({ link, normalizedLink: link, sourcePath: entry.path, kind: 'image' }));
+    const links = media.length ? media
+      : mediaAttachmentsFromLinks(entry.attachments ?? [], entry.path).filter(item => item.kind === 'image');
     if (validCover && !links.some(item => item.normalizedLink === validCover.normalizedLink)) {
       links.unshift(validCover);
     }
     if (links.length) return { links, validCover, key: JSON.stringify([validCover, links]) };
   }
 
-  _renderThumbnail(card: HTMLElement, entry: JournalEntry, inputs: { links: import('./types').MediaAttachment[] }, token: number) {
+  _renderThumbnail(card: HTMLElement, entry: JournalEntry, inputs: ThumbnailInputs, token: number) {
     this.thumbnailInputs.set(card, inputs);
     const hasPhotos = inputs.links.some(item => item.kind === 'image');
     const thumbnail = hasPhotos
@@ -1038,7 +1051,7 @@ export class JournalTimelineView extends ItemView {
       && !thumbnail.querySelector('img')?.src.startsWith('blob:'));
   }
 
-  editTitleInline(editor, path, initialTitle) {
+  editTitleInline(editor: HTMLElement, path: string, initialTitle: string) {
     if (this.titleEdit || editor.dataset.editing === 'true') return;
     editor.dataset.editing = 'true';
     editor.classList.add('is-editing');
@@ -1064,8 +1077,8 @@ export class JournalTimelineView extends ItemView {
       if (this.closed) return;
       this.render();
       if (!focus) return;
-      const card = [...this.contentEl.querySelectorAll('.journal-timeline-entry')].find(item => item.dataset.path === path);
-      (card?.querySelector('.journal-timeline-entry-title') || card || this.filterButton)?.focus();
+      const card = [...this.contentEl.querySelectorAll<HTMLElement>('.journal-timeline-entry')].find(item => item.dataset.path === path);
+      (card?.querySelector<HTMLElement>('.journal-timeline-entry-title') || card || this.filterButton)?.focus();
     };
     const finish = async (save) => {
       if (settled || saving) return;
@@ -1076,8 +1089,8 @@ export class JournalTimelineView extends ItemView {
       saving = true;
       const disabledFocusedInput = document.activeElement === input;
       let focusMovedAway = false;
-      const trackFocus = (event) => {
-        if (!editor.contains(event.target) && event.target !== document.body) focusMovedAway = true;
+      const trackFocus = (event: FocusEvent) => {
+        if (!editor.contains(event.target as Node | null) && event.target !== document.body) focusMovedAway = true;
       };
       document.addEventListener('focusin', trackFocus);
       const shouldRestoreFocus = () => editor.contains(document.activeElement)
@@ -1124,7 +1137,7 @@ export class JournalTimelineView extends ItemView {
     input.select();
   }
 
-  observeThumbnail(card, container, image, path, inputs, token) {
+  observeThumbnail(card: HTMLElement, container: HTMLElement, image: HTMLImageElement, path: string, inputs: ThumbnailInputs, token: number) {
     const revision = this.mediaRevision;
     const { links, validCover } = inputs;
     const version = this.index.version;
@@ -1204,7 +1217,7 @@ export class JournalTimelineView extends ItemView {
       }
     }, { root: this.contentEl, rootMargin: '160px' });
     this.thumbnailObserver.observe(container);
-    this.thumbnailLoaders.set(container, load);
+    this.thumbnailLoaders.set(container, () => { void load(); });
     const checkVisible = (rootRect) => {
       if ((token !== this.renderToken && card !== this.titleEdit?.card) || !container.isConnected) return;
       // Measuring the root once per pass rather than once per card keeps a
@@ -1218,7 +1231,7 @@ export class JournalTimelineView extends ItemView {
   }
 
   /** A filtered draft lives in a sibling of the results, outside their event path. */
-  _ensureListDelegation(list, pending = this.delegatedRelease?.pending) {
+  _ensureListDelegation(list: HTMLElement, pending = this.delegatedRelease?.pending) {
     const coarsePointer = Boolean(this.plugin.capabilities?.coarsePointer);
     const current = this.delegatedRelease;
     if (current?.list === list && current.pending === pending && current.coarsePointer === coarsePointer) return;
@@ -1233,19 +1246,19 @@ export class JournalTimelineView extends ItemView {
 
   _bindCardDelegation(list: HTMLElement, coarsePointer: boolean, draftOnly = false) {
     const cardFor = (target: Element): HTMLElement | null => {
-      const card = target?.closest?.('.journal-timeline-entry');
-      if (!this.entryCards.has(card) || card.parentElement !== list) return null;
+      const card = target?.closest?.<HTMLElement>('.journal-timeline-entry');
+      if (!card || !this.entryCards.has(card) || card.parentElement !== list) return null;
       if (draftOnly && card !== this.titleEdit?.card) return null;
       return card;
     };
-    const editTitle = (event, title) => {
+    const editTitle = (event: Event, title: HTMLElement) => {
       const card = cardFor(title);
-      if (!card) return;
+      if (!card?.dataset.path) return;
       event.preventDefault();
       event.stopPropagation();
       // A queued index refresh may already hold a different title.
       this.editTitleInline(title, card.dataset.path,
-        title.classList.contains('is-placeholder') ? '' : title.textContent);
+        title.classList.contains('is-placeholder') ? '' : title.textContent ?? '');
     };
     const click = (event: MouseEvent) => {
       const target = event.target as Element;
@@ -1261,7 +1274,7 @@ export class JournalTimelineView extends ItemView {
         this.plugin.openJournalPhotoLightbox(entry);
         return;
       }
-      const title = target.closest('.journal-timeline-entry-title');
+      const title = target.closest<HTMLElement>('.journal-timeline-entry-title');
       if (title) editTitle(event, title);
     };
     const contextmenu = (event: MouseEvent) => {
@@ -1276,11 +1289,13 @@ export class JournalTimelineView extends ItemView {
         editTitle: () => {
           const current = this.renderedCards.get(entry.path)?.card ?? card;
           if (!current.isConnected || this.titleEdit) return;
-          const title = current.querySelector('.journal-timeline-entry-title');
+          const title = current.querySelector<HTMLElement>('.journal-timeline-entry-title');
           if (title) editTitle(event, title);
           else {
-            const editor = current.querySelector('.journal-timeline-entry-body').createEl('h3', { cls: 'journal-timeline-entry-title' });
-            editor.parentNode.prepend(editor);
+            const body = current.querySelector<HTMLElement>('.journal-timeline-entry-body');
+            if (!body) return;
+            const editor = body.createEl('h3', { cls: 'journal-timeline-entry-title' });
+            body.prepend(editor);
             this.editTitleInline(editor, entry.path, displayedTimelineTitle(entry, isGenericJournalTitle));
           }
         },
@@ -1290,8 +1305,8 @@ export class JournalTimelineView extends ItemView {
       });
       menu.showAtMouseEvent(event);
     };
-    const keydown = (event) => {
-      const target = event.target;
+    const keydown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
       if (target?.closest?.('.journal-timeline-entry-title')) {
         if (target.matches('.journal-timeline-entry-title') && (event.key === 'Enter' || event.key === ' ')) {
           editTitle(event, target);
@@ -1299,13 +1314,13 @@ export class JournalTimelineView extends ItemView {
         return;
       }
       const card = cardFor(target);
-      if (!card) return;
+      if (!card?.dataset.path) return;
       if (shouldOpenTimelineEntryFromKey(event)) {
         event.preventDefault();
         void this.openEntry(card.dataset.path);
       } else if (!isInteractiveTimelineTarget(target) && event.key.toLowerCase() === 'm') {
         event.preventDefault();
-        this.plugin.openMoodPicker(card.dataset.path);
+        void this.plugin.openMoodPicker(card.dataset.path);
       }
     };
     list.addEventListener('click', click);

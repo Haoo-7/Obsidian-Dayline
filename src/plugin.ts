@@ -4,20 +4,20 @@
  * Scans Calendar/Daily/ for notes with images, shows thumbnails in date cells.
  * Click a date to open that day's daily note.
  */
-import type { JournalEntry } from './types';
+import type { JournalEntry, JournalFilter, MediaAttachment, CalendarDaySummary, WeatherSnapshot, ExifField } from './types';
 import type { GalleryPhotoItem } from './journal-gallery';
-import type { JournalIndexSettings } from './journal-index';
+import type { JournalIndexSettings, JournalIndexChange } from './journal-index';
 import type { LanguageSettings } from './i18n';
-import type { WorkspaceLeaf } from 'obsidian';
+import type { WorkspaceLeaf, App, EventRef, CachedMetadata, TAbstractFile, MarkdownView } from 'obsidian';
 
-const { Plugin, ItemView, TFile, Notice, Modal, Menu, setIcon, Platform, normalizePath }: typeof import('obsidian') = require('obsidian');
+import { Plugin, ItemView, TFile, Notice, Modal, Menu, setIcon, Platform, normalizePath, requireApiVersion, View, FileView } from 'obsidian';
 const { PLUGIN_ID, LEGACY_PLUGIN_IDS } = require('./plugin-identity');
-const { JournalIndex, asBoolean, startJournalIndexLoad, waitForJournalIndexStartup }: typeof import('./journal-index') = require('./journal-index');
+import { JournalIndex, asBoolean, startJournalIndexLoad, waitForJournalIndexStartup } from './journal-index';
 const { subscribeJournalMetadataRefresh } = require('./journal-metadata-refresh');
-const { MoodStore } = require('./mood-store');
+import { MoodStore } from './mood-store';
 const { MoodPickerModal, MoodRecoveryModal } = require('./mood-picker-modal');
 const { saveMoodExport, serializeMoodCsv, serializeMoodJson } = require('./mood-export');
-const { JournalTimelineView, JOURNAL_TIMELINE_VIEW }: typeof import('./journal-timeline-view') = require('./journal-timeline-view');
+import { JournalTimelineView, JOURNAL_TIMELINE_VIEW } from './journal-timeline-view';
 const {
   ONBOARDING_TOUR_VERSION,
   buildOnboardingSteps,
@@ -26,8 +26,9 @@ const {
   resolveOnboardingStart,
 } = require('./onboarding-tour');
 const { OnboardingTourOverlay, waitForElement } = require('./onboarding-tour-overlay');
-const { OnThisDayProvider, OnThisDayModal, closeOnThisDayModal } = require('./on-this-day');
-const {
+import { OnThisDayProvider, OnThisDayModal, closeOnThisDayModal } from './on-this-day';
+import {
+  type OnThisDayPreviewEntry,
   normalizeOnThisDayEntryMode,
   onThisDayEntryDate,
   onThisDayStripMeta,
@@ -41,8 +42,8 @@ const {
   resolveWeatherOnThisDayHost,
   createStandaloneOnThisDayHost,
   mountOnThisDayStrip,
-} = require('./on-this-day-entry');
-const { DaylineSettingsTab } = require('./settings-tab');
+} from './on-this-day-entry';
+import { DaylineSettingsTab } from './settings-tab';
 /* Lucide badge glyphs (ISC). Imported as raw markup so the inline <svg> can inherit
    currentColor; esbuild's `text` loader and vitest both resolve `?raw` to the source. */
 const badgeSunSvg = require('../icons/badge-sun.svg?raw');
@@ -57,54 +58,54 @@ const badgeStormSvg = require('../icons/badge-storm.svg?raw');
 const { WeatherService, lookupWeatherCode, validateWeatherCoordinates, weatherBadgeIcon } = require('./weather-service');
 const { pruneWeatherCache, WEATHER_CACHE_MAX_ENTRIES } = require('./weather-cache');
 const { weatherConditionLabel } = require('./weather-conditions');
-const {
+import {
   clockTimeFromParts,
   displayToCelsius,
   formatManualTime,
   formatTemperatureValue,
   mergeManualTemperatureMaps,
-} = require('./weather-manual');
+} from './weather-manual';
 const { WeatherTemperatureModal } = require('./weather-temperature-modal');
-const { buildWeatherCardParts, buildWeatherStatus, normalizeWeatherDisplayFields, weatherTemperatureReading } = require('./weather-display');
-const { localize: _l } = require('./locale');
-const { formatDateParts, getClockPartsInTimeZone, getTodayDate, isPathInFolder, normalizeVaultPath, parentVaultPath }: typeof import('./date-utils') = require('./date-utils');
-const { parseDailyNotePath, resolveDailyNoteConfig, resolveDailyNotePath, resolveDailyNoteTarget }: typeof import('./daily-note') = require('./daily-note');
-const { ThumbnailService, collectHeicAttachments } = require('./thumbnail-service');
-const { MediaService, formatMediaMetadataForDisplay }: typeof import('./media-service') = require('./media-service');
-const { MediaLightboxModal }: typeof import('./media-lightbox-modal') = require('./media-lightbox-modal');
-const { RandomMemoryModal }: typeof import('./random-memory-modal') = require('./random-memory-modal');
-const { RandomMemoryDeck, collectRandomMemoryCandidates }: typeof import('./random-memory') = require('./random-memory');
-const { collectJournalPhotos }: typeof import('./journal-gallery') = require('./journal-gallery');
-const { buildCalendarCellMenuSpec }: typeof import('./context-menu-actions') = require('./context-menu-actions');
-const { populateJournalMenu }: typeof import('./journal-menu') = require('./journal-menu');
-const { aggregateCalendarDays, withWeatherOnlyDays } = require('./calendar-summary');
-const { cachedMonthsReferencingMedia } = require('./calendar-media-refresh');
-const { MEDIA_EXTENSIONS, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, classifyMediaLink, createMediaAttachment, normalizeMediaLink }: typeof import('./media-links') = require('./media-links');
-const { OverlayRegistry } = require('./overlay-registry');
+import { buildWeatherCardParts, buildWeatherStatus, normalizeWeatherDisplayFields, weatherTemperatureReading } from './weather-display';
+import { localize as _l } from './locale';
+import { formatDateParts, getClockPartsInTimeZone, getTodayDate, isPathInFolder, normalizeVaultPath, parentVaultPath } from './date-utils';
+import { parseDailyNotePath, resolveDailyNoteConfig, resolveDailyNotePath, resolveDailyNoteTarget } from './daily-note';
+import { ThumbnailService, collectHeicAttachments } from './thumbnail-service';
+import { MediaService, formatMediaMetadataForDisplay } from './media-service';
+import { MediaLightboxModal } from './media-lightbox-modal';
+import { RandomMemoryModal } from './random-memory-modal';
+import { RandomMemoryDeck, collectRandomMemoryCandidates } from './random-memory';
+import { collectJournalPhotos } from './journal-gallery';
+import { buildCalendarCellMenuSpec } from './context-menu-actions';
+import { populateJournalMenu } from './journal-menu';
+import { aggregateCalendarDays, withWeatherOnlyDays } from './calendar-summary';
+import { cachedMonthsReferencingMedia } from './calendar-media-refresh';
+import { MEDIA_EXTENSIONS, IMAGE_EXTENSIONS as MEDIA_IMAGE_EXTENSIONS, classifyMediaLink, createMediaAttachment, normalizeMediaLink } from './media-links';
+import { OverlayRegistry } from './overlay-registry';
 const { SerialTaskQueue } = require('./task-queue');
-const { formatCalendarMonth, formatJournalDate, getCalendarGridOffset, getCalendarWeekdays, getDisplayLanguage, LOCALE_TAGS, moodLabel, normalizeDisplayLanguageSetting, t }: typeof import('./i18n') = require('./i18n');
-const { getMoodColor } = require('./mood');
+import { formatCalendarMonth, formatJournalDate, getCalendarGridOffset, getCalendarWeekdays, getDisplayLanguage, LOCALE_TAGS, moodLabel, normalizeDisplayLanguageSetting, t } from './i18n';
+import { getMoodColor } from './mood';
 const { calendarDayFocusStep, shouldHandleCalendarMonthShortcut } = require('./calendar-keyboard');
-const { calendarEntryAffectsDisplay, calendarMediaAccessibilityLabel, calendarMoodMarker, calendarMoodMarkerClass, isCurrentCalendarMonth, shouldShowCalendarMood, shouldShowCalendarWeatherCard, shouldShowCalendarWeatherBadge, shouldShowCalendarWeatherLocation, shouldShowCalendarWrittenMarker } = require('./calendar-display');
-const { ViewVisibilityController, normalizeViewVisibilitySettings } = require('./view-visibility-controller');
+import { calendarEntryAffectsDisplay, calendarMediaAccessibilityLabel, calendarMoodMarker, calendarMoodMarkerClass, isCurrentCalendarMonth, shouldShowCalendarMood, shouldShowCalendarWeatherCard, shouldShowCalendarWeatherBadge, shouldShowCalendarWeatherLocation, shouldShowCalendarWrittenMarker } from './calendar-display';
+import { ViewVisibilityController, normalizeViewVisibilitySettings } from './view-visibility-controller';
 const { hasExistingImage } = require('./heic-embed');
 const { loadHeicCodec } = require('./heic-codec');
-const { ImageMetadataCache, HeicCache, HEIC_EXTS, ReverseGeocoder } = require('./image-metadata');
+import { ImageMetadataCache, HeicCache, HEIC_EXTS, ReverseGeocoder } from './image-metadata';
 const { formatExifDateTime } = require('./exif-tooltip');
-const { HeicThumbStore, DEFAULT_HEIC_THUMB_CACHE_DIR, normalizeHeicThumbCacheDir, isUnderCacheDir } = require('./heic-thumb-store');
+import { HeicThumbStore, DEFAULT_HEIC_THUMB_CACHE_DIR, normalizeHeicThumbCacheDir, isUnderCacheDir } from './heic-thumb-store';
 const { PreviewCache } = require('./preview-cache');
-const { detectPlatformCapabilities, resolveCapabilityRoute, usesPhoneLayout } = require('./platform-capabilities');
+import { detectPlatformCapabilities, resolveCapabilityRoute, usesPhoneLayout } from './platform-capabilities';
 const { createMobileMarkdownQuickEntry } = require('./mobile-quick-entry');
-const {
+import {
   getMediaControlOwner,
   shouldAddMediaInfoControl,
   shouldDismissMetadataFromPointer,
   shouldOpenCalendarDateFromPointer,
-} = require('./media-interaction');
-const { calendarCellTouchRouting, bindOpenOnPointer } = require('./touch-targets');
-const { shouldUseNoteMediaLongPress, bindNoteMediaLongPress } = require('./note-media-press');
+} from './media-interaction';
+import { calendarCellTouchRouting, bindOpenOnPointer } from './touch-targets';
+import { shouldUseNoteMediaLongPress, bindNoteMediaLongPress } from './note-media-press';
 const { cssUrl } = require('./css-url');
-const {
+import {
   DAYLINE_VIEW_TYPES,
   MOBILE_DAYLINE_VIEW,
   createSerialMobileDaylineModeController,
@@ -118,7 +119,7 @@ const {
   normalizeDaylineMobileMode,
   renderMobileDaylineModeControls,
   resolveMobileJournalLeaf,
-} = require('./dayline-mobile');
+} from './dayline-mobile';
 const { collectMobileDiagnostics, formatMobileDiagnostics } = require('./mobile-diagnostics');
 
 const VIEW_TYPE = 'calendar-sidebar-view';
@@ -204,17 +205,35 @@ function _mergeCacheByKey(diskValue, localValue) {
   return { ...disk, ...local };
 }
 
+type MobileAction = (transition: { leaf: WorkspaceLeaf }) => void;
+
 class DaylinePlugin extends Plugin {
+  declare _mobileDaylineLastMode?: 'calendar' | 'timeline';
+  declare _weatherManualDeleted: Set<string>;
+  declare _unloading: boolean;
+  declare moodStore: MoodStore;
+  declare previewCache: import('./preview-cache').PreviewCache;
+  declare heicThumbStore: HeicThumbStore;
+  declare _hostPositionMarkers: Set<HTMLElement>;
+  declare _overlayOriginalPositions: Map<HTMLElement, { value: string; priority: string }>;
+  declare _overlayRegistry: OverlayRegistry<HTMLElement, CalendarView>;
+  declare _reminderTimer: number;
+  declare _mobileTimelineFilter: JournalFilter;
+  declare _mobileDaylineLastViewTypeValue: string | null;
+  declare _dailyNoteCreations?: Map<string, Promise<TFile>>;
+  declare viewVisibilityController: ViewVisibilityController;
+  declare thumbnailService: ThumbnailService;
+  declare heicCache: HeicCache;
   declare capabilities: import('./platform-capabilities').PlatformCapabilities;
-  declare journalIndex: import('./journal-index').JournalIndex;
-  declare mediaService: import('./media-service').MediaService;
+  declare journalIndex: JournalIndex;
+  declare mediaService: MediaService;
   declare settings: typeof DEFAULT_SETTINGS & JournalIndexSettings & LanguageSettings & {
     showExif?: boolean;
     exifReverseGeocode?: boolean;
     weatherTimezone?: string;
   };
-  declare randomMemoryModal: import('./random-memory-modal').RandomMemoryModal | null;
-  declare lightboxModal: import('./media-lightbox-modal').MediaLightboxModal | null;
+  declare randomMemoryModal: RandomMemoryModal | null;
+  declare lightboxModal: MediaLightboxModal | null;
 
   async onload() {
     this._unloading = false;
@@ -500,7 +519,7 @@ class DaylinePlugin extends Plugin {
     }));
     subscribeJournalMetadataRefresh({
       metadataCache: this.app.metadataCache,
-      registerEvent: (eventRef) => this.registerEvent(eventRef),
+      registerEvent: (eventRef: EventRef) => this.registerEvent(eventRef),
       journalIndex: this.journalIndex,
       getSettings: () => this.settings,
       // Re-parsing a note can move a link's target without changing the note's
@@ -511,7 +530,7 @@ class DaylinePlugin extends Plugin {
   }
 
   /** Remove all note overlays and clear state on unload. */
-  async onunload() {
+  onunload() {
     this._unloading = true;
     this.randomMemoryModal?.close();
     this.lightboxModal?.close();
@@ -556,6 +575,10 @@ class DaylinePlugin extends Plugin {
       () => this.moodStore?.flush(),
       () => this.viewVisibilityController?.unload(),
     ];
+    void this._finishUnload(flushes);
+  }
+
+  async _finishUnload(flushes: Array<() => unknown>) {
     const results = await Promise.allSettled(flushes.map((flush) => Promise.resolve().then(flush)));
     for (const result of results) {
       if (result.status === 'rejected') {
@@ -587,7 +610,7 @@ class DaylinePlugin extends Plugin {
     }
   }
 
-  _showDaylineMenu(event) {
+  _showDaylineMenu(event: MouseEvent) {
     const menu = new Menu();
     menu.addItem((item) => item
       .setTitle(t(this.settings, 'calendarTitle'))
@@ -800,7 +823,7 @@ class DaylinePlugin extends Plugin {
     if (this.journalIndex?.isReady) await this.journalIndex.ensureReady?.(this.settings);
   }
 
-  _mobileDaylineViewTypes() {
+  _mobileDaylineViewTypes(): string[] {
     return [...DAYLINE_VIEW_TYPES];
   }
 
@@ -817,7 +840,7 @@ class DaylinePlugin extends Plugin {
     const preferred = getPreferredDaylineLeaf(this.app.workspace, lastViewType);
     if (preferred) return preferred;
     const workspace = this.app.workspace;
-    const activeLeaf = workspace?.activeLeaf;
+    const activeLeaf = workspace.getActiveViewOfType?.(View)?.leaf;
     if (activeLeaf && this._mobileDaylineViewTypes().includes(activeLeaf?.view?.getViewType?.())) return activeLeaf;
     return null;
   }
@@ -839,11 +862,11 @@ class DaylinePlugin extends Plugin {
     return null;
   }
 
-  _getMobileTimelineFilter() {
+  _getMobileTimelineFilter(): JournalFilter {
     return { ...(this._mobileTimelineFilter || {}) };
   }
 
-  _setMobileTimelineFilter(filter) {
+  _setMobileTimelineFilter(filter: JournalFilter) {
     this._mobileTimelineFilter = filter && typeof filter === 'object' ? { ...filter } : {};
   }
 
@@ -852,7 +875,7 @@ class DaylinePlugin extends Plugin {
       this._mobileDaylineModeController = createSerialMobileDaylineModeController({
         getLeaf: () => this._getMobileDaylineLeaf(),
         getViewType: (mode) => this._mobileDaylineViewType(mode),
-        revealLeaf: (leaf) => this.app.workspace.revealLeaf?.(leaf),
+        revealLeaf: (leaf: WorkspaceLeaf) => this._revealLeaf(leaf),
         onApplied: ({ mode, viewType }) => {
           this._mobileDaylineLastMode = mode;
           this._mobileDaylineLastViewTypeValue = viewType;
@@ -863,7 +886,7 @@ class DaylinePlugin extends Plugin {
     return this._mobileDaylineModeController;
   }
 
-  _openDaylineDrawerLeaf(preferredLeaf = null) {
+  _openDaylineDrawerLeaf(preferredLeaf: WorkspaceLeaf | null = null): WorkspaceLeaf | null {
     const workspace = this.app.workspace;
     if (preferredLeaf) return preferredLeaf;
     const lastLeaf = this._getMobileLastLeaf();
@@ -877,11 +900,11 @@ class DaylinePlugin extends Plugin {
     return this._getMobileDaylineLeaf();
   }
 
-  _requestMobileDaylineMode(mode, preferredLeaf = null, afterApply = null) {
+  _requestMobileDaylineMode(mode: string, preferredLeaf: WorkspaceLeaf | null = null, afterApply: MobileAction | null = null) {
     return this._getMobileDaylineModeController().request(mode, preferredLeaf, afterApply || undefined);
   }
 
-  async _redirectLegacyMobileDaylineLeaf(leaf) {
+  async _redirectLegacyMobileDaylineLeaf(leaf: WorkspaceLeaf) {
     if (!leaf) return false;
     const opened = await this._openMobileDayline(this._mobileDaylineLastMode || 'calendar', leaf);
     if (!opened) return false;
@@ -889,13 +912,13 @@ class DaylinePlugin extends Plugin {
     return true;
   }
 
-  async _activateMobileMode(mode, afterApply = null) {
+  async _activateMobileMode(mode: string, afterApply: MobileAction | null = null) {
     const normalized = normalizeDaylineMobileMode(mode);
     this._recordMobileDiagnostic(`mode-request:${normalized}`);
     return this._openMobileDayline(normalized, null, afterApply);
   }
 
-  async _openMobileDayline(mode = 'calendar', preferredLeaf = null, afterApply = null) {
+  async _openMobileDayline(mode = 'calendar', preferredLeaf: WorkspaceLeaf | null = null, afterApply: MobileAction | null = null) {
     if (!this.capabilities?.isMobile) return false;
     try {
       // Dayline opens in the right drawer, so a note opened from a date can
@@ -925,7 +948,7 @@ class DaylinePlugin extends Plugin {
 
   async openTimelineGallery() {
     const open = (leaf?: WorkspaceLeaf) => {
-      const view = leaf?.view as InstanceType<typeof JournalTimelineView> | undefined;
+      const view = leaf?.view as JournalTimelineView | undefined;
       view?.setViewMode?.('gallery');
     };
     if (this._usesPhoneDaylineMode()) {
@@ -973,7 +996,7 @@ class DaylinePlugin extends Plugin {
     await this.openJournalFile(file);
   }
 
-  async openJournalFile(file) {
+  async openJournalFile(file: TFile) {
     const workspace = this.app.workspace;
     const phoneMode = this._usesPhoneDaylineMode();
     // Only the phone interface lacks tabs to reuse, so only there may this
@@ -983,16 +1006,22 @@ class DaylinePlugin extends Plugin {
     // never the Dayline drawer leaf, or the calendar would be replaced and a
     // fresh drawer leaf would pile up on every later open.
     const journalLeaf = phoneMode ? this._getMobileJournalLeaf() : null;
-    const leaf = phoneMode
+    const leaf = (phoneMode
       ? resolveMobileJournalLeaf(workspace, journalLeaf)
-      : getJournalOpenLeaf(workspace, false);
+      : getJournalOpenLeaf(workspace, false)) as WorkspaceLeaf | null;
     if (!leaf) throw new Error('No markdown leaf is available');
     // Only main-area leaves may be remembered as the phone journal leaf.
     if (phoneMode && !journalLeaf && isMainAreaLeaf(workspace, leaf)) this._mobileJournalLeaf = leaf;
     await leaf.openFile(file);
-    await workspace.revealLeaf?.(leaf);
+    if (requireApiVersion('1.7.2')) await workspace.revealLeaf?.(leaf);
     workspace.setActiveLeaf?.(leaf, { focus: true });
     return leaf;
+  }
+
+  async _revealLeaf(leaf: WorkspaceLeaf) {
+    const workspace = this.app.workspace;
+    if (requireApiVersion('1.7.2')) await workspace.revealLeaf?.(leaf);
+    else workspace.setActiveLeaf(leaf);
   }
 
   async _openTimelineView() {
@@ -1003,7 +1032,7 @@ class DaylinePlugin extends Plugin {
     const leaf = this.app.workspace.getRightLeaf(false) || this.app.workspace.getLeaf(true);
     if (!leaf) throw new Error('could not create timeline leaf');
     await leaf.setViewState({ type: JOURNAL_TIMELINE_VIEW, active: true });
-    this.app.workspace.revealLeaf(leaf);
+    await this._revealLeaf(leaf);
   }
 
   async createDailyNoteForToday() {
@@ -1064,7 +1093,7 @@ class DaylinePlugin extends Plugin {
     // The settings pane covers the window the tour is about to point at.
     if (options.replay === true) {
       try {
-        this.app.setting?.close?.();
+        (this.app as App & { setting?: { close?(): void } }).setting?.close?.();
       } catch (error) {
         console.warn('[Dayline] Could not close settings before the tour:', error?.message || error);
       }
@@ -1115,7 +1144,7 @@ class DaylinePlugin extends Plugin {
     // Resolved once: the numbers cannot change while the tour is on screen.
     const copy = this._onboardingCopyValues();
     return {
-      localize: (key, values) => t(this.settings, key, { ...copy, ...values }),
+      localize: (key: string, values: Record<string, unknown>) => t(this.settings, key, { ...copy, ...values }),
       prepareStep: (step) => this._prepareOnboardingStep(step),
       teardownStep: (step) => this._teardownOnboardingStep(step),
       onFinish: () => {
@@ -1374,8 +1403,7 @@ class DaylinePlugin extends Plugin {
    */
   async _focusTodayNoteBody() {
     for (let attempt = 0; attempt < 20; attempt += 1) {
-      const view = this.app.workspace.activeLeaf?.view;
-      const editor = view?.editor;
+      const editor = this.app.workspace.activeEditor?.editor;
       if (editor && typeof editor.setCursor === 'function' && typeof editor.lineCount === 'function') {
         try {
           const line = Math.max(0, editor.lineCount() - 1);
@@ -1406,7 +1434,7 @@ class DaylinePlugin extends Plugin {
 
   async recordCurrentMood() {
     if (this.journalIndex?.isReady) await this.journalIndex.ensureReady?.(this.settings);
-    const activeFile = this.app.workspace.activeLeaf?.view?.file;
+    const activeFile = this.app.workspace.getActiveViewOfType(FileView)?.file;
     const sources = this.journalIndex.resolveSources(this.settings);
     const activeIsJournal = activeFile?.extension === 'md'
       && sources.some((source) => source.dailyNoteConfig
@@ -1477,7 +1505,7 @@ class DaylinePlugin extends Plugin {
    * it empty here would bypass the Daily Notes template and Templater, and the
    * blank file would later be opened as "today's note" (P-07).
    */
-  async _ensureMoodJournalFile(path) {
+  async _ensureMoodJournalFile(path: string) {
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) return existing;
     const date = this._dailyNoteDateForPath(path);
@@ -1520,13 +1548,13 @@ class DaylinePlugin extends Plugin {
    * hash lookup rather than a scan of every note; hosts and test doubles that
    * only expose `getEntries()` still work.
    */
-  _indexedEntry(path) {
+  _indexedEntry(path: string) {
     const index = this.journalIndex;
     if (typeof index?.getEntry === 'function') return index.getEntry(path);
     return index?.getEntries?.().find((item) => item.path === path);
   }
 
-  async openMoodPicker(path, options = {}) {
+  async openMoodPicker(path: string, options: { ensureFile?: boolean; allowDateSelection?: boolean } = {}) {
     if (this._warnIfMoodStoreReadOnly()) return null;
     if (path && options.ensureFile !== false) await this._ensureMoodJournalFile(path);
     const entry = this._indexedEntry(path);
@@ -1541,7 +1569,7 @@ class DaylinePlugin extends Plugin {
       customLabels: this.moodStore.getCustomLabels(),
       settings: this.settings,
       allowDateSelection: options.allowDateSelection === true,
-      onDateChange: async (date) => {
+      onDateChange: async (date: string) => {
         const nextPath = this.getDailyNoteTarget(date).path;
         const nextEntry = this._indexedEntry(nextPath);
         return {
@@ -1550,7 +1578,7 @@ class DaylinePlugin extends Plugin {
           customLabels: this.moodStore.getCustomLabels(),
         };
       },
-      onSave: async ({ filePath, score, labels, note }) => {
+      onSave: async ({ filePath, score, labels, note }: { filePath?: string; score: unknown; labels: string[]; note?: string }) => {
         const targetPath = filePath || path;
         const file = await this._ensureMoodJournalFile(targetPath);
         await this.moodStore.set(file.path, score, labels, this.settings, note);
@@ -1575,7 +1603,7 @@ class DaylinePlugin extends Plugin {
     }).open();
   }
 
-  async deleteMoodRecord(path) {
+  async deleteMoodRecord(path: string) {
     if (this._warnIfMoodStoreReadOnly()) return false;
     const label = t(this.settings, 'deleteMoodConfirm');
     if (typeof window !== 'undefined' && !window.confirm(`${label}\n${path}`)) return false;
@@ -1637,7 +1665,7 @@ class DaylinePlugin extends Plugin {
    * so an empty entry list only means it is not ready yet; fall back to the vault
    * so a note the user did write is never reported as missing (P-06).
    */
-  _hasJournalEntryForDate(date) {
+  _hasJournalEntryForDate(date: string) {
     if (this.journalIndex?.isReady && typeof this.journalIndex.getEntries === 'function') {
       // The sorted snapshot makes a one-day range a binary search rather than a
       // scan of every note, and this runs once a minute all day.
@@ -1648,11 +1676,11 @@ class DaylinePlugin extends Plugin {
     return Boolean(path && this.app?.vault?.getAbstractFileByPath?.(path));
   }
 
-  getDailyNoteTarget(date) {
+  getDailyNoteTarget(date: string) {
     try {
       return resolveDailyNoteTarget(this.app, this.settings, date);
     } catch (error) {
-      throw new Error(t(this.settings, error.message));
+      throw new Error(t(this.settings, error instanceof Error ? error.message : 'sourceDailyUnavailable'));
     }
   }
 
@@ -1664,7 +1692,7 @@ class DaylinePlugin extends Plugin {
    * used to make the loser throw "File already exists", so the in-flight
    * creation is cached per path (P-13).
    */
-  async createDailyNoteForDate(dateStr) {
+  async createDailyNoteForDate(dateStr: string): Promise<TFile> {
     if (this.journalIndex?.isReady) await this.journalIndex.ensureReady?.(this.settings);
     const { folder, path, title } = this.getDailyNoteTarget(dateStr);
     const existing = this.app.vault.getAbstractFileByPath(path);
@@ -1685,13 +1713,16 @@ class DaylinePlugin extends Plugin {
     }
   }
 
-  async _createDailyNoteFile(folder, path, dateStr, title = dateStr) {
+  async _createDailyNoteFile(folder: string, path: string, dateStr: string, title = dateStr) {
     await this.ensureFolder(folder);
     const templatePath = resolveDailyNoteConfig(this.app, this.settings).template;
     if (templatePath) {
       const templateFile = this.app.vault.getAbstractFileByPath(String(templatePath).replace(/\.md$/, '') + '.md');
       if (templateFile instanceof TFile) {
-        const tp = this.app.plugins?.getPlugin?.('templater-obsidian')?.templater;
+        const { plugins } = this.app as App & { plugins?: { getPlugin?(id: string): { templater?: {
+          create_new_note_from_template?(template: TFile, folder: string, title: string, open: boolean): Promise<unknown>;
+        } } | null } };
+        const tp = plugins?.getPlugin?.('templater-obsidian')?.templater;
         if (tp?.create_new_note_from_template) {
           const result = await tp.create_new_note_from_template(templateFile, folder, title, false);
           if (result instanceof TFile) return result;
@@ -1709,7 +1740,7 @@ class DaylinePlugin extends Plugin {
    * The file may have been created by another plugin while this call was in
    * flight; re-query instead of surfacing its "already exists" error.
    */
-  async _createVaultFile(path, content) {
+  async _createVaultFile(path: string, content: string) {
     try {
       return await this.app.vault.create(path, content);
     } catch (error) {
@@ -1727,7 +1758,7 @@ class DaylinePlugin extends Plugin {
     try { await this.app.vault.createFolder(normalized); } catch { /* folder may have been created concurrently */ }
   }
 
-  async ensureJournalFile(path, content) {
+  async ensureJournalFile(path: string, content: string) {
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) return existing;
     // A file at the vault root has no parent folder to create. Deriving it from
@@ -1737,7 +1768,7 @@ class DaylinePlugin extends Plugin {
   }
 
   /** Route a vault modify to the mood metadata store or the journal index. */
-  _handleVaultModify(file) {
+  _handleVaultModify(file: TAbstractFile) {
     if (this._isMoodMetadataFile(file)) {
       this._reloadMoodMetadataFromDisk();
       return;
@@ -1750,7 +1781,7 @@ class DaylinePlugin extends Plugin {
     return typeof path === 'string' && path.length > 0 ? normalizeVaultPath(path) : '';
   }
 
-  _isMoodMetadataFile(file) {
+  _isMoodMetadataFile(file: TAbstractFile) {
     const target = this._moodMetadataPath();
     if (!target || !file?.path) return false;
     return normalizeVaultPath(file.path) === target;
@@ -1814,7 +1845,7 @@ class DaylinePlugin extends Plugin {
     this.journalIndex.removeFile(file.path);
   }
 
-  async _handleJournalRename(file, oldPath) {
+  async _handleJournalRename(file: TAbstractFile, oldPath: string) {
     this._notifyCalendarImageChange(file);
     if (oldPath && MEDIA_EXTENSIONS.includes(String(oldPath).split('.').pop()?.toLowerCase())) {
       this._invalidateMediaCaches(oldPath);
@@ -1857,7 +1888,7 @@ class DaylinePlugin extends Plugin {
     }
   }
 
-  _invalidateMediaCaches(path) {
+  _invalidateMediaCaches(path: string) {
     if (!path) return;
     this.exifCache?.invalidate(path);
     this.heicCache?.invalidate(path);
@@ -1922,7 +1953,7 @@ class DaylinePlugin extends Plugin {
     const files = new Map();
     // `collectHeicAttachments` also covers the frontmatter `cover` link, which
     // is not part of `entry.media`.
-    for (const attachment of collectHeicAttachments(this.journalIndex?.getEntries?.() || [])) {
+    for (const attachment of collectHeicAttachments(this.journalIndex?.getEntries?.() || []) as MediaAttachment[]) {
       const file = this.app.metadataCache?.getFirstLinkpathDest?.(attachment.normalizedLink, attachment.sourcePath)
         || this.app.vault?.getAbstractFileByPath?.(attachment.normalizedLink);
       if (file?.path && !files.has(file.path)) files.set(file.path, file);
@@ -1995,10 +2026,10 @@ class DaylinePlugin extends Plugin {
     });
   }
 
-  _queueJournalWrite(label, task, formatNotice) {
+  _queueJournalWrite(label: string, task: () => Promise<unknown>, formatNotice?: (detail: string) => string) {
     return this._journalWriteQueue.add(task).catch((error) => {
       console.warn(`[Dayline] ${label} failed:`, error?.message || error);
-      const detail = error?.message || error;
+      const detail = error instanceof Error ? error.message : String(error);
       new Notice(formatNotice ? formatNotice(detail) : `${label}: ${detail}`);
     });
   }
@@ -2012,7 +2043,7 @@ class DaylinePlugin extends Plugin {
     this._hostPositionMarkers?.clear();
   }
 
-  _restoreHostPosition(container) {
+  _restoreHostPosition(container: HTMLElement) {
     const original = this._overlayOriginalPositions?.get(container);
     if (!original) return;
     if (original.value) container.style.setProperty('position', original.value, original.priority);
@@ -2063,7 +2094,7 @@ class DaylinePlugin extends Plugin {
     this._exifTooltipEl = tip;
   }
 
-  _showExifTooltip(anchorEl, fields, loading, kind = 'image', heading = '') {
+  _showExifTooltip(anchorEl: HTMLElement, fields: ExifField[] | null, loading: boolean, kind = 'image', heading = '') {
     const tip = this._exifTooltipEl;
     if (!tip || !anchorEl?.isConnected) return;
     // U-08: `t()` resolves a `'system'` language live, so the `_l` locale table
@@ -2182,7 +2213,7 @@ class DaylinePlugin extends Plugin {
     return run;
   }
 
-  async _runJournalEmbedExifSync(file, cache) {
+  async _runJournalEmbedExifSync(file: TFile, cache: CachedMetadata | null) {
     const fileCache = cache || this.app.metadataCache.getFileCache(file);
     const embeds = Array.isArray(fileCache?.embeds) ? fileCache.embeds : [];
     for (const embed of embeds) {
@@ -2197,9 +2228,9 @@ class DaylinePlugin extends Plugin {
   }
 
   /** `{ mtime, size }` for a media file, or null when the adapter cannot stat it. */
-  async _statMediaVersion(file) {
+  async _statMediaVersion(file: TFile) {
     const statPromise = this.app.vault?.adapter?.stat?.(file.path);
-    const stat = statPromise ? await statPromise.catch(() => null) : null;
+    const stat = await statPromise?.catch(() => null);
     return stat ? { mtime: Number(stat.mtime) || 0, size: Number(stat.size) || 0 } : null;
   }
 
@@ -2237,7 +2268,7 @@ class DaylinePlugin extends Plugin {
    * is still current is returned as a copy; otherwise the EXIF is read and the
    * record plus top-level `latitude`/`longitude` are persisted.
    */
-  async _getPersistedExifFields(file, notePath, imageLink, options = {}) {
+  async _getPersistedExifFields(file: TFile, notePath: string, imageLink: string, options = {}) {
     const note = this.app.vault.getAbstractFileByPath(notePath);
     const normalizedLink = normalizeMediaLink(imageLink);
     const frontmatter = note instanceof TFile
@@ -2300,7 +2331,7 @@ class DaylinePlugin extends Plugin {
     // The onboarding tour is the only thing that may interrupt a first launch;
     // keep the distinction between "no data.json" and "an older install".
     this._hasPersistedSettings = hasPersistedSettings;
-    const data = raw || {};
+    const data: Record<string, unknown> = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
     // Extract weather cache separately so it doesn't get overwritten by saveSettings
     this.weatherCache = data.weatherCache || {};
     // Manual readings are user data, not cache: they live in their own map so a
@@ -2520,11 +2551,13 @@ class DaylinePlugin extends Plugin {
     }
 
     await leaf.setViewState({ type: VIEW_TYPE, active: true });
-    workspace.revealLeaf(leaf);
+    await this._revealLeaf(leaf);
 
     // Move calendar container above file explorer.
     try {
-      const ls = workspace.leftSplit;
+      // The optional sidebar reorder uses Obsidian's internal split layout.
+      type Pane = { containerEl: HTMLElement; children?: WorkspaceLeaf[] };
+      const ls = workspace.leftSplit as { children?: Pane[]; containerEl?: HTMLElement };
       if (ls && ls.children && ls.containerEl) {
         let calContainer, feContainer;
         for (const child of ls.children) {
@@ -2559,8 +2592,25 @@ class DaylinePlugin extends Plugin {
 /* ============================================================
    Calendar View (ItemView)
    ============================================================ */
+type CalendarCell = { cell: HTMLElement; fingerprint: string | null; dateEntry: CalendarDaySummary };
+type MarkdownLeaf = WorkspaceLeaf & { containerEl: HTMLElement; view: MarkdownView };
+
 class CalendarView extends ItemView {
-  constructor(leaf, plugin) {
+  declare _exifNoteDisposers: Map<HTMLElement, Array<() => void>>;
+  declare _otdProvider: OnThisDayProvider;
+  declare _weatherCardEl: HTMLElement | null;
+  declare weather: import('./weather-service').WeatherService;
+  declare _weatherSnapshot: WeatherSnapshot | null;
+  declare _weatherCardDate: string | null;
+  declare exifCache: { get(file: TFile): Promise<ExifField[] | null> };
+  declare displayMonth: Date;
+  declare monthCache: Map<string, Map<string, CalendarDaySummary>>;
+  declare _gridCells: Map<string, CalendarCell>;
+  declare _calendarKeydownHandler: ((event: KeyboardEvent) => void) | null;
+  declare mediaService: MediaService;
+  declare activeDate: string | null;
+  declare plugin: DaylinePlugin;
+  constructor(leaf: WorkspaceLeaf, plugin: DaylinePlugin) {
     super(leaf);
     this.plugin = plugin;
     this.app = plugin.app;
@@ -2569,7 +2619,7 @@ class CalendarView extends ItemView {
     const [todayYear, todayMonth] = _daylineDate(this.plugin.settings).split('-').map(Number);
     this.displayMonth = new Date(todayYear, todayMonth - 1, 1);
     // Cache: "2026-7" → Map<"2026-07-15", embedLink[]>
-    this.monthCache = new Map();
+    this.monthCache = new Map<string, Map<string, CalendarDaySummary>>();
     this._refreshTimer = null;
     // P-17: coalesced repaint. A burst of triggers (a date click plus the
     // active-leaf-change it causes) must rebuild the grid once.
@@ -2816,7 +2866,7 @@ class CalendarView extends ItemView {
 
   _handleActiveLeafChange() {
     const previousMonth = this._monthKey(this.displayMonth);
-    const activeView = this.app.workspace.activeLeaf?.view;
+    const activeView = this.app.workspace.getActiveViewOfType?.(View);
     if (shouldPreserveCalendarSelection(activeView, this)) return;
     this._syncActiveDate();
     if (usesPhoneLayout(this.plugin.capabilities) && this.activeDate) {
@@ -2836,7 +2886,7 @@ class CalendarView extends ItemView {
   }
 
   /* ----- File change refresh (debounced) ----- */
-  _onMediaChanged(file) {
+  _onMediaChanged(file: TFile) {
     if (!(file instanceof TFile)) return;
 
     const extension = file.extension?.toLowerCase();
@@ -2864,15 +2914,15 @@ class CalendarView extends ItemView {
     }, 300);
   }
 
-  _onImageChanged(file) { this._onMediaChanged(file); }
+  _onImageChanged(file: TFile) { this._onMediaChanged(file); }
 
-  _resolveMediaAttachmentPath(attachment) {
+  _resolveMediaAttachmentPath(attachment: MediaAttachment) {
     if (!attachment || attachment.external) return undefined;
     const resolved = this.app.metadataCache?.getFirstLinkpathDest?.(attachment.normalizedLink, attachment.sourcePath);
     return resolved?.path;
   }
 
-  async _onJournalIndexChanged(change) {
+  async _onJournalIndexChanged(change: JournalIndexChange) {
     if (change?.type !== 'file') {
       await this.refresh();
       // The pre-warm timer and its running guard belong to the plugin instance,
@@ -2882,7 +2932,7 @@ class CalendarView extends ItemView {
       return;
     }
 
-    const entries = [change.previous, change.entry].filter(Boolean);
+    const entries = [change.previous, change.entry].filter((entry): entry is JournalEntry => Boolean(entry));
     // OTD excerpts depend on journal prose/frontmatter even when the calendar
     // projection is unchanged. Invalidate its content cache independently.
     const otdDates = Array.from(new Set(entries.map((entry) => entry.date).filter(Boolean)));
@@ -2977,7 +3027,7 @@ class CalendarView extends ItemView {
     this.monthCache.set(key, new Map()); // placeholder
 
     const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-    const map = new Map();
+    const map = new Map<string, CalendarDaySummary>();
     // Probing a cached snapshot resolves a daily-note path and reads the vault,
     // and a month build asks about the same dates repeatedly. Answer each
     // (date, path) pair once per build.
@@ -3069,7 +3119,7 @@ class CalendarView extends ItemView {
     return value;
   }
 
-  _dailyNotePathFor(dateStr) {
+  _dailyNotePathFor(dateStr: string): string | undefined {
     const cache = this._dailyNotePaths;
     if (cache) {
       const hit = cache.get(dateStr);
@@ -3097,7 +3147,7 @@ class CalendarView extends ItemView {
     this._gridGestureRelease?.();
     this._gridGestureRelease = null;
     const previousCells = this._gridCells;
-    this._gridCells = new Map();
+    this._gridCells = new Map<string, CalendarCell>();
     // A paint is synchronous, so every weather probe and daily-note path it
     // makes can be answered once and reused across the grid.
     this._weatherProbes = new Map();
@@ -3125,7 +3175,7 @@ class CalendarView extends ItemView {
     const month = this.displayMonth.getMonth();
     const todayStr = _daylineDate(this.plugin.settings);
     const key = this._monthKey(this.displayMonth);
-    const imageMap = this.monthCache.get(key) || new Map();
+    const imageMap = this.monthCache.get(key) ?? new Map<string, CalendarDaySummary>();
 
     // --- Header: month navigation and view-local controls ---
     // The month title reads first as plain text; both arrows sit together on the
@@ -3286,7 +3336,7 @@ class CalendarView extends ItemView {
       }
 
       const moodPath = dateEntry.primaryEntryPath || dateEntry.path || this._dailyNotePathFor(dateStr);
-      const mood = shouldShowCalendarMood(settings) ? this.plugin.moodStore?.get(moodPath) || dateEntry.mood : undefined;
+      const mood = shouldShowCalendarMood(settings) ? (moodPath && this.plugin.moodStore?.get(moodPath)) || dateEntry.mood : undefined;
       const hasMoodTarget = Boolean(mood) || Boolean(dateEntry.hasRecord);
       let moodOptions = null;
       if (touchRouting.showMoodControl && shouldShowCalendarMood(settings) && hasMoodTarget) {
@@ -3393,18 +3443,19 @@ class CalendarView extends ItemView {
     }
   }
 
-  _bindGridDelegation(grid) {
+  _bindGridDelegation(grid: HTMLElement) {
     this._gridGestureRelease?.();
-    const cellOf = (target) => {
-      const cell = target?.closest?.('.cal-day:not(.cal-day-empty)');
+    const cellOf = (target: EventTarget | null) => {
+      const cell = (target as Element | null)?.closest?.<HTMLElement>('.cal-day:not(.cal-day-empty)');
       return cell && grid.contains(cell) ? cell : null;
     };
-    const controller = new grid.ownerDocument.defaultView.AbortController();
+    const controller = new grid.ownerDocument.defaultView!.AbortController();
     const { signal } = controller;
     grid.addEventListener('contextmenu', (event) => {
       if (this.plugin.capabilities?.isMobile) return;
       const cell = cellOf(event.target);
       const date = cell?.dataset.calendarFocus?.slice(4);
+      if (!date) return;
       const painted = this._gridCells.get(date);
       if (!painted || painted.cell !== cell) return;
       const summary = painted.dateEntry;
@@ -3431,7 +3482,7 @@ class CalendarView extends ItemView {
     }, { signal });
     // Open on click so the trailing tap cannot dismiss a newly opened modal.
     grid.addEventListener('click', (event) => {
-      const button = event.target?.closest?.('.cal-mood-button');
+      const button = (event.target as Element | null)?.closest?.<HTMLElement>('.cal-mood-button');
       if (!button || !grid.contains(button)) return;
       event.stopPropagation();
       void this.plugin.openMoodPicker(button.dataset.moodPath, { allowDateSelection: true, ensureFile: false });
@@ -3450,8 +3501,9 @@ class CalendarView extends ItemView {
     };
   }
 
-  _openGridCell(cell) {
+  _openGridCell(cell: HTMLElement | null) {
     const dateStr = cell?.dataset.calendarFocus?.slice(4);
+    if (!dateStr) return;
     const painted = this._gridCells.get(dateStr);
     if (!painted || painted.cell !== cell) return;
     const { dateEntry } = painted;
@@ -3459,7 +3511,7 @@ class CalendarView extends ItemView {
     else this._openNote(dateStr, dateEntry.primaryEntryPath || dateEntry.path || undefined);
   }
 
-  _renderMonthJump(containerEl) {
+  _renderMonthJump(containerEl: HTMLElement) {
     const panel = containerEl.createDiv({ cls: 'cal-jump-panel' });
     panel.setAttribute('aria-label', t(this.plugin.settings, 'jumpToMonth'));
     panel.addEventListener('keydown', (event) => {
@@ -3542,10 +3594,10 @@ class CalendarView extends ItemView {
   /* ----- EXIF Tooltip (delegates to plugin) ----- */
 
   _ensureExifTooltip() { this.plugin._ensureExifTooltip(); }
-  _showExifTooltip(el, fields, loading, kind, heading) { this.plugin._showExifTooltip(el, fields, loading, kind, heading); }
+  _showExifTooltip(el: HTMLElement, fields: ExifField[] | null, loading: boolean, kind: string, heading: string) { this.plugin._showExifTooltip(el, fields, loading, kind, heading); }
   _hideExifTooltip() { this.plugin._hideExifTooltip(); }
 
-  _onMediaEnter(cell, attachment, immediate = false, heading = '') {
+  _onMediaEnter(cell: HTMLElement, attachment: MediaAttachment, immediate = false, heading = '') {
     if (!this.plugin.settings.showExif || !attachment) return;
     if (immediate && this.plugin._toggleExifTouch(cell)) return;
     const hoverToken = this.plugin._beginExifHover();
@@ -3584,7 +3636,7 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Render weather card below month header (idempotent) ----- */
-  _renderWeatherCard(containerEl) {
+  _renderWeatherCard(containerEl: HTMLElement) {
     const s = this.plugin.settings;
     // U-08: resolve the locale at call time so a `'system'` setting follows the
     // OS language without a reload.
@@ -3701,13 +3753,13 @@ class CalendarView extends ItemView {
     return onThisDayEntryDate(this.activeDate, _daylineDate(this.plugin.settings));
   }
 
-  _openOnThisDayForDate(dateStr) {
+  _openOnThisDayForDate(dateStr?: string) {
     const parsed = parseOnThisDayMonthDay(dateStr || this._onThisDayTargetDate());
     if (!parsed) return;
     this.plugin.openOnThisDay(parsed.month, parsed.day);
   }
 
-  _bindOnThisDayOpener(el, dateStr) {
+  _bindOnThisDayOpener(el: HTMLElement, dateStr?: string) {
     const open = (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -3719,7 +3771,7 @@ class CalendarView extends ItemView {
     el.addEventListener('click', open);
   }
 
-  _renderOnThisDayHeader(headerActions) {
+  _renderOnThisDayHeader(headerActions: HTMLElement) {
     if (!shouldShowHeaderOnThisDayEntry(this.plugin.settings)) return;
     const dateStr = this._onThisDayTargetDate();
     const lang = getDisplayLanguage(this.plugin.settings);
@@ -3742,7 +3794,7 @@ class CalendarView extends ItemView {
     this._bindOnThisDayOpener(btn, dateStr);
   }
 
-  _renderOnThisDayEntry(containerEl) {
+  _renderOnThisDayEntry(containerEl: HTMLElement) {
     const token = this._otdStripToken = (this._otdStripToken || 0) + 1;
     clearOnThisDayStrip(containerEl);
     if (!shouldShowMergedOnThisDayEntry(this.plugin.settings) || !this._otdProvider) return;
@@ -3751,7 +3803,7 @@ class CalendarView extends ItemView {
     const parsed = parseOnThisDayMonthDay(dateStr);
     if (!parsed) return;
 
-    this._otdProvider.getEntries(parsed.month, parsed.day).then((entries) => {
+    this._otdProvider.getEntries(parsed.month, parsed.day).then((entries: OnThisDayPreviewEntry[]) => {
       if (this.closed || token !== this._otdStripToken || !containerEl.isConnected) return;
       this._mountMergedOnThisDayStrip(containerEl, dateStr, parsed.month, parsed.day, entries);
     }).catch((error) => {
@@ -3760,7 +3812,7 @@ class CalendarView extends ItemView {
     });
   }
 
-  _mountMergedOnThisDayStrip(containerEl, dateStr, month, day, entries) {
+  _mountMergedOnThisDayStrip(containerEl: HTMLElement, dateStr: string, month: number, day: number, entries: OnThisDayPreviewEntry[]) {
     clearOnThisDayStrip(containerEl);
     const preview = pickOnThisDayPreview(entries);
     if (!preview) return;
@@ -3782,7 +3834,7 @@ class CalendarView extends ItemView {
       dateStr,
     });
 
-    const photo = strip.querySelector('.cal-otd-strip-photo');
+    const photo = strip.querySelector<HTMLElement>('.cal-otd-strip-photo');
     const chevron = strip.querySelector('.cal-otd-strip-chevron');
     if (chevron) setIcon(chevron, 'chevron-right');
     if (photo && preview.image) {
@@ -3843,7 +3895,7 @@ class CalendarView extends ItemView {
     card.removeClass('cal-weather-loading');
     card.removeClass('cal-weather-error');
 
-    const locationEl = card.querySelector('.cal-weather-location');
+    const locationEl = card.querySelector<HTMLElement>('.cal-weather-location');
     const detailEl = card.querySelector('.cal-weather-detail');
     const extraEl = card.querySelector('.cal-weather-extra');
     const statusEl = card.querySelector('.cal-weather-status');
@@ -3928,7 +3980,7 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Location line: the place alone; the "Weather location" label is its accessible name ----- */
-  _setWeatherLocation(locationEl, lang, place) {
+  _setWeatherLocation(locationEl: HTMLElement, lang: string, place?: string) {
     const name = String(place || '');
     locationEl.setText(name);
     locationEl.title = name;
@@ -3962,18 +4014,19 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Temperature line shared by the overlay build and refresh paths ----- */
-  _weatherTemperatureText(snap, dateStr, unitSym) {
+  _weatherTemperatureText(snap: unknown, dateStr: string, unitSym: string) {
+    if (!snap || typeof snap !== 'object') return '—';
     const record = this.weather.getManualTemperature(dateStr);
     if (record) {
       const value = formatTemperatureValue(this.weather.resolveDisplayTemperature(dateStr, snap));
       const time = formatManualTime(record.time);
       return time ? `${value}${unitSym} · ${time}` : `${value}${unitSym}`;
     }
-    return this._weatherReadingText(snap, dateStr, unitSym);
+    return this._weatherReadingText(snap as WeatherSnapshot, dateStr, unitSym);
   }
 
   /** "Now 30°C" only for today; a past date's cached "Now" reading shows that day's high. */
-  _weatherReadingText(snap, dateStr, unitSym) {
+  _weatherReadingText(snap: WeatherSnapshot, dateStr: string | null, unitSym: string) {
     const lang = getDisplayLanguage(this.plugin.settings);
     const timezone = this.plugin.settings?.weatherTimezone || 'auto';
     const fetchedAt = new Date(String(snap.fetchedAt || ''));
@@ -3981,7 +4034,7 @@ class CalendarView extends ItemView {
       ? clockTimeFromParts(getClockPartsInTimeZone(fetchedAt, timezone))
       : '';
     const reading = weatherTemperatureReading(snap, dateStr === _daylineDate(this.plugin.settings), fetchedClock);
-    const value = `${reading.value ?? '?'}${unitSym}`;
+    const value = `${typeof reading.value === 'number' || typeof reading.value === 'string' ? reading.value : '?'}${unitSym}`;
     if (reading.label) return `${_l(lang, reading.label)} ${value}`;
     return reading.time ? `${value} · ${reading.time}` : value;
   }
@@ -3996,7 +4049,7 @@ class CalendarView extends ItemView {
     const settings = this.plugin.settings;
     if (!settings.weatherEnabled) return;
     const targetDate = dateStr || this.activeDate || _daylineDate(settings);
-    const currentSnap = snapshot === undefined
+    const currentSnap: unknown = snapshot === undefined
       ? this.weather.getCachedSnapshot(targetDate)
       : snapshot;
     const record = this.weather.getManualTemperature(targetDate);
@@ -4004,8 +4057,9 @@ class CalendarView extends ItemView {
     const defaultTime = clockTimeFromParts(
       getClockPartsInTimeZone(new Date(), settings.weatherTimezone || 'auto'),
     );
-    const snapshotTemperature = typeof currentSnap?.temperature === 'number'
-      ? displayToCelsius(currentSnap.temperature, units)
+    const temperature = currentSnap && typeof currentSnap === 'object' && 'temperature' in currentSnap ? currentSnap.temperature : null;
+    const snapshotTemperature = typeof temperature === 'number'
+      ? displayToCelsius(temperature, units)
       : null;
     new WeatherTemperatureModal(this.app, {
       settings,
@@ -4015,7 +4069,7 @@ class CalendarView extends ItemView {
       initialCelsius: record ? record.celsius : snapshotTemperature,
       initialTime: record?.time || defaultTime,
       defaultTime,
-      onSubmit: (celsius, time) => {
+      onSubmit: (celsius: number | null, time: string | null) => {
         if (celsius == null) {
           this.weather.setManualTemperature(targetDate, null);
           new Notice(t(settings, 'weatherTemperatureCleared', { date: targetDate }));
@@ -4122,12 +4176,12 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Unit symbol helper ----- */
-  _unitSymbol(units) {
+  _unitSymbol(units: unknown) {
     return units === 'imperial' ? '\u00B0F' : '\u00B0C'; // °F / °C
   }
 
   /* ----- Resolve and set background image ----- */
-  async _setBackground(bgEl, summary) {
+  async _setBackground(bgEl: HTMLElement, summary: CalendarDaySummary) {
     const token = this._fetchToken;
     const current = () => !this.closed && token === this._fetchToken && bgEl.isConnected;
     try {
@@ -4167,7 +4221,7 @@ class CalendarView extends ItemView {
     else bgEl.style.backgroundImage = `url("${resource}")`;
   }
 
-  _resolveImmediateImageResource(summary) {
+  _resolveImmediateImageResource(summary: CalendarDaySummary) {
     const candidate = summary?.cover || summary?.media?.find?.((item) => item?.kind === 'image');
     if (!candidate || candidate.kind !== 'image') return null;
     if (candidate.external) return candidate.normalizedLink || candidate.link || null;
@@ -4211,7 +4265,7 @@ class CalendarView extends ItemView {
    * first. Each row carries the note's title and mood so the two can be told
    * apart without opening either.
    */
-  _chooseDateEntry(cell, dateStr, dateEntry) {
+  _chooseDateEntry(cell: HTMLElement, dateStr: string, dateEntry: CalendarDaySummary) {
     const primaryPath = dateEntry.primaryEntryPath || dateEntry.path;
     // Body-only index updates skip the grid. A renamed title still belongs in
     // the menu, while membership and ordering belong to the painted date.
@@ -4234,20 +4288,20 @@ class CalendarView extends ItemView {
     return menu;
   }
 
-  _openNote(dateStr, indexedPath) {
+  _openNote(dateStr: string, indexedPath?: string) {
     const indexedFile = indexedPath && this.app.vault.getAbstractFileByPath(indexedPath);
     let path = indexedPath;
     if (!(indexedFile instanceof TFile)) {
       try {
         path = resolveDailyNoteTarget(this.app, this.plugin.settings, dateStr).path;
       } catch (error) {
-        new Notice(t(this.plugin.settings, error.message));
+        new Notice(t(this.plugin.settings, error instanceof Error ? error.message : 'sourceDailyUnavailable'));
         return;
       }
     }
     const file = this.app.vault.getAbstractFileByPath(path);
 
-    const openFileInLeaf = (f) => {
+    const openFileInLeaf = (f: TFile) => {
       this.plugin.openJournalFile(f).then((leaf) => {
         this._syncActiveDate(leaf);
         // P-17: opening the file also fires `active-leaf-change`; both triggers
@@ -4313,11 +4367,11 @@ class CalendarView extends ItemView {
       return;
     }
 
-    const mdLeaves = this.app.workspace.getLeavesOfType('markdown');
+    const mdLeaves = this.app.workspace.getLeavesOfType('markdown') as MarkdownLeaf[];
     // Only the paths this walk actually looks up are needed; building a Map of
     // every entry on each workspace event was O(vault) for a handful of leaves.
     const indexedEntries = this.plugin.journalIndex;
-    const lookupEntry = (path) => (typeof indexedEntries?.getEntry === 'function'
+    const lookupEntry = (path: string) => (typeof indexedEntries?.getEntry === 'function'
       ? indexedEntries.getEntry(path)
       : indexedEntries?.getEntries?.().find((entry) => entry.path === path));
     const validJournalFiles = new Set();
@@ -4377,7 +4431,7 @@ class CalendarView extends ItemView {
       const indexedPaths = this.plugin.journalIndex?.getEntryPaths?.()
         ?? new Set((this.plugin.journalIndex?.getEntries?.() || []).map((entry) => entry.path));
       const activeJournalLeaves = new Set();
-      const mdLeaves = this.app.workspace.getLeavesOfType('markdown');
+      const mdLeaves = this.app.workspace.getLeavesOfType('markdown') as MarkdownLeaf[];
       for (const leaf of mdLeaves) {
         const file = leaf.view?.file;
         if (!(file instanceof TFile)) continue;
@@ -4398,7 +4452,7 @@ class CalendarView extends ItemView {
     }, 300);
   }
 
-  _observeNoteImages(leaf) {
+  _observeNoteImages(leaf: MarkdownLeaf) {
     if (this.closed) return;
     // Already observing this leaf
     if (!this._exifObservers) this._exifObservers = new Map();
@@ -4409,7 +4463,7 @@ class CalendarView extends ItemView {
 
     // Scan existing images AND internal-embed spans (for HEIC etc.)
     this._processImageEls(container.querySelectorAll('img'));
-    this._processEmbedEls(container.querySelectorAll('.internal-embed'));
+    this._processEmbedEls(container.querySelectorAll<HTMLElement>('.internal-embed'));
 
     // Then watch for new ones
     const observer = new MutationObserver((mutations) => {
@@ -4418,15 +4472,14 @@ class CalendarView extends ItemView {
         for (const node of m.removedNodes) {
           if (node.nodeType === 1) removedElement = true;
         }
-        for (const node of m.addedNodes) {
-          if (node.nodeType === 1) {
-            if (node.tagName === 'IMG') this._processImageEls([node]);
+        for (const child of m.addedNodes) {
+          if (child.nodeType === 1) {
+            const node = child as HTMLElement;
+            if (node.tagName === 'IMG') this._processImageEls([node as HTMLImageElement]);
             if (node.classList?.contains('internal-embed')) this._processEmbedEls([node]);
             // Check descendants
-            if (node.querySelectorAll) {
-              this._processImageEls(node.querySelectorAll('img'));
-              this._processEmbedEls(node.querySelectorAll('.internal-embed'));
-            }
+            this._processImageEls(node.querySelectorAll('img'));
+            this._processEmbedEls(node.querySelectorAll<HTMLElement>('.internal-embed'));
           }
         }
       }
@@ -4446,7 +4499,7 @@ class CalendarView extends ItemView {
   }
 
   /** Drop one element's listeners/controls, restoring the attributes we changed. */
-  _releaseNoteMediaEntry(el) {
+  _releaseNoteMediaEntry(el: HTMLElement) {
     if (!(this._exifNoteDisposers instanceof Map)) return;
     const disposers = this._exifNoteDisposers.get(el);
     if (!disposers) return;
@@ -4462,7 +4515,7 @@ class CalendarView extends ItemView {
     }
   }
 
-  _processImageEls(images) {
+  _processImageEls(images: Iterable<HTMLImageElement>) {
     if (this.closed) return;
     for (const img of images) {
       if (this._noteMediaDisposers().has(img)) continue;
@@ -4486,7 +4539,7 @@ class CalendarView extends ItemView {
     }
   }
 
-  _processEmbedEls(embeds) {
+  _processEmbedEls(embeds: Iterable<HTMLElement>) {
     if (this.closed) return;
     for (const el of embeds) {
       if (this._noteMediaDisposers().has(el)) continue;
@@ -4518,7 +4571,7 @@ class CalendarView extends ItemView {
     }
   }
 
-  async _convertHeicEmbed(el, src) {
+  async _convertHeicEmbed(el: HTMLElement, src: string) {
     if (this.closed) return;
     const route = resolveCapabilityRoute(this.plugin.capabilities, 'heic');
     // Show loading indicator
@@ -4575,7 +4628,7 @@ class CalendarView extends ItemView {
     }
   }
 
-  async _onNoteImageEnter(e, img, immediate = false) {
+  async _onNoteImageEnter(e: Event | null, img: HTMLElement, immediate = false) {
     if (!this.plugin.settings.showExif) return;
     if (immediate && this.plugin._toggleExifTouch(img)) return;
     if (!immediate) this.plugin._exifTouchAnchor = null;
@@ -4599,7 +4652,7 @@ class CalendarView extends ItemView {
     }, immediate ? 0 : 500);
   }
 
-  async _onNoteMediaEnter(e, el, immediate = false) {
+  async _onNoteMediaEnter(e: Event | null, el: HTMLElement, immediate = false) {
     if (!this.plugin.settings.showExif) return;
     if (immediate && this.plugin._toggleExifTouch(el)) return;
     if (!immediate) this.plugin._exifTouchAnchor = null;
@@ -4622,7 +4675,7 @@ class CalendarView extends ItemView {
     }, immediate ? 0 : 500);
   }
 
-  _bindNoteMediaHover(el, { onEnter, onLeave, onFocus }) {
+  _bindNoteMediaHover(el: HTMLElement, { onEnter, onLeave, onFocus }: { onEnter: (event: Event) => unknown; onLeave: () => void; onFocus: (event: Event) => unknown }) {
     // Editor placeholder widgets are not media; never stamp them.
     if (el.classList?.contains('cm-widgetBuffer')) return;
     const disposers = this._noteMediaDisposers();
@@ -4636,9 +4689,9 @@ class CalendarView extends ItemView {
     const previousAriaLabel = hadAriaLabel ? el.getAttribute('aria-label') : null;
     el.tabIndex = 0;
     el.setAttribute('aria-label', t(this.plugin.settings, 'mediaMetadata'));
-    const enter = (e) => onEnter(e);
+    const enter = (e: Event) => onEnter(e);
     const leave = () => onLeave();
-    const focus = (e) => onFocus(e);
+    const focus = (e: Event) => onFocus(e);
     el.addEventListener('mouseenter', enter);
     el.addEventListener('mouseleave', leave);
     el.addEventListener('focusin', focus);
@@ -4670,7 +4723,7 @@ class CalendarView extends ItemView {
    * CodeMirror has to reconcile, and the injected info button is what made the
    * Return key do nothing on the line above an image.
    */
-  _bindNoteMediaMetadataControl(el, open) {
+  _bindNoteMediaMetadataControl(el: HTMLElement, open: () => unknown) {
     if (shouldUseNoteMediaLongPress(el, this.plugin.capabilities?.coarsePointer)) {
       this._addNoteMediaLongPress(el, open);
       return;
@@ -4678,8 +4731,8 @@ class CalendarView extends ItemView {
     this._addNoteMediaInfoControl(el, open);
   }
 
-  _addNoteMediaLongPress(el, open) {
-    const owner = getMediaControlOwner(el);
+  _addNoteMediaLongPress(el: HTMLElement, open: () => unknown) {
+    const owner = getMediaControlOwner(el) as HTMLElement | null;
     if (!owner?.addEventListener || !shouldAddMediaInfoControl(owner, this._exifNoteMediaControls)) return;
     this._exifNoteMediaControls?.add?.(owner);
     const dispose = bindNoteMediaLongPress(owner, open);
@@ -4689,7 +4742,7 @@ class CalendarView extends ItemView {
     else disposers.set(el, [dispose]);
   }
 
-  _addNoteMediaInfoControl(el, open) {
+  _addNoteMediaInfoControl(el: HTMLElement, open: () => unknown) {
     const owner = getMediaControlOwner(el);
     if (!this.plugin.capabilities?.coarsePointer || !shouldAddMediaInfoControl(owner, this._exifNoteMediaControls)) return;
     const link = owner?.closest?.('a');
@@ -4728,8 +4781,8 @@ class CalendarView extends ItemView {
     else disposers.set(el, [dispose]);
   }
 
-  _notePathForElement(el) {
-    const leaves = this.app.workspace.getLeavesOfType('markdown') || [];
+  _notePathForElement(el: HTMLElement): string {
+    const leaves = this.app.workspace.getLeavesOfType('markdown') as MarkdownLeaf[];
     for (const leaf of leaves) {
       const container = leaf.containerEl || leaf.view?.containerEl;
       if (container?.contains?.(el)) return leaf.view?.file?.path || '';
@@ -4737,7 +4790,7 @@ class CalendarView extends ItemView {
     return '';
   }
 
-  _resolveImageFile(el) {
+  _resolveImageFile(el: HTMLElement) {
     const notePath = this._notePathForElement(el);
 
     // If the element itself is an .internal-embed (HEIC etc.), resolve from its src
@@ -4781,7 +4834,7 @@ class CalendarView extends ItemView {
     }
 
     // Normalize and match against vault path
-    const vaultPath = (this.app.vault?.adapter?.basePath || '').replace(/\\/g, '/');
+    const vaultPath = ((this.app.vault?.adapter as {basePath?: string})?.basePath || '').replace(/\\/g, '/');
     const normalized = path.replace(/\\/g, '/');
 
     if (vaultPath && normalized.startsWith(vaultPath)) {
@@ -4801,7 +4854,7 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Mount or update weather overlay on a single markdown leaf ----- */
-  async _createOrUpdateOverlay(leaf, file, indexedDate) {
+  async _createOrUpdateOverlay(leaf: MarkdownLeaf, file: TFile, indexedDate?: string) {
     if (this.closed) return;
     const dateStr = indexedDate || file.name.replace(/\.md$/, '');
     const container = leaf.containerEl;
@@ -4828,7 +4881,7 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Build overlay content and mount it into the given leaf ----- */
-  async _buildOverlayForLeaf(leaf, file, dateStr) {
+  async _buildOverlayForLeaf(leaf: MarkdownLeaf, file: TFile, dateStr: string) {
     const container = leaf.containerEl;
     if (!container || this.closed) return;
     const generation = this._overlayGeneration || 0;
@@ -4955,7 +5008,7 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Ensure containerEl has position:relative for absolute overlay placement ----- */
-  _ensureHostPosition(container) {
+  _ensureHostPosition(container: HTMLElement) {
     if (this._hostPositionMarkers.has(container)) return;
     const computedStyle = getComputedStyle(container);
     if (computedStyle.position !== 'static') return;
@@ -4972,7 +5025,7 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Refresh weather for an overlay ----- */
-  async _performOverlayRefresh(dateStr, btnEl, overlayEl) {
+  async _performOverlayRefresh(dateStr: string, btnEl: HTMLButtonElement, overlayEl: HTMLElement) {
     if (!overlayEl?.isConnected) return;
     btnEl.setAttribute('disabled', '');
     btnEl.addClass('is-loading');
@@ -5011,13 +5064,13 @@ class CalendarView extends ItemView {
     for (const container of Array.from(this._overlayContainers)) this._releaseOverlay(container);
   }
 
-  _claimOverlay(container) {
+  _claimOverlay(container: HTMLElement) {
     if (!container) return;
     this.plugin._overlayRegistry?.claim(container, this);
     this._overlayContainers.add(container);
   }
 
-  _releaseOverlay(container) {
+  _releaseOverlay(container: HTMLElement) {
     if (!container || !this._overlayContainers.has(container)) return;
     this._overlayContainers.delete(container);
     // The marker belongs to this view even when another view still owns the
@@ -5030,13 +5083,13 @@ class CalendarView extends ItemView {
   }
 
   /* ----- Create daily note from template ----- */
-  async _createDailyNote(path, dateStr) {
+  async _createDailyNote(path: string, dateStr: string) {
     return this.plugin.createDailyNoteForDate(dateStr);
   }
 
   /* ----- Sync active date from the currently viewed leaf ----- */
-  _syncActiveDate(leaf) {
-    leaf = leaf || this.app.workspace.activeLeaf;
+  _syncActiveDate(leaf?: WorkspaceLeaf) {
+    leaf ??= this.app.workspace.getActiveViewOfType?.(View)?.leaf;
     if (!leaf) {
       this._clearActiveDate();
       return;
@@ -5103,7 +5156,8 @@ class CalendarView extends ItemView {
    Legacy Mobile Dayline View
    ============================================================ */
 class MobileDaylineView extends ItemView {
-  constructor(leaf, plugin) {
+  declare plugin: DaylinePlugin;
+  constructor(leaf: WorkspaceLeaf, plugin: DaylinePlugin) {
     super(leaf);
     this.plugin = plugin;
     this.redirecting = false;
@@ -5139,7 +5193,9 @@ class MobileDaylineView extends ItemView {
    Create Note Confirm Modal
    ============================================================ */
 class CreateNoteModal extends Modal {
-  constructor(app, settings, dateStr, onConfirm) {
+  declare settings: LanguageSettings;
+  declare onConfirm: () => void;
+  constructor(app: App, settings: LanguageSettings, dateStr: string, onConfirm: () => void) {
     super(app);
     this.settings = settings;
     this.dateStr = dateStr;

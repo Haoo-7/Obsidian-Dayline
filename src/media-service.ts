@@ -271,8 +271,17 @@ function roundDuration(value: unknown): number | undefined {
     : undefined;
 }
 
+interface MediaFile { path: string }
+interface MediaHost {
+  metadataCache?: { getFirstLinkpathDest?(link: string, sourcePath: string): MediaFile | null | undefined };
+  vault?: {
+    getAbstractFileByPath?(path: string): MediaFile | null | undefined;
+    getResourcePath?(file: MediaFile): string;
+  };
+}
+
 export class MediaService {
-  private readonly app: any;
+  private readonly app: MediaHost;
   private readonly heicCache?: { getThumbnail?(file: unknown): Promise<{ dataUrl?: string } | null> };
   private readonly heicThumbStore?: MediaServiceOptions['heicThumbStore'];
   private readonly previewCache?: MediaServiceOptions['previewCache'];
@@ -290,7 +299,7 @@ export class MediaService {
   private readonly deferredCoverUrls = new Set<string>();
   private disposed = false;
 
-  constructor(app: any, heicCache?: MediaService['heicCache'], options: MediaServiceOptions = {}) {
+  constructor(app: MediaHost, heicCache?: MediaService['heicCache'], options: MediaServiceOptions = {}) {
     this.app = app;
     this.heicCache = heicCache;
     this.heicThumbStore = options.heicThumbStore;
@@ -375,7 +384,7 @@ export class MediaService {
     }
   }
 
-  private resolveFile(attachment: MediaAttachment): unknown {
+  private resolveFile(attachment: MediaAttachment): MediaFile | null {
     if (attachment.external) return null;
     const target = this.app.metadataCache?.getFirstLinkpathDest?.(attachment.normalizedLink, attachment.sourcePath);
     if (target) return target;

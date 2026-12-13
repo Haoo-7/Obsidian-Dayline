@@ -1038,6 +1038,31 @@ describe('journal frontmatter actions', () => {
     expect(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('uses the workspace reveal API only when supported (modern=%s)', async modern => {
+    const requireApiVersion = vi.fn(() => modern);
+    const plugin = makePlugin({ obsidian: { ...obsidianStub, requireApiVersion } });
+    const leaf = {};
+    const workspace = { revealLeaf: vi.fn(), setActiveLeaf: vi.fn() };
+    plugin.app = { workspace };
+    await plugin._revealLeaf(leaf);
+    expect(requireApiVersion).toHaveBeenCalledWith('1.7.2');
+    expect(modern ? workspace.revealLeaf : workspace.setActiveLeaf).toHaveBeenCalledWith(leaf);
+    expect(modern ? workspace.setActiveLeaf : workspace.revealLeaf).not.toHaveBeenCalled();
+  });
+
+  it('does not open a random memory if the plugin unloaded before the index became ready', async () => {
+    const plugin = makePlugin();
+    let ready;
+    plugin.ensureJournalIndexReady = () => new Promise(resolve => { ready = resolve; });
+    plugin.journalIndex = { getEntries: vi.fn(() => []) };
+    const opening = plugin.openRandomMemory();
+    plugin._unloading = true;
+    ready();
+    await opening;
+    expect(plugin.journalIndex.getEntries).not.toHaveBeenCalled();
+    expect(plugin.randomMemoryModal).toBeUndefined();
+  });
+
   it('opens at most one memory modal while index startup is shared and releases it when closed', async () => {
     const open = vi.fn();
     class Memory { constructor(_app, _plugin, _deck, _today, release) { this.release = release; } open = open; }

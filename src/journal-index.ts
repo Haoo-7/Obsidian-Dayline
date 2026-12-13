@@ -943,13 +943,14 @@ export class JournalIndex {
       diagnostics.set(path, { path, reason: 'read-failed', detail: String(error) });
     }
     let wikiTargets: Map<string, string> | undefined;
-    const embeds: Array<{ original?: string; link?: string }> | undefined = cache?.embeds;
+    const embeds = asRecord(cache).embeds;
     const embeddedLinks = Array.isArray(embeds)
-      ? embeds.map((embed) => {
-        const link = String(embed.link ?? '');
+      ? embeds.map((value: unknown) => {
+        const embed = asRecord(value);
+        const link = typeof embed.link === 'string' ? embed.link : '';
         // Keep attachments in their historical form for On This Day, but
         // retain rename-aware wikilinks for the gallery's cover action.
-        if (embed.original?.startsWith('![[')) (wikiTargets ??= new Map()).set(link, embed.original.slice(1));
+        if (typeof embed.original === 'string' && embed.original.startsWith('![[')) (wikiTargets ??= new Map()).set(link, embed.original.slice(1));
         return link;
       }).filter(Boolean)
       : [];
