@@ -81,7 +81,7 @@ import { buildCalendarCellMenuSpec } from './context-menu-actions';
 import { populateJournalMenu } from './journal-menu';
 import { aggregateCalendarDays, withWeatherOnlyDays } from './calendar-summary';
 import { cachedMonthsReferencingMedia } from './calendar-media-refresh';
-import { MEDIA_EXTENSIONS, IMAGE_EXTENSIONS as MEDIA_IMAGE_EXTENSIONS, classifyMediaLink, createMediaAttachment, normalizeMediaLink } from './media-links';
+import { MEDIA_EXTENSIONS, IMAGE_EXTENSIONS as MEDIA_IMAGE_EXTENSIONS, classifyMediaLink, createMediaAttachment, mediaLinksFromValue, normalizeMediaLink } from './media-links';
 import { OverlayRegistry } from './overlay-registry';
 const { SerialTaskQueue } = require('./task-queue');
 import { formatCalendarMonth, formatJournalDate, getCalendarGridOffset, getCalendarWeekdays, getDisplayLanguage, LOCALE_TAGS, moodLabel, normalizeDisplayLanguageSetting, t } from './i18n';
@@ -212,6 +212,71 @@ function legacyFrontmatterInfo(content: string) {
   const block = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(content);
   if (!block || block.index !== 0) return { exists: false, contentStart: 0, frontmatter: '' };
   return { exists: true, contentStart: block[0].length, frontmatter: block[1] };
+}
+
+function journalCoverValue(frontmatter?: Record<string, unknown>): string | undefined {
+  if (!frontmatter) return;
+  const key = Object.keys(frontmatter).find(name => name.toLowerCase() === 'cover');
+  return key ? mediaLinksFromValue(frontmatter[key])[0] : undefined;
+}
+
+/** Match cached references only at live Markdown image starts. Scan the
+ * original lines so CRLF, Unicode and frontmatter never shift vault offsets. */
+function hasLivePhotoEmbed(content: string, start: number, embeds: CachedMetadata['embeds'], link: string): boolean {
+  const positioned = new Map<number, string>();
+  const unpositioned = new Set<string>();
+  for (const embed of embeds ?? []) {
+    if (!embed.original || normalizeMediaLink(embed.link) !== link) continue;
+    const offset = embed.position?.start.offset;
+    if (offset === undefined) unpositioned.add(embed.original);
+    else positioned.set(offset, embed.original);
+  }
+  if (!positioned.size && !unpositioned.size) return false;
+
+  let fence = '';
+  let fenceDepth = 0;
+  let closing = '';
+  const lines = /[^\r\n]+/g;
+  lines.lastIndex = start;
+  for (const row of content.matchAll(lines)) {
+    const line = row[0];
+    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? '';
+    const depth = quote.split('>').length - 1;
+    const block = line.slice(quote.length);
+    if (fence) {
+      const end = /^ {0,3}(`+|~+)[ \t]*$/.exec(block);
+      if (depth === fenceDepth && end?.[1].startsWith(fence)) fence = '';
+      continue;
+    }
+    if (!closing) {
+      if (/^(?: {4}| {0,3}\t)/.test(block)) continue;
+      const opening = /^ {0,3}(?:([-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})/.exec(block);
+      if (opening) {
+        fence = opening[2];
+        fenceDepth = depth;
+        continue;
+      }
+    }
+    for (const token of line.matchAll(/`+|<!--|-->|%%|!\[/g)) {
+      const marker = token[0];
+      if (closing) {
+        if (marker === closing) closing = '';
+        continue;
+      }
+      let preceding = token.index;
+      while (preceding > 0 && line[preceding - 1] === '\\') preceding--;
+      if ((token.index - preceding) % 2) continue;
+      if (marker === '![') {
+        const offset = row.index + token.index;
+        const expected = positioned.get(offset);
+        if (expected && content.startsWith(expected, offset)) return true;
+        for (const original of unpositioned) if (content.startsWith(original, offset)) return true;
+      } else if (marker !== '-->') {
+        closing = marker === '<!--' ? '-->' : marker;
+      }
+    }
+  }
+  return false;
 }
 
 class DaylinePlugin extends Plugin {
@@ -1488,8 +1553,14 @@ class DaylinePlugin extends Plugin {
       ? { file, path: file.path, ctime: file.stat?.ctime } : null;
   }
 
-  captureJournalPhoto(path: string, attachment: MediaAttachment): JournalPhotoSnapshot {
-    return { attachment: { ...attachment }, target: this.resolveJournalPhoto(path, attachment) };
+  captureJournalPhoto(path: string, attachment: MediaAttachment, origin?: JournalEntry): JournalPhotoSnapshot {
+    // The same photo can be both an attachment and the cover. Never promote
+    // an old attachment to a standalone cover when its embed disappears.
+    const standaloneCover = origin?.cover && origin.cover === journalCoverValue(origin.frontmatter)
+      && normalizeMediaLink(origin.cover) === attachment.normalizedLink
+      && !journalAttachments(origin).some(item => item.normalizedLink === attachment.normalizedLink)
+      ? origin.cover : undefined;
+    return { attachment: { ...attachment }, target: this.resolveJournalPhoto(path, attachment), standaloneCover };
   }
 
   private async writeJournalAction(path: string, origin: JournalEntry, update: (data: Record<string, unknown>) => void, snapshot?: JournalPhotoSnapshot) {
@@ -1509,20 +1580,19 @@ class DaylinePlugin extends Plugin {
         throw new Error('Journal changed');
       }
       if (!snapshot) return;
-      const { attachment: photo, target } = snapshot;
-      // The cover itself is not evidence of an attachment. A cached embed
-      // must still occupy its original position in the latest Markdown.
+      const { attachment: photo, target, standaloneCover } = snapshot;
       const current = this.journalIndex.getEntry(path);
-      const includesPhoto = (entry?: JournalEntry) => entry && journalAttachments(entry).some(item => item.kind === 'image' && item.normalizedLink === photo.normalizedLink);
-      const embedded = cache?.embeds?.some(embed => {
-        if (normalizeMediaLink(embed.link) !== photo.normalizedLink || !embed.original) return false;
-        const offset = embed.position?.start.offset;
-        return offset === undefined ? content.slice(info.contentStart).includes(embed.original)
-          : offset >= info.contentStart && content.startsWith(embed.original, offset);
-      });
-      if (!includesPhoto(origin) || !includesPhoto(current) || (!embedded
-        && (!hasJournalPhoto(frontmatter, photo.normalizedLink) || !hasJournalPhoto(cache?.frontmatter ?? {}, photo.normalizedLink)))) {
-        throw new Error('Photo removed');
+      if (standaloneCover) {
+        if (current?.cover !== standaloneCover || journalCoverValue(frontmatter) !== standaloneCover
+          || journalCoverValue(cache?.frontmatter) !== standaloneCover) throw new Error('Cover changed');
+      } else {
+        const includesPhoto = (entry?: JournalEntry) => entry && journalAttachments(entry)
+          .some(item => item.kind === 'image' && item.normalizedLink === photo.normalizedLink);
+        if (!includesPhoto(origin) || !includesPhoto(current)
+          || (!hasLivePhotoEmbed(content, info.contentStart, cache?.embeds, photo.normalizedLink)
+            && (!hasJournalPhoto(frontmatter, photo.normalizedLink) || !hasJournalPhoto(cache?.frontmatter ?? {}, photo.normalizedLink)))) {
+          throw new Error('Photo removed');
+        }
       }
       if (photo.external) return;
       const live = this.resolveJournalPhoto(path, photo);
@@ -1559,7 +1629,7 @@ class DaylinePlugin extends Plugin {
     const raw = attachmentLink.trim();
     const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, '');
     const photo = createMediaAttachment(link, path);
-    if (photo?.kind !== 'image' || (snapshot && snapshot.attachment.normalizedLink !== photo.normalizedLink)) {
+    if (photo?.kind !== 'image' || snapshot?.standaloneCover || (snapshot && snapshot.attachment.normalizedLink !== photo.normalizedLink)) {
       throw new Error('Invalid journal cover');
     }
     await this.writeJournalAction(path, origin, (frontmatter) => {

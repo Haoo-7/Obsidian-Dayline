@@ -20,7 +20,7 @@ import * as daylineMobile from '../src/dayline-mobile';
 import { JournalTimelineView, JOURNAL_TIMELINE_VIEW } from '../src/journal-timeline-view';
 import { MediaService } from '../src/media-service';
 import { PreviewCache } from '../src/preview-cache';
-import { collectJournalPhotos } from '../src/journal-gallery';
+import { buildGalleryModel, collectJournalPhotos } from '../src/journal-gallery';
 import { MediaLightboxModal } from '../src/media-lightbox-modal';
 import * as timelineFilters from '../src/journal-timeline-filters';
 import * as journalIndexModule from '../src/journal-index';
@@ -1042,9 +1042,9 @@ describe('journal frontmatter actions', () => {
     return { plugin, path, state, origin: plugin.journalIndex.getEntry(path) };
   }
 
-  function showPhotos(plugin, origin, index = 0) {
+  function showPhotos(plugin, origin, index = 0, photos = collectJournalPhotos(origin)) {
     plugin.mediaService = { loadCover: async () => null, loadFullImage: async () => null, getMetadata: async () => null };
-    const modal = new MediaLightboxModal(plugin.app, plugin, collectJournalPhotos(origin), index);
+    const modal = new MediaLightboxModal(plugin.app, plugin, photos, index);
     modal.onOpen();
     return {
       modal,
@@ -1060,6 +1060,154 @@ describe('journal frontmatter actions', () => {
       },
     };
   }
+
+  async function forestNote(source = 'cover') {
+    const fm = { cover: '[[forest.jpg]]', title: 'Keep' };
+    const { plugin, state, path } = await host(fm, undefined, 'forest.jpg');
+    state.photo.path = 'Media/forest.jpg';
+    state.body = source === 'embed' ? '![[forest.jpg]]' : '';
+    state.embeds = state.body ? [{ link: 'forest.jpg', original: state.body }] : [];
+    if (source === 'photos') fm.photos = ['forest.jpg'];
+    await plugin.journalIndex.refreshFile(path, plugin.settings);
+    const origin = plugin.journalIndex.getEntry(path);
+    const photos = buildGalleryModel([origin]).flatPhotos;
+    expect(photos).toHaveLength(1);
+    expect(photos[0].isCover).toBe(true);
+    return { fm, plugin, state, path, origin, photos };
+  }
+
+  it.each(['gallery', 'timeline'])('toggles a standalone cover twice from the %s photo collection', async source => {
+    const { fm, plugin, origin, photos } = await forestNote();
+    const viewer = showPhotos(plugin, origin, 0, source === 'gallery' ? photos : collectJournalPhotos(origin));
+    for (const enabled of [true, false]) {
+      plugin.app.fileManager.processFrontMatter.mockClear();
+      const star = viewer.click('favorite');
+      await flush();
+      await flush();
+      expect(plugin.app.fileManager.processFrontMatter).toHaveBeenCalledOnce();
+      expect(fm).toEqual({ title: 'Keep', cover: '[[forest.jpg]]', ...(enabled ? { favorite: true } : {}) });
+      expect(star.getAttribute('aria-pressed')).toBe(String(enabled));
+    }
+    expect(noticeMessages).toEqual([]);
+    viewer.modal.onClose();
+  });
+
+  it.each(['embed', 'photos', 'replace cover', 'remove cover', 'replace file', 'replace journal', 'change during read'])(
+    'does not authorize a stale favorite using a cover after %s', async reason => {
+      const { fm, plugin, state, path, origin, photos } = await forestNote(reason);
+      const viewer = showPhotos(plugin, origin, 0, photos);
+      if (reason === 'embed') { state.body = ''; state.embeds = []; }
+      if (reason === 'photos') delete fm.photos;
+      if (reason === 'replace cover') fm.cover = '[[other.jpg]]';
+      if (reason === 'remove cover') delete fm.cover;
+      if (reason === 'replace file') state.photo = Object.assign(new HarnessTFile(state.photo.path), { stat: { ...state.photo.stat } });
+      if (reason === 'replace journal') state.file = Object.assign(new HarnessTFile(path), { stat: { ...state.file.stat } });
+      if (reason === 'change during read') {
+        const first = await plugin.app.vault.read();
+        vi.spyOn(plugin.app.vault, 'read').mockResolvedValueOnce(first).mockResolvedValueOnce(first.replace('forest.jpg', 'new.jpg'));
+      }
+      if (reason === 'embed' || reason === 'photos') await plugin.journalIndex.refreshFile(path, plugin.settings);
+      const before = structuredClone(fm);
+      viewer.click('favorite');
+      await flush();
+      await flush();
+      expect(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+      expect(fm).toEqual(before);
+      expect(noticeMessages.at(-1)).toMatch(/refresh/i);
+      viewer.modal.onClose();
+    });
+
+  const coast = '![[coast.jpg|240]]';
+  async function coastNote(body, positioned = true) {
+    const fm = { favorite: false, title: 'Keep' };
+    const { plugin, state, path } = await host(fm, undefined, 'coast.jpg');
+    state.photo.path = 'Media/coast.jpg';
+    state.body = body;
+    const content = await plugin.app.vault.read();
+    const offset = content.indexOf(coast);
+    const position = positioned ? { start: { offset } } : undefined;
+    state.embeds = [{ link: 'coast.jpg', original: coast, position }];
+    await plugin.journalIndex.refreshFile(path, plugin.settings);
+    return { plugin, state, fm, content, offset, viewer: showPhotos(plugin, plugin.journalIndex.getEntry(path)) };
+  }
+
+  describe.each(['favorite', 'cover'])('live Markdown for %s', action => {
+    it.each(['before click', 'second read'])('rejects a cached same-offset tilde-fenced image at %s', async timing => {
+      const { plugin, state, fm, content, offset, viewer } = await coastNote('abc\n' + coast + '\nxyz');
+      const before = structuredClone(fm);
+      const fenced = content.replace('abc', '~~~').replace('xyz', '~~~');
+      expect(fenced.indexOf(coast)).toBe(offset);
+      const read = vi.spyOn(plugin.app.vault, 'read');
+      if (timing === 'second read') read.mockResolvedValueOnce(content);
+      read.mockResolvedValue(fenced);
+      viewer.click(action);
+      await flush();
+      await flush();
+      expect.soft(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+      expect.soft(fm).toEqual(before);
+      expect(state.file.stat.mtime).toBe(1);
+      expect(state.embeds[0].position.start.offset).toBe(offset);
+      expect(read).toHaveBeenCalledTimes(timing === 'before click' ? 1 : 2);
+      expect(noticeMessages.at(-1)).toMatch(/refresh/i);
+      viewer.modal.onClose();
+    });
+
+    it.each([
+      ['backtick fence', '```md\n', '\n```'],
+      ['long fence with short inner fence', '~~~~\n~~~\n', '\n~~~~'],
+      ['quoted delimiter within a fence', '~~~\n> ~~~\n', '\n~~~'],
+      ['indent', '    ', ''],
+      ['tab', '\t', ''],
+      ['inline code', 'word `', '`'],
+      ['multi-backtick span', '``foo ` ', '``'],
+      ['Obsidian comment', '%%\n', '\n%%'],
+      ['HTML comment', '<!-- ', ' -->'],
+      ['escaped image', '\\', ''],
+      ['missing position inside comment', '<!--\n', '\n-->'],
+    ])('rejects stale metadata inside %s', async (reason, prefix, suffix) => {
+      const { plugin, state, fm, viewer } = await coastNote('x'.repeat(prefix.length) + coast, !reason.startsWith('missing'));
+      const before = { ...fm };
+      state.body = prefix + coast + suffix;
+      viewer.click(action);
+      await flush();
+      await flush();
+      expect.soft(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+      expect.soft(fm).toEqual(before);
+      expect(noticeMessages.at(-1)).toMatch(/refresh/i);
+      viewer.modal.onClose();
+    });
+
+    it('requires a live image at one of the cached offsets even with duplicate text', async () => {
+      const { plugin, state, content, offset, fm, viewer } = await coastNote('abc\n' + coast + '\nxyz\n' + coast);
+      state.body = '~~~\n' + coast + '\n~~~\n' + coast;
+      const before = { ...fm };
+      viewer.click(action);
+      await flush();
+      await flush();
+      expect(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+      expect(fm).toEqual(before);
+      expect(noticeMessages.at(-1)).toMatch(/refresh/i);
+      const second = content.lastIndexOf(coast);
+      expect(second).toBeGreaterThan(offset);
+      state.embeds.push({ link: 'coast.jpg', original: coast, position: { start: { offset: second } } });
+      viewer.click(action);
+      await flush();
+      await flush();
+      expect(plugin.app.fileManager.processFrontMatter).toHaveBeenCalledOnce();
+      viewer.modal.onClose();
+    });
+
+    it('accepts a real image after longer closing fences and comments with CRLF', async () => {
+      const { plugin, fm, viewer } = await coastNote('~~~md\r\n<!-- ` %%\r\n~~~~\r\n%% text %%\r\n' + coast);
+      viewer.click(action);
+      await flush();
+      await flush();
+      expect(plugin.app.fileManager.processFrontMatter).toHaveBeenCalledOnce();
+      expect(fm).toEqual({ title: 'Keep', favorite: action === 'favorite', ...(action === 'cover' ? { cover: '[[coast.jpg]]' } : {}) });
+      expect(noticeMessages).toEqual([]);
+      viewer.modal.onClose();
+    });
+  });
 
   describe.each(['favorite', 'cover'])('Lightbox %s', action => {
     it.each(['removed', 'deleted', 'renamed in place', 'different folder', 'recreated', 'same timestamps', 'ctime changed', 'revisited'])(

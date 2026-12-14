@@ -35703,7 +35703,7 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     this.contentEl.empty();
     this.cancelDecode();
     if (!photo) return;
-    const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment);
+    const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment, photo.origin);
     this.snapshots.set(photo, snapshot);
     this.setTitle(formatMemoryDate(photo.date, settings));
     this.titleEl.createSpan({ cls: "dayline-lightbox-position", text: " \xB7 " + String(this.position + 1) + " / " + String(this.photos.length), attr: { "aria-live": "polite" } });
@@ -37475,6 +37475,66 @@ function legacyFrontmatterInfo(content) {
   if (!block || block.index !== 0) return { exists: false, contentStart: 0, frontmatter: "" };
   return { exists: true, contentStart: block[0].length, frontmatter: block[1] };
 }
+function journalCoverValue(frontmatter) {
+  if (!frontmatter) return;
+  const key = Object.keys(frontmatter).find((name) => name.toLowerCase() === "cover");
+  return key ? mediaLinksFromValue(frontmatter[key])[0] : void 0;
+}
+function hasLivePhotoEmbed(content, start, embeds, link) {
+  const positioned = /* @__PURE__ */ new Map();
+  const unpositioned = /* @__PURE__ */ new Set();
+  for (const embed of embeds ?? []) {
+    if (!embed.original || normalizeMediaLink(embed.link) !== link) continue;
+    const offset = embed.position?.start.offset;
+    if (offset === void 0) unpositioned.add(embed.original);
+    else positioned.set(offset, embed.original);
+  }
+  if (!positioned.size && !unpositioned.size) return false;
+  let fence = "";
+  let fenceDepth = 0;
+  let closing = "";
+  const lines = /[^\r\n]+/g;
+  lines.lastIndex = start;
+  for (const row of content.matchAll(lines)) {
+    const line = row[0];
+    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? "";
+    const depth = quote.split(">").length - 1;
+    const block = line.slice(quote.length);
+    if (fence) {
+      const end = /^ {0,3}(`+|~+)[ \t]*$/.exec(block);
+      if (depth === fenceDepth && end?.[1].startsWith(fence)) fence = "";
+      continue;
+    }
+    if (!closing) {
+      if (/^(?: {4}| {0,3}\t)/.test(block)) continue;
+      const opening = /^ {0,3}(?:([-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})/.exec(block);
+      if (opening) {
+        fence = opening[2];
+        fenceDepth = depth;
+        continue;
+      }
+    }
+    for (const token of line.matchAll(/`+|<!--|-->|%%|!\[/g)) {
+      const marker = token[0];
+      if (closing) {
+        if (marker === closing) closing = "";
+        continue;
+      }
+      let preceding = token.index;
+      while (preceding > 0 && line[preceding - 1] === "\\") preceding--;
+      if ((token.index - preceding) % 2) continue;
+      if (marker === "![") {
+        const offset = row.index + token.index;
+        const expected = positioned.get(offset);
+        if (expected && content.startsWith(expected, offset)) return true;
+        for (const original of unpositioned) if (content.startsWith(original, offset)) return true;
+      } else if (marker !== "-->") {
+        closing = marker === "<!--" ? "-->" : marker;
+      }
+    }
+  }
+  return false;
+}
 var DaylinePlugin = class extends import_obsidian10.Plugin {
   async onload() {
     this._unloading = false;
@@ -38512,8 +38572,9 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     const file = external ? null : this.app.metadataCache.getFirstLinkpathDest(normalizedLink, path) ?? this.app.vault.getAbstractFileByPath(normalizedLink);
     return file instanceof import_obsidian10.TFile && this.app.vault.getAbstractFileByPath(file.path) === file ? { file, path: file.path, ctime: file.stat?.ctime } : null;
   }
-  captureJournalPhoto(path, attachment) {
-    return { attachment: { ...attachment }, target: this.resolveJournalPhoto(path, attachment) };
+  captureJournalPhoto(path, attachment, origin) {
+    const standaloneCover = origin?.cover && origin.cover === journalCoverValue(origin.frontmatter) && normalizeMediaLink(origin.cover) === attachment.normalizedLink && !journalAttachments(origin).some((item) => item.normalizedLink === attachment.normalizedLink) ? origin.cover : void 0;
+    return { attachment: { ...attachment }, target: this.resolveJournalPhoto(path, attachment), standaloneCover };
   }
   async writeJournalAction(path, origin, update, snapshot) {
     const file = this.app.vault.getAbstractFileByPath(path);
@@ -38530,16 +38591,15 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
         throw new Error("Journal changed");
       }
       if (!snapshot) return;
-      const { attachment: photo, target } = snapshot;
+      const { attachment: photo, target, standaloneCover } = snapshot;
       const current = this.journalIndex.getEntry(path);
-      const includesPhoto = (entry) => entry && journalAttachments(entry).some((item) => item.kind === "image" && item.normalizedLink === photo.normalizedLink);
-      const embedded = cache?.embeds?.some((embed) => {
-        if (normalizeMediaLink(embed.link) !== photo.normalizedLink || !embed.original) return false;
-        const offset = embed.position?.start.offset;
-        return offset === void 0 ? content.slice(info.contentStart).includes(embed.original) : offset >= info.contentStart && content.startsWith(embed.original, offset);
-      });
-      if (!includesPhoto(origin) || !includesPhoto(current) || !embedded && (!hasJournalPhoto(frontmatter, photo.normalizedLink) || !hasJournalPhoto(cache?.frontmatter ?? {}, photo.normalizedLink))) {
-        throw new Error("Photo removed");
+      if (standaloneCover) {
+        if (current?.cover !== standaloneCover || journalCoverValue(frontmatter) !== standaloneCover || journalCoverValue(cache?.frontmatter) !== standaloneCover) throw new Error("Cover changed");
+      } else {
+        const includesPhoto = (entry) => entry && journalAttachments(entry).some((item) => item.kind === "image" && item.normalizedLink === photo.normalizedLink);
+        if (!includesPhoto(origin) || !includesPhoto(current) || !hasLivePhotoEmbed(content, info.contentStart, cache?.embeds, photo.normalizedLink) && (!hasJournalPhoto(frontmatter, photo.normalizedLink) || !hasJournalPhoto(cache?.frontmatter ?? {}, photo.normalizedLink))) {
+          throw new Error("Photo removed");
+        }
       }
       if (photo.external) return;
       const live = this.resolveJournalPhoto(path, photo);
@@ -38572,7 +38632,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     const raw = attachmentLink.trim();
     const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, "");
     const photo = createMediaAttachment(link, path);
-    if (photo?.kind !== "image" || snapshot && snapshot.attachment.normalizedLink !== photo.normalizedLink) {
+    if (photo?.kind !== "image" || snapshot?.standaloneCover || snapshot && snapshot.attachment.normalizedLink !== photo.normalizedLink) {
       throw new Error("Invalid journal cover");
     }
     await this.writeJournalAction(path, origin, (frontmatter) => {

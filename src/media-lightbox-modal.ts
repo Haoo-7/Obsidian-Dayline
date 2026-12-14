@@ -6,13 +6,14 @@ import { formatMediaMetadataForDisplay, type MediaService } from './media-servic
 
 export interface JournalPhotoSnapshot {
   readonly attachment: GalleryPhotoItem['attachment'];
+  readonly standaloneCover?: string;
   readonly target: { readonly file: TFile; readonly path: string; readonly ctime: number } | null;
 }
 
 interface LightboxActions {
   settings: Parameters<typeof t>[0] & { showExif?: boolean; exifReverseGeocode?: boolean };
   mediaService: MediaService;
-  captureJournalPhoto(path: string, attachment: GalleryPhotoItem['attachment']): JournalPhotoSnapshot;
+  captureJournalPhoto(path: string, attachment: GalleryPhotoItem['attachment'], origin: GalleryPhotoItem['origin']): JournalPhotoSnapshot;
   toggleJournalFavorite(path: string, origin: GalleryPhotoItem['origin'], snapshot: JournalPhotoSnapshot): Promise<boolean>;
   setJournalCover(path: string, link: string, origin: GalleryPhotoItem['origin'], snapshot: JournalPhotoSnapshot): Promise<void>;
   openJournalPath(path: string): Promise<unknown>;
@@ -71,7 +72,7 @@ export class MediaLightboxModal extends Modal {
     if (!photo) return;
     // Preserve the first resolution even if a rename mutates TFile.path or
     // navigation returns to this photo after the link has been retargeted.
-    const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment);
+    const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment, photo.origin);
     this.snapshots.set(photo, snapshot);
     this.setTitle(formatMemoryDate(photo.date, settings));
     this.titleEl.createSpan({ cls: 'dayline-lightbox-position', text: ' · ' + String(this.position + 1) + ' / ' + String(this.photos.length), attr: { 'aria-live': 'polite' } });
