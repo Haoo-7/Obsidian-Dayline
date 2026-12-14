@@ -35652,6 +35652,7 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     this.plugin = plugin;
     this.photos = photos;
     this.release = release;
+    __publicField(this, "snapshots", /* @__PURE__ */ new WeakMap());
     __publicField(this, "revision", 0);
     __publicField(this, "position");
     __publicField(this, "touchStart");
@@ -35702,6 +35703,8 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     this.contentEl.empty();
     this.cancelDecode();
     if (!photo) return;
+    const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment);
+    this.snapshots.set(photo, snapshot);
     this.setTitle(formatMemoryDate(photo.date, settings));
     this.titleEl.createSpan({ cls: "dayline-lightbox-position", text: " \xB7 " + String(this.position + 1) + " / " + String(this.photos.length), attr: { "aria-live": "polite" } });
     const stage = this.contentEl.createDiv({ cls: "dayline-lightbox-stage" });
@@ -35756,7 +35759,7 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     };
     syncActions();
     const mutate = async (write) => {
-      if (this.saving) return;
+      if (this.saving || revision !== this.revision) return;
       this.saving = cover.disabled = favorite.disabled = true;
       try {
         await write();
@@ -35769,13 +35772,13 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     };
     cover.onclick = () => {
       void mutate(async () => {
-        await this.plugin.setJournalCover(photo.entryPath, photo.attachment.link, photo.origin);
+        await this.plugin.setJournalCover(photo.entryPath, snapshot.attachment.link, photo.origin, snapshot);
         for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isCover = item.id === photo.id;
       });
     };
     favorite.onclick = () => {
       void mutate(async () => {
-        const value = await this.plugin.toggleJournalFavorite(photo.entryPath, photo.origin);
+        const value = await this.plugin.toggleJournalFavorite(photo.entryPath, photo.origin, snapshot);
         for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isFavorite = value;
       });
     };
@@ -38504,22 +38507,30 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     await this.app.fileManager.processFrontMatter(file, update);
     await this.journalIndex.refreshFile(file.path, this.settings);
   }
-  async writeJournalAction(path, origin, update, photo) {
+  resolveJournalPhoto(path, attachment) {
+    const { normalizedLink, external } = attachment;
+    const file = external ? null : this.app.metadataCache.getFirstLinkpathDest(normalizedLink, path) ?? this.app.vault.getAbstractFileByPath(normalizedLink);
+    return file instanceof import_obsidian10.TFile && this.app.vault.getAbstractFileByPath(file.path) === file ? { file, path: file.path, ctime: file.stat?.ctime } : null;
+  }
+  captureJournalPhoto(path, attachment) {
+    return { attachment: { ...attachment }, target: this.resolveJournalPhoto(path, attachment) };
+  }
+  async writeJournalAction(path, origin, update, snapshot) {
     const file = this.app.vault.getAbstractFileByPath(path);
     if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md" || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
       throw new Error("Journal unavailable");
     }
     const mtime = file.stat.mtime;
-    const content = await this.app.vault.read(file);
-    const info = (0, import_obsidian10.requireApiVersion)("1.5.7") ? (0, import_obsidian10.getFrontMatterInfo)(content) : legacyFrontmatterInfo(content);
-    const parsed = info.exists ? (0, import_obsidian10.parseYaml)(info.frontmatter) : {};
-    const data = parsed && typeof parsed === "object" ? parsed : {};
-    const validate = (frontmatter) => {
+    const validate = (content, pending) => {
+      const info = (0, import_obsidian10.requireApiVersion)("1.5.7") ? (0, import_obsidian10.getFrontMatterInfo)(content) : legacyFrontmatterInfo(content);
+      const parsed = pending ?? (info.exists ? (0, import_obsidian10.parseYaml)(info.frontmatter) : {});
+      const frontmatter = parsed && typeof parsed === "object" ? parsed : {};
       const cache = this.app.metadataCache.getFileCache(file);
-      if (this._unloading || file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file || !this.journalIndex.matchesJournal(origin, file, this.settings, frontmatter) || !this.journalIndex.matchesJournal(origin, file, this.settings, cache?.frontmatter ?? {})) {
+      if (this._unloading || file.path !== path || file.stat.mtime !== mtime || this.app.vault.getAbstractFileByPath(path) !== file || !this.journalIndex.matchesJournal(origin, file, this.settings, frontmatter) || !this.journalIndex.matchesJournal(origin, file, this.settings, cache?.frontmatter ?? {})) {
         throw new Error("Journal changed");
       }
-      if (!photo) return;
+      if (!snapshot) return;
+      const { attachment: photo, target } = snapshot;
       const current = this.journalIndex.getEntry(path);
       const includesPhoto = (entry) => entry && journalAttachments(entry).some((item) => item.kind === "image" && item.normalizedLink === photo.normalizedLink);
       const embedded = cache?.embeds?.some((embed) => {
@@ -38531,18 +38542,21 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
         throw new Error("Photo removed");
       }
       if (photo.external) return;
-      const target = this.app.metadataCache.getFirstLinkpathDest(photo.normalizedLink, path) ?? this.app.vault.getAbstractFileByPath(photo.normalizedLink);
-      if (!(target instanceof import_obsidian10.TFile) || this.app.vault.getAbstractFileByPath(target.path) !== target) throw new Error("Photo unavailable");
+      const live = this.resolveJournalPhoto(path, photo);
+      if (!target || !live || live.file !== target.file || live.path !== target.path || live.ctime !== target.ctime) {
+        throw new Error("Photo changed");
+      }
     };
-    if (mtime !== file.stat.mtime) throw new Error("Journal changed during read");
-    validate(data);
+    if (snapshot) validate(await this.app.vault.read(file));
+    const latest = await this.app.vault.read(file);
+    validate(latest);
     await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
-      validate(frontmatter);
+      validate(latest, frontmatter);
       update(frontmatter);
     });
     await this.journalIndex.refreshFile(path, this.settings);
   }
-  async toggleJournalFavorite(path, origin) {
+  async toggleJournalFavorite(path, origin, snapshot) {
     let favorite = false;
     await this.writeJournalAction(path, origin, (frontmatter) => {
       favorite = !isJournalFavorite(frontmatter);
@@ -38551,18 +38565,20 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
         if (lower === "favorite" || (lower === "starred" || lower === "pinned") && asBoolean(frontmatter[key])) delete frontmatter[key];
       }
       if (favorite) frontmatter.favorite = true;
-    });
+    }, snapshot);
     return favorite;
   }
-  async setJournalCover(path, attachmentLink, origin) {
+  async setJournalCover(path, attachmentLink, origin, snapshot) {
     const raw = attachmentLink.trim();
     const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, "");
     const photo = createMediaAttachment(link, path);
-    if (photo?.kind !== "image") throw new Error("Invalid journal cover");
+    if (photo?.kind !== "image" || snapshot && snapshot.attachment.normalizedLink !== photo.normalizedLink) {
+      throw new Error("Invalid journal cover");
+    }
     await this.writeJournalAction(path, origin, (frontmatter) => {
       for (const key of Object.keys(frontmatter)) if (key !== "cover" && key.toLowerCase() === "cover") delete frontmatter[key];
       frontmatter.cover = link;
-    }, photo);
+    }, snapshot ?? this.captureJournalPhoto(path, photo));
   }
   async saveJournalTitle(path, title) {
     await this.updateJournalFrontmatter(path, (frontmatter) => {

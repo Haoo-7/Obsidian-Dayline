@@ -1025,6 +1025,7 @@ describe('journal frontmatter actions', () => {
     const file = new HarnessTFile(path);
     file.stat = { mtime: 1 };
     const photo = new HarnessTFile('Media/lake.jpg');
+    photo.stat = { ctime: 10, mtime: 11 };
     const state = { file, photo, body: '![[lake.jpg|200]]', embeds: [{ link: 'lake.jpg', original: '![[lake.jpg|200]]' }] };
     const plugin = makePlugin({
       './journal-index': journalIndexModule,
@@ -1040,6 +1041,131 @@ describe('journal frontmatter actions', () => {
     vi.spyOn(plugin.journalIndex, 'refreshFile');
     return { plugin, path, state, origin: plugin.journalIndex.getEntry(path) };
   }
+
+  function showPhotos(plugin, origin, index = 0) {
+    plugin.mediaService = { loadCover: async () => null, loadFullImage: async () => null, getMetadata: async () => null };
+    const modal = new MediaLightboxModal(plugin.app, plugin, collectJournalPhotos(origin), index);
+    modal.onOpen();
+    return {
+      modal,
+      click(action) {
+        const buttons = modal.contentEl.querySelectorAll('.dayline-modal-actions button');
+        const button = buttons[action === 'favorite' ? 1 : 0];
+        expect(button.disabled).toBe(false);
+        button.click();
+        return button;
+      },
+      move(direction) {
+        modal.contentEl.querySelectorAll('.dayline-lightbox-nav button')[direction === 'next' ? 1 : 0].click();
+      },
+    };
+  }
+
+  describe.each(['favorite', 'cover'])('Lightbox %s', action => {
+    it.each(['removed', 'deleted', 'renamed in place', 'different folder', 'recreated', 'same timestamps', 'ctime changed', 'revisited'])(
+      'refuses a stale displayed target after %s', async reason => {
+        const fm = { favorite: false, cover: 'old.jpg', title: 'Keep' };
+        const before = { ...fm };
+        const { plugin, state, origin } = await host(fm);
+        const viewer = showPhotos(plugin, origin);
+        if (reason === 'revisited') viewer.move('next');
+        const original = state.photo;
+        if (reason === 'removed') state.body = '';
+        if (reason === 'deleted') state.photo = null;
+        if (reason === 'renamed in place') original.path = 'Media/new.jpg';
+        if (reason === 'ctime changed') original.stat.ctime++;
+        if (['different folder', 'recreated', 'same timestamps', 'revisited'].includes(reason)) {
+          state.photo = new HarnessTFile(reason === 'different folder' ? 'Another/lake.jpg' : original.path);
+          state.photo.stat = { ...original.stat, ctime: reason === 'recreated' ? 99 : original.stat.ctime };
+        }
+        if (reason === 'different folder') {
+          const lookup = plugin.app.vault.getAbstractFileByPath;
+          plugin.app.vault.getAbstractFileByPath = key => key === original.path ? original : lookup(key);
+        }
+        if (reason === 'revisited') viewer.move('previous');
+        const button = viewer.click(action);
+        await flush();
+        await flush();
+        expect.soft(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+        expect.soft(fm).toEqual(before);
+        expect(button.disabled).toBe(false);
+        expect(noticeMessages.at(-1)).toMatch(/refresh/i);
+        viewer.modal.onClose();
+      });
+
+    it.each(['body', 'frontmatter', 'rename', 'delete', 'replace', 'replace journal', 'leave index'])(
+      'rechecks %s after preflight with unchanged mtime and stale metadata', async reason => {
+        const fm = { favorite: false, title: 'Keep', ...(reason === 'frontmatter' ? { photos: ['[[lake.jpg]]'] } : {}) };
+        const before = structuredClone(fm);
+        const { plugin, path, state, origin } = await host(fm);
+        if (reason === 'frontmatter') { state.body = ''; state.embeds = []; }
+        const viewer = showPhotos(plugin, origin);
+        const vault = plugin.app.vault;
+        const read = vault.read;
+        const first = await read();
+        const second = vi.spyOn(vault, 'read').mockResolvedValueOnce(first).mockImplementationOnce(async () => {
+          if (reason === 'body') return first.replace('![[lake.jpg|200]]', '');
+          if (reason === 'frontmatter') return first.replace('[[lake.jpg]]', '[[other.jpg]]');
+          if (reason === 'rename') state.photo.path = 'Media/renamed.jpg';
+          if (reason === 'delete') state.photo = null;
+          if (reason === 'replace') state.photo = Object.assign(new HarnessTFile(state.photo.path), { stat: { ...state.photo.stat } });
+          if (reason === 'replace journal') state.file = Object.assign(new HarnessTFile(path), { stat: { ...state.file.stat } });
+          if (reason === 'leave index') plugin.journalIndex.removeFile(path);
+          return first;
+        });
+        const button = viewer.click(action);
+        await flush();
+        await flush();
+        expect.soft(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+        expect.soft(fm).toEqual(before);
+        expect.soft(second).toHaveBeenCalledTimes(2);
+        expect(button.disabled).toBe(false);
+        expect(noticeMessages.at(-1)).toMatch(/refresh/i);
+        viewer.modal.onClose();
+      });
+
+    it('accepts a current embedded wikilink after returning to its slide', async () => {
+      const fm = { favorite: false, cover: 'old.jpg' };
+      const { plugin, origin } = await host(fm);
+      const viewer = showPhotos(plugin, origin);
+      viewer.move('next');
+      viewer.move('previous');
+      viewer.click(action);
+      await flush();
+      await flush();
+      expect(plugin.app.fileManager.processFrontMatter).toHaveBeenCalledOnce();
+      expect(fm).toEqual({ favorite: action === 'favorite', cover: action === 'cover' ? '[[lake.jpg]]' : 'old.jpg' });
+      expect(noticeMessages).toEqual([]);
+      viewer.modal.onClose();
+    });
+
+    it.each(['[[../Media/lake.jpg|300]]', 'https://host.test/p.jpg?q=a%20b'])(
+      'uses the newly displayed frontmatter image %s even if the previous image disappears', async link => {
+        const fm = { favorite: false, media: [link] };
+        const { plugin, state, origin } = await host(fm, undefined, link);
+        const viewer = showPhotos(plugin, origin);
+        viewer.move('next');
+        state.body = '';
+        state.embeds = [];
+        viewer.click(action);
+        await flush();
+        await flush();
+        expect(plugin.app.fileManager.processFrontMatter).toHaveBeenCalledOnce();
+        expect(fm).toEqual({ media: [link], favorite: action === 'favorite',
+          ...(action === 'cover' ? { cover: link.replace('|300', '') } : {}) });
+        expect(noticeMessages).toEqual([]);
+        viewer.modal.onClose();
+      });
+  });
+
+  it('does not require a photo for the ordinary journal star', async () => {
+    const fm = { title: 'Keep' };
+    const { plugin, path, origin, state } = await host(fm);
+    state.photo = null;
+    state.body = '';
+    await expect(plugin.toggleJournalFavorite(path, origin)).resolves.toBe(true);
+    expect(fm).toEqual({ title: 'Keep', favorite: true });
+  });
 
   it.each([true, false])('writes a current embedded image on both metadata APIs (legacy=%s)', async legacy => {
     const fm = { title: 'Keep' };

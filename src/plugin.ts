@@ -73,7 +73,7 @@ import { formatDateParts, getClockPartsInTimeZone, getTodayDate, isPathInFolder,
 import { parseDailyNotePath, resolveDailyNoteConfig, resolveDailyNotePath, resolveDailyNoteTarget } from './daily-note';
 import { ThumbnailService, collectHeicAttachments } from './thumbnail-service';
 import { MediaService, formatMediaMetadataForDisplay } from './media-service';
-import { MediaLightboxModal } from './media-lightbox-modal';
+import { MediaLightboxModal, type JournalPhotoSnapshot } from './media-lightbox-modal';
 import { RandomMemoryModal } from './random-memory-modal';
 import { RandomMemoryDeck, collectRandomMemoryCandidates } from './random-memory';
 import { collectJournalPhotos } from './journal-gallery';
@@ -1480,24 +1480,36 @@ class DaylinePlugin extends Plugin {
     await this.journalIndex.refreshFile(file.path, this.settings);
   }
 
-  private async writeJournalAction(path: string, origin: JournalEntry, update: (data: Record<string, unknown>) => void, photo?: MediaAttachment) {
+  private resolveJournalPhoto(path: string, attachment: MediaAttachment): JournalPhotoSnapshot['target'] {
+    const { normalizedLink, external } = attachment;
+    const file = external ? null : this.app.metadataCache.getFirstLinkpathDest(normalizedLink, path)
+      ?? this.app.vault.getAbstractFileByPath(normalizedLink);
+    return file instanceof TFile && this.app.vault.getAbstractFileByPath(file.path) === file
+      ? { file, path: file.path, ctime: file.stat?.ctime } : null;
+  }
+
+  captureJournalPhoto(path: string, attachment: MediaAttachment): JournalPhotoSnapshot {
+    return { attachment: { ...attachment }, target: this.resolveJournalPhoto(path, attachment) };
+  }
+
+  private async writeJournalAction(path: string, origin: JournalEntry, update: (data: Record<string, unknown>) => void, snapshot?: JournalPhotoSnapshot) {
     const file = this.app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile) || file.extension !== 'md' || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
       throw new Error('Journal unavailable');
     }
     const mtime = file.stat.mtime;
-    const content = await this.app.vault.read(file);
-    const info = requireApiVersion('1.5.7') ? getFrontMatterInfo(content) : legacyFrontmatterInfo(content);
-    const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : {};
-    const data = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
-    const validate = (frontmatter: Record<string, unknown>) => {
+    const validate = (content: string, pending?: Record<string, unknown>) => {
+      const info = requireApiVersion('1.5.7') ? getFrontMatterInfo(content) : legacyFrontmatterInfo(content);
+      const parsed: unknown = pending ?? (info.exists ? parseYaml(info.frontmatter) : {});
+      const frontmatter = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
       const cache = this.app.metadataCache.getFileCache(file);
-      if (this._unloading || file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file
+      if (this._unloading || file.path !== path || file.stat.mtime !== mtime || this.app.vault.getAbstractFileByPath(path) !== file
         || !this.journalIndex.matchesJournal(origin, file, this.settings, frontmatter)
         || !this.journalIndex.matchesJournal(origin, file, this.settings, cache?.frontmatter ?? {})) {
         throw new Error('Journal changed');
       }
-      if (!photo) return;
+      if (!snapshot) return;
+      const { attachment: photo, target } = snapshot;
       // The cover itself is not evidence of an attachment. A cached embed
       // must still occupy its original position in the latest Markdown.
       const current = this.journalIndex.getEntry(path);
@@ -1513,20 +1525,24 @@ class DaylinePlugin extends Plugin {
         throw new Error('Photo removed');
       }
       if (photo.external) return;
-      const target = this.app.metadataCache.getFirstLinkpathDest(photo.normalizedLink, path)
-        ?? this.app.vault.getAbstractFileByPath(photo.normalizedLink);
-      if (!(target instanceof TFile) || this.app.vault.getAbstractFileByPath(target.path) !== target) throw new Error('Photo unavailable');
+      const live = this.resolveJournalPhoto(path, photo);
+      if (!target || !live || live.file !== target.file || live.path !== target.path || live.ctime !== target.ctime) {
+        throw new Error('Photo changed');
+      }
     };
-    if (mtime !== file.stat.mtime) throw new Error('Journal changed during read');
-    validate(data);
+    // Obsidian may not have refreshed the cache or mtime when a link changes.
+    // Keep the final validation and entry into processFrontMatter synchronous.
+    if (snapshot) validate(await this.app.vault.read(file));
+    const latest = await this.app.vault.read(file);
+    validate(latest);
     await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
-      validate(frontmatter);
+      validate(latest, frontmatter);
       update(frontmatter);
     });
     await this.journalIndex.refreshFile(path, this.settings);
   }
 
-  async toggleJournalFavorite(path: string, origin: JournalEntry) {
+  async toggleJournalFavorite(path: string, origin: JournalEntry, snapshot?: JournalPhotoSnapshot) {
     let favorite = false;
     await this.writeJournalAction(path, origin, (frontmatter) => {
       favorite = !isJournalFavorite(frontmatter);
@@ -1535,19 +1551,21 @@ class DaylinePlugin extends Plugin {
         if (lower === 'favorite' || ((lower === 'starred' || lower === 'pinned') && asBoolean(frontmatter[key]))) delete frontmatter[key];
       }
       if (favorite) frontmatter.favorite = true;
-    });
+    }, snapshot);
     return favorite;
   }
 
-  async setJournalCover(path: string, attachmentLink: string, origin: JournalEntry) {
+  async setJournalCover(path: string, attachmentLink: string, origin: JournalEntry, snapshot?: JournalPhotoSnapshot) {
     const raw = attachmentLink.trim();
     const link = /^https?:\/\//i.test(raw) ? raw : raw.replace(/\|\s*\d+(?:x\d+)?\s*(?=\]\]$|$)/i, '');
     const photo = createMediaAttachment(link, path);
-    if (photo?.kind !== 'image') throw new Error('Invalid journal cover');
+    if (photo?.kind !== 'image' || (snapshot && snapshot.attachment.normalizedLink !== photo.normalizedLink)) {
+      throw new Error('Invalid journal cover');
+    }
     await this.writeJournalAction(path, origin, (frontmatter) => {
       for (const key of Object.keys(frontmatter)) if (key !== 'cover' && key.toLowerCase() === 'cover') delete frontmatter[key];
       frontmatter.cover = link;
-    }, photo);
+    }, snapshot ?? this.captureJournalPhoto(path, photo));
   }
 
   async saveJournalTitle(path: string, title: string) {

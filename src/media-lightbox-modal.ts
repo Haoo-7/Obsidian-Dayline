@@ -1,18 +1,25 @@
-import { Modal, Notice, setIcon, type App } from 'obsidian';
+import { Modal, Notice, setIcon, type App, type TFile } from 'obsidian';
 import type { GalleryPhotoItem } from './journal-gallery';
 import { formatMemoryDate, getDisplayLanguage, t } from './i18n';
 import { localize } from './locale';
 import { formatMediaMetadataForDisplay, type MediaService } from './media-service';
 
+export interface JournalPhotoSnapshot {
+  readonly attachment: GalleryPhotoItem['attachment'];
+  readonly target: { readonly file: TFile; readonly path: string; readonly ctime: number } | null;
+}
+
 interface LightboxActions {
   settings: Parameters<typeof t>[0] & { showExif?: boolean; exifReverseGeocode?: boolean };
   mediaService: MediaService;
-  toggleJournalFavorite(path: string, origin: GalleryPhotoItem['origin']): Promise<boolean>;
-  setJournalCover(path: string, link: string, origin: GalleryPhotoItem['origin']): Promise<void>;
+  captureJournalPhoto(path: string, attachment: GalleryPhotoItem['attachment']): JournalPhotoSnapshot;
+  toggleJournalFavorite(path: string, origin: GalleryPhotoItem['origin'], snapshot: JournalPhotoSnapshot): Promise<boolean>;
+  setJournalCover(path: string, link: string, origin: GalleryPhotoItem['origin'], snapshot: JournalPhotoSnapshot): Promise<void>;
   openJournalPath(path: string): Promise<unknown>;
 }
 
 export class MediaLightboxModal extends Modal {
+  private readonly snapshots = new WeakMap<GalleryPhotoItem, JournalPhotoSnapshot>();
   private revision = 0;
   private position: number;
   private touchStart?: Touch;
@@ -62,6 +69,10 @@ export class MediaLightboxModal extends Modal {
     this.contentEl.empty();
     this.cancelDecode();
     if (!photo) return;
+    // Preserve the first resolution even if a rename mutates TFile.path or
+    // navigation returns to this photo after the link has been retargeted.
+    const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment);
+    this.snapshots.set(photo, snapshot);
     this.setTitle(formatMemoryDate(photo.date, settings));
     this.titleEl.createSpan({ cls: 'dayline-lightbox-position', text: ' · ' + String(this.position + 1) + ' / ' + String(this.photos.length), attr: { 'aria-live': 'polite' } });
     const stage = this.contentEl.createDiv({ cls: 'dayline-lightbox-stage' });
@@ -114,7 +125,7 @@ export class MediaLightboxModal extends Modal {
     };
     syncActions();
     const mutate = async (write: () => Promise<void>) => {
-      if (this.saving) return;
+      if (this.saving || revision !== this.revision) return;
       this.saving = cover.disabled = favorite.disabled = true;
       try { await write(); }
       catch { new Notice(t(settings, 'journalActionFailed')); }
@@ -124,11 +135,11 @@ export class MediaLightboxModal extends Modal {
       }
     };
     cover.onclick = () => { void mutate(async () => {
-      await this.plugin.setJournalCover(photo.entryPath, photo.attachment.link, photo.origin);
+      await this.plugin.setJournalCover(photo.entryPath, snapshot.attachment.link, photo.origin, snapshot);
       for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isCover = item.id === photo.id;
     }); };
     favorite.onclick = () => { void mutate(async () => {
-      const value = await this.plugin.toggleJournalFavorite(photo.entryPath, photo.origin);
+      const value = await this.plugin.toggleJournalFavorite(photo.entryPath, photo.origin, snapshot);
       for (const item of this.photos) if (item.entryPath === photo.entryPath) item.isFavorite = value;
     }); };
     open.onclick = () => { this.close(); void this.plugin.openJournalPath(photo.entryPath).catch(() => new Notice(t(settings, 'journalActionFailed'))); };

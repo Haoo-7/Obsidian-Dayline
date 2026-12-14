@@ -41,6 +41,7 @@ function actions() {
       loadFullImage: vi.fn(async () => 'full.jpg'),
       getMetadata: vi.fn(async () => ({ kind: 'image', iso: 125, latitude: 37, longitude: 108 })),
     } as unknown as MediaService,
+    captureJournalPhoto: vi.fn((_path: string, attachment: MediaAttachment) => ({ attachment, target: null })),
     toggleJournalFavorite: vi.fn(async () => true),
     setJournalCover: vi.fn(async () => undefined),
     openJournalPath: vi.fn(async () => undefined),
@@ -90,10 +91,13 @@ describe('lightbox', () => {
     expect(cover.disabled).toBe(false);
     cover.click();
     await vi.waitFor(() => expect(favorite.disabled).toBe(false));
-    expect(plugin.setJournalCover).toHaveBeenCalledWith(entry.path, '[[b.jpg|200]]', entry);
+    const snapshot = plugin.captureJournalPhoto.mock.results[1].value;
+    expect(snapshot.attachment.link).toBe('[[b.jpg|200]]');
+    expect(plugin.setJournalCover).toHaveBeenCalledWith(entry.path, '[[b.jpg|200]]', entry, snapshot);
     expect(cover.disabled).toBe(true);
     favorite.click();
     await vi.waitFor(() => expect(favorite.getAttribute('aria-pressed')).toBe('true'));
+    expect(plugin.toggleJournalFavorite).toHaveBeenCalledWith(entry.path, entry, snapshot);
     expect(plugin.mediaService.getMetadata).not.toHaveBeenCalled();
     expect(plugin.mediaService.loadCover).toHaveBeenCalledTimes(2);
     open.click();
