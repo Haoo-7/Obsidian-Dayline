@@ -10,6 +10,7 @@ import * as dateUtils from '../src/date-utils';
 import * as dailyNote from '../src/daily-note';
 import * as heicThumbStore from '../src/heic-thumb-store';
 import * as i18n from '../src/i18n';
+import * as markdownEmbed from '../src/markdown-embed';
 import * as mediaLinks from '../src/media-links';
 import * as noteMediaPress from '../src/note-media-press';
 import * as onThisDayEntry from '../src/on-this-day-entry';
@@ -100,6 +101,7 @@ function loadPluginClass(overrides: Record<string, unknown> = {}): any {
     if (id === './i18n') return i18n;
     if (id === './date-utils') return dateUtils;
     if (id === './daily-note') return dailyNote;
+    if (id === './markdown-embed') return markdownEmbed;
     if (id === './media-links') return mediaLinks;
     if (id === './calendar-display') return calendarDisplay;
     if (id === './on-this-day-entry') return onThisDayEntry;
@@ -1118,7 +1120,7 @@ describe('journal frontmatter actions', () => {
     });
 
   const coast = '![[coast.jpg|240]]';
-  async function coastNote(body, positioned = true) {
+  async function coastNote(body, positioned = true, source = 'timeline') {
     const fm = { favorite: false, title: 'Keep' };
     const { plugin, state, path } = await host(fm, undefined, 'coast.jpg');
     state.photo.path = 'Media/coast.jpg';
@@ -1128,8 +1130,66 @@ describe('journal frontmatter actions', () => {
     const position = positioned ? { start: { offset } } : undefined;
     state.embeds = [{ link: 'coast.jpg', original: coast, position }];
     await plugin.journalIndex.refreshFile(path, plugin.settings);
-    return { plugin, state, fm, content, offset, viewer: showPhotos(plugin, plugin.journalIndex.getEntry(path)) };
+    const origin = plugin.journalIndex.getEntry(path);
+    const photos = source === 'gallery' ? buildGalleryModel([origin]).flatPhotos : collectJournalPhotos(origin);
+    return { plugin, state, fm, content, offset, viewer: showPhotos(plugin, origin, 0, photos) };
   }
+
+  describe.each(['favorite', 'cover'])('container Markdown %s', action => {
+    describe.each([true, false])('legacy metadata API = %s', legacy => {
+      it.each(['gallery', 'timeline'])('accepts an indented child list in the %s collection', async source => {
+        const { plugin, state, fm, viewer } = await coastNote('- list\n    - ' + coast, true, source);
+        state.legacy = legacy;
+        viewer.click(action);
+        await flush();
+        await flush();
+        expect(plugin.app.fileManager.processFrontMatter).toHaveBeenCalledOnce();
+        expect(fm).toEqual({ title: 'Keep', favorite: action === 'favorite', ...(action === 'cover' ? { cover: '[[coast.jpg]]' } : {}) });
+        expect(noticeMessages).toEqual([]);
+        viewer.modal.onClose();
+      });
+    });
+
+    it.each(['> - item\n>   ' + coast, '- item\n\n  ' + coast])('accepts a live list image in %s', async body => {
+      const { plugin, fm, viewer } = await coastNote(body);
+      viewer.click(action);
+      await flush();
+      await flush();
+      expect(plugin.app.fileManager.processFrontMatter).toHaveBeenCalledOnce();
+      expect(fm).toEqual({ title: 'Keep', favorite: action === 'favorite', ...(action === 'cover' ? { cover: '[[coast.jpg]]' } : {}) });
+      expect(noticeMessages).toEqual([]);
+      viewer.modal.onClose();
+    });
+
+    describe.each(['before click', 'second read'])('stale cache at %s', timing => {
+      it.each([
+        ['list tilde fence', '- item\n\n    ~~~\n  ' + coast + '\n    ~~~'],
+        ['list backtick fence', '- item\n\n    ```\n  ' + coast + '\n    ```'],
+        ['list HTML comment', '- item\n\n    <!--\n  ' + coast + '\n    -->'],
+        ['quote in list', '- > ~~~\n  > ' + coast + '\n  > ~~~'],
+        ['new paragraph', 'Price `100\n\n`' + coast + '`'],
+      ])('rejects %s at the original offset', async (_label, replacement) => {
+        const body = 'x'.repeat(replacement.indexOf(coast)) + coast;
+        const { plugin, state, fm, viewer, content, offset } = await coastNote(body);
+        const before = structuredClone(fm);
+        const stale = content.replace(body, replacement);
+        expect(stale.indexOf(coast)).toBe(offset);
+        const read = vi.spyOn(plugin.app.vault, 'read');
+        if (timing === 'second read') read.mockResolvedValueOnce(content);
+        read.mockResolvedValue(stale);
+        viewer.click(action);
+        await flush();
+        await flush();
+        expect.soft(plugin.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+        expect.soft(fm).toEqual(before);
+        expect.soft(noticeMessages.at(-1)).toMatch(/refresh/i);
+        expect(read).toHaveBeenCalledTimes(timing === 'before click' ? 1 : 2);
+        expect(state.file.stat.mtime).toBe(1);
+        expect(state.embeds[0].position.start.offset).toBe(offset);
+        viewer.modal.onClose();
+      });
+    });
+  });
 
   describe.each(['favorite', 'cover'])('live Markdown for %s', action => {
     it.each(['before click', 'second read'])('rejects a cached same-offset tilde-fenced image at %s', async timing => {

@@ -5,6 +5,7 @@
  * Click a date to open that day's daily note.
  */
 import type { JournalEntry, JournalFilter, MediaAttachment, CalendarDaySummary, WeatherSnapshot, ExifField } from './types';
+import { hasLivePhotoEmbed } from './markdown-embed';
 import { journalAttachments } from './journal-timeline-filters';
 import type { GalleryPhotoItem } from './journal-gallery';
 import type { JournalIndexSettings, JournalIndexChange } from './journal-index';
@@ -218,65 +219,6 @@ function journalCoverValue(frontmatter?: Record<string, unknown>): string | unde
   if (!frontmatter) return;
   const key = Object.keys(frontmatter).find(name => name.toLowerCase() === 'cover');
   return key ? mediaLinksFromValue(frontmatter[key])[0] : undefined;
-}
-
-/** Match cached references only at live Markdown image starts. Scan the
- * original lines so CRLF, Unicode and frontmatter never shift vault offsets. */
-function hasLivePhotoEmbed(content: string, start: number, embeds: CachedMetadata['embeds'], link: string): boolean {
-  const positioned = new Map<number, string>();
-  const unpositioned = new Set<string>();
-  for (const embed of embeds ?? []) {
-    if (!embed.original || normalizeMediaLink(embed.link) !== link) continue;
-    const offset = embed.position?.start.offset;
-    if (offset === undefined) unpositioned.add(embed.original);
-    else positioned.set(offset, embed.original);
-  }
-  if (!positioned.size && !unpositioned.size) return false;
-
-  let fence = '';
-  let fenceDepth = 0;
-  let closing = '';
-  const lines = /[^\r\n]+/g;
-  lines.lastIndex = start;
-  for (const row of content.matchAll(lines)) {
-    const line = row[0];
-    const quote = /^(?: {0,3}>[ \t]?)+/.exec(line)?.[0] ?? '';
-    const depth = quote.split('>').length - 1;
-    const block = line.slice(quote.length);
-    if (fence) {
-      const end = /^ {0,3}(`+|~+)[ \t]*$/.exec(block);
-      if (depth === fenceDepth && end?.[1].startsWith(fence)) fence = '';
-      continue;
-    }
-    if (!closing) {
-      if (/^(?: {4}| {0,3}\t)/.test(block)) continue;
-      const opening = /^ {0,3}(?:([-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})/.exec(block);
-      if (opening) {
-        fence = opening[2];
-        fenceDepth = depth;
-        continue;
-      }
-    }
-    for (const token of line.matchAll(/`+|<!--|-->|%%|!\[/g)) {
-      const marker = token[0];
-      if (closing) {
-        if (marker === closing) closing = '';
-        continue;
-      }
-      let preceding = token.index;
-      while (preceding > 0 && line[preceding - 1] === '\\') preceding--;
-      if ((token.index - preceding) % 2) continue;
-      if (marker === '![') {
-        const offset = row.index + token.index;
-        const expected = positioned.get(offset);
-        if (expected && content.startsWith(expected, offset)) return true;
-        for (const original of unpositioned) if (content.startsWith(original, offset)) return true;
-      } else if (marker !== '-->') {
-        closing = marker === '<!--' ? '-->' : marker;
-      }
-    }
-  }
-  return false;
 }
 
 class DaylinePlugin extends Plugin {
