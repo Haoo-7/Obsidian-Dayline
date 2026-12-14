@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.15.0 (2026-12-14)
+
+Browse your journal through photos, revisit a random entry or pick a cover without leaving the timeline.
+
+### Added
+- **A Day One–style photo gallery in the timeline.** Switch between List and Photo gallery or use the **Open photo gallery** command. Browse monthly albums grouped by year, each with an edge-to-edge 1:1 square cover. Open a month to see its photos. Searching or filtering automatically lays out matching photos in a grid.
+- **One Lightbox for every photo.** Open it from the gallery, a timeline thumbnail or **Change cover photo** in the context menu. View the original image enlarged, check available EXIF details and move between photos with the on-screen arrows, arrow keys or a swipe. Set the day's cover, favorite the entry with one click or open the original journal entry.
+- **Random journal memory.** Draw past entries at random without repeats until the round ends. Press `R` or `Space` for another memory, or open the original entry.
+- **Journal actions in both views.** Star an entry on the timeline or right-click a calendar day or timeline card for Obsidian's native context menu. Dayline saves `favorite` and `cover` through Obsidian's native frontmatter API.
+
+### Verification
+- `npm run typecheck`, all 1,386 tests across 85 files, the build, packaging and checks of the release files and ZIP passed.
+- Desktop acceptance in the Obsidian 1.15.1 Sandbox covered the gallery, Lightbox, favorite and cover changes, and rejected writes after the underlying content changed. `dev:errors` reported no errors. This run used feature commit `6fe544f` before packaging. The final ZIP was verified separately and was not installed in the Sandbox.
+- Physical phones, real HEIC photos and an Obsidian 1.5 installation remain untested. Existing lint issues are tracked separately.
+
+### Release assets
+- `main.js`, `manifest.json`, `styles.css`, `THIRD_PARTY_NOTICES.md` and `dayline.zip`.
+
+---
+
+现在可以在时间线里按照片翻阅日记、随机重温往事，或挑一张照片作为当日封面。
+
+### 新增
+- **时间线内嵌 Day One 风格的照片墙。** 可在列表和照片墙之间切换，也可用「打开照片墙」命令直达。月相册按年分组，照片铺满 1:1 正方形月封面。点进月份即可浏览当月照片，搜索或筛选时会自动平铺匹配的照片。
+- **通用 Lightbox。** 从照片墙、时间线缩略图或右键菜单的「更换封面图」进入，放大查看原图和可用的 EXIF 信息。用左右按钮、键盘方向键或左右滑动切图，还可以设为当日封面、一键收藏日记或打开原日记。
+- **随机回忆。** 从历史日记中随机抽取，每轮抽完前不重复。按 `R` 或空格键换一篇，也可以直接打开原日记。
+- **日历和时间线快捷操作。** 可在时间线上给日记加星标，右键点击日历日期格或时间线卡片可打开 Obsidian 原生菜单。收藏和封面变更通过 Obsidian 原生接口写回日记 frontmatter 的 `favorite` 和 `cover` 字段。
+
+### 验证
+- `npm run typecheck`、85 个文件中的全部 1,386 项测试、构建、打包、发布文件和 ZIP 校验均通过。
+- 桌面 Obsidian 1.15.1 Sandbox 实机复验覆盖照片墙、Lightbox、收藏、设置封面及内容变更后拒绝写入，`dev:errors` 无报错。实机复验使用打包前的功能提交 `6fe544f`。最终 ZIP 已单独校验，未在 Sandbox 安装实测。
+- 尚未在实体手机或 Obsidian 1.5 实机上测试，也未用真实 HEIC 照片验证。历史 lint 问题另行处理。
+
+### 发布资源
+- `main.js`、`manifest.json`、`styles.css`、`THIRD_PARTY_NOTICES.md` 和 `dayline.zip`。
+
 ## 2.14.0 (2026-12-13)
 
 Dayline does the same work with far less of it. Indexing, timeline filtering and both views now reuse results instead of rebuilding them, so large vaults stay responsive. No setting, file format or behaviour changes.
