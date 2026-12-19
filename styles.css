@@ -2754,11 +2754,14 @@ body.is-dark .dayline-tour {
 .dayline-insights-axis { display: flex; flex-direction: column; justify-content: space-between; padding-block: 3px 21px; color: var(--text-muted); font-size: 10px; text-align: right; }
 .dayline-insights-axis:last-child { text-align: left; }
 .dayline-insights-plot { container: insight-plot / inline-size; position: relative; min-width: 0; height: 170px; }
-.dayline-insights-plot svg { display: block; width: 100%; height: 145px; overflow: visible; }
+.dayline-insights-plot > svg { display: block; width: 100%; height: 145px; overflow: visible; }
 .dayline-insights-plot svg line { stroke: var(--background-modifier-border); stroke-dasharray: 3 3; }
 .dayline-insights-plot svg rect { fill: color-mix(in srgb, var(--interactive-accent) 16%, transparent); }
-.dayline-insights-plot svg path { fill: none; stroke: var(--interactive-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dayline-insights-plot svg path { fill: none; stroke: var(--interactive-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .dayline-insights-plot svg circle { fill: var(--background-primary); stroke: var(--interactive-accent); stroke-width: 2; }
+@container insight-plot (max-width: 320px) {
+  .dayline-insights-plot .dayline-insights-dots-week circle { r: 1.5px; stroke-width: 1px; }
+}
 .dayline-insights-ticks { position: relative; color: var(--text-muted); font-size: 10px; white-space: nowrap; }
 .dayline-insights-ticks span { position: absolute; left: var(--insight-tick); transform: translateX(-50%); }
 @container insight-plot (max-width: 280px) {
@@ -2821,6 +2824,16 @@ body.is-dark .dayline-tour {
   min-width: 0;
   margin-inline: auto;
   padding: 18px clamp(12px, 4cqi, 42px) 36px;
+}
+/* Keep the last row and keyboard focus clear of Obsidian's floating phone controls. */
+body.dayline-phone .dayline-journal-insights-page .view-content {
+  --insights-bottom-space: max(100px, calc(72px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
+  scroll-padding-bottom: var(--insights-bottom-space);
+}
+body.dayline-phone .dayline-journal-insights-page-panel {
+  padding-left: max(20px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+  padding-right: max(20px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+  padding-bottom: var(--insights-bottom-space);
 }
 .dayline-insights-months {
   position: relative;
@@ -2922,7 +2935,7 @@ body.is-dark .dayline-tour {
   .dayline-insights-months:not(.is-expanded) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .dayline-insights-days { gap: 2px; }
   .dayline-insights-plot { height: 155px; }
-  .dayline-insights-plot svg { height: 130px; }
+  .dayline-insights-plot > svg { height: 130px; }
 }
 @container journal-insights (max-width: 330px) {
   .dayline-insights-months:not(.is-expanded) { grid-template-columns: repeat(2, minmax(0, 1fr)); }

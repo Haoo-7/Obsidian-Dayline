@@ -283,9 +283,14 @@ export class JournalInsightsView {
     const plot = chart.createDiv({ cls: 'dayline-insights-plot' });
     const right = chart.createDiv({ cls: 'dayline-insights-axis' });
     for (const count of [peak, 0]) right.createSpan({ text: String(count) });
-    const graph = plot.createSvg('svg', { attr: { viewBox: '0 -5 480 150', preserveAspectRatio: 'none', role: 'img', 'aria-label': this.text('insightsTrend') } });
-    for (const height of [0, 70, 140]) graph.createSvg('line', { attr: { x1: 0, x2: 480, y1: height, y2: height } });
-    const step = 480 / reports.length;
+    // Stretch the data coordinates, but keep marker radii in the outer SVG's CSS pixels.
+    const chartWidth = 480;
+    const chartHeight = 150;
+    const inset = 5;
+    const viewport = plot.createSvg('svg', { attr: { role: 'img', 'aria-label': this.text('insightsTrend') } });
+    const graph = viewport.createSvg('svg', { attr: { viewBox: `0 -${inset} ${chartWidth} ${chartHeight}`, preserveAspectRatio: 'none' } });
+    for (const height of [0, 70, 140]) graph.createSvg('line', { attr: { x1: 0, x2: chartWidth, y1: height, y2: height } });
+    const step = chartWidth / reports.length;
     const width = Math.min(24, step * 0.53);
     const month = new Intl.DateTimeFormat(this.locale, { month: 'short', timeZone: 'UTC' });
     const date = new Intl.DateTimeFormat(this.locale, { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
@@ -299,15 +304,16 @@ export class JournalInsightsView {
     }
     const bars = graph.createSvg('g');
     const path = graph.createSvg('path');
-    const dots = graph.createSvg('g');
+    const dots = viewport.createSvg('g', { cls: `dayline-insights-dots-${this.period}` });
     let line = '';
     for (const [index, report] of reports.entries()) {
       const stamp = new Date(`${report.startDate}T12:00:00Z`);
       const key = this.period === 'year' ? report.key : this.period === 'week' ? date.format(stamp) : month.format(stamp);
       const center = step * (index + 0.5);
+      const x = `${center / chartWidth * 100}%`;
       if (tickIndices.has(index)) {
         const tick = ticks.createSpan({ text: key });
-        tick.style.setProperty('--insight-tick', `${center / 480 * 100}%`);
+        tick.style.setProperty('--insight-tick', x);
       }
       if (report.averageScore === null) continue;
       const height = 140 * report.recordCount / peak;
@@ -316,7 +322,8 @@ export class JournalInsightsView {
       const bar = bars.createSvg('rect', { attr: { x: center - width / 2, y: 140 - height, width, height, rx: 2 } });
       bar.createSvg('title').textContent = title;
       line += `${reports[index - 1]?.recordCount ? 'L' : 'M'}${center} ${top} `;
-      const dot = dots.createSvg('circle', { attr: { cx: center, cy: top, r: this.period === 'week' ? 2 : 3 } });
+      const y = `${(top + inset) / chartHeight * 100}%`;
+      const dot = dots.createSvg('circle', { attr: { cx: x, cy: y, r: this.period === 'week' ? 2 : 3 } });
       dot.createSvg('title').textContent = title;
     }
     path.setAttribute('d', line);

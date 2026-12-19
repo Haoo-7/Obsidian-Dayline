@@ -231,6 +231,23 @@ describe('journal insights in the timeline', () => {
     view.destroy();
   });
 
+  it('aligns fixed-radius markers with the scaled plot at both score extremes', () => {
+    const { host, view } = panel([entry('2026-01-01', 'Peak', 2), entry('2026-12-31', 'Low', -2)]);
+    const markers = host.querySelectorAll('circle');
+    expect(markers).toHaveLength(2);
+    for (const [index, marker] of markers.entries()) {
+      const viewport = marker.closest('svg')!;
+      expect(viewport.hasAttribute('viewBox')).toBe(false);
+      expect(marker.getAttribute('r')).toBe('3');
+      const x = marker.getAttribute('cx')!;
+      const y = marker.getAttribute('cy')!;
+      expect(x.endsWith('%') && y.endsWith('%')).toBe(true);
+      expect(parseFloat(x)).toBeCloseTo(index === 0 ? 4.167 : 95.833);
+      expect(parseFloat(y)).toBeCloseTo(index === 0 ? 3.333 : 96.667);
+    }
+    view.destroy();
+  });
+
   it('switches years and periods without filling missing moods with zero', () => {
     const { host, view } = panel([
       entry('2024-02-29', 'Leap day', 2), entry('2026-01-01', 'Tea', 1), entry('2026-03-01', 'Walk', -1),
