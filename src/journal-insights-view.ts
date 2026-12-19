@@ -1,6 +1,6 @@
 import type DaylinePlugin from './plugin';
 import type { JournalEntry, JournalFilter } from './types';
-import { buildJournalInsights, type JournalInsights } from './journal-insights';
+import { buildJournalInsights, projectDays, type JournalInsights } from './journal-insights';
 import { feelingLabel, formatCalendarMonth, formatMemoryDate, getCalendarGridOffset, getDisplayLanguage, LOCALE_TAGS, moodLabel, t } from './i18n';
 import { getMoodColor, MOOD_LEVELS } from './mood';
 import type { MoodReportPeriod } from './mood-reports';
@@ -13,6 +13,7 @@ export class JournalInsightsView {
   private entries: JournalEntry[] = [];
   private filter: JournalFilter = {};
   private model?: JournalInsights;
+  private calendar?: Pick<JournalInsights, 'year' | 'days'>;
   private year?: number;
   private month?: number;
   private period: MoodReportPeriod = 'month';
@@ -25,6 +26,7 @@ export class JournalInsightsView {
     private readonly onFilter: (filter: JournalFilter) => void,
     private readonly onOpen: (entry: JournalEntry) => void,
   ) {
+    for (const { score } of MOOD_LEVELS) host.style.setProperty(`--insight-mood-${score}`, getMoodColor(score));
     host.addEventListener('click', this.click);
     host.addEventListener('change', this.change);
     host.addEventListener('keydown', this.keydown);
@@ -39,15 +41,19 @@ export class JournalInsightsView {
     this.filter = { ...filter };
     this.model = buildJournalInsights(entries, this.year, new Date(), this.plugin.settings);
     if (this.year !== undefined) this.year = this.model.year;
-    this.byDate.clear();
-    for (const day of this.model.days) {
-      if (day.entry) this.byDate.set(day.date, day.entry);
-    }
     this.paint(this.model);
+  }
+
+  /** Render just the calendar in Markdown without computing trends or label reports. */
+  updateCalendar(entries: JournalEntry[], year: number): void {
+    this.host.empty();
+    this.host.createDiv({ cls: 'dayline-insights-calendar' });
+    this.renderCalendar({ year, days: projectDays(entries, year) });
   }
 
   hide(): void {
     this.model = undefined;
+    this.calendar = undefined;
     this.month = undefined;
     this.entries = [];
     this.byDate.clear();
@@ -76,17 +82,19 @@ export class JournalInsightsView {
 
   private readonly click = (event: MouseEvent): void => {
     const button = (event.target as Element).closest('button');
-    if (!button || !this.model || !this.host.contains(button)) return;
+    if (!button || !this.host.contains(button)) return;
     const { date, month, panel, period, score, label } = button.dataset;
     if (date) {
       const entry = this.byDate.get(date);
       if (entry) this.onOpen(entry);
-    } else if (month !== undefined) {
+    } else if (month !== undefined && this.calendar) {
       const previous = this.month;
       this.month = month ? Number(month) : undefined;
-      this.renderCalendar(this.model);
+      this.renderCalendar(this.calendar);
       const focus = month ? '[data-date][tabindex="0"]' : `[data-month="${previous}"]`;
       this.host.querySelector<HTMLElement>(focus)?.focus();
+    } else if (!this.model) {
+      return;
     } else if (panel) {
       this.panel = panel;
       this.host.dataset.currentPanel = panel;
@@ -155,7 +163,12 @@ export class JournalInsightsView {
     return t(this.plugin.settings, key);
   }
 
-  private renderCalendar(model: JournalInsights): void {
+  private renderCalendar(model: Pick<JournalInsights, 'year' | 'days'>): void {
+    this.calendar = model;
+    this.byDate.clear();
+    for (const day of model.days) {
+      if (day.entry) this.byDate.set(day.date, day.entry);
+    }
     const calendar = this.host.querySelector<HTMLElement>('.dayline-insights-calendar');
     if (!calendar) return;
     calendar.empty();
@@ -164,7 +177,8 @@ export class JournalInsightsView {
     const heading = calendar.createDiv({ cls: 'dayline-insights-heading' });
     const expanded = this.month !== undefined;
     const title = this.month === undefined ? this.text('insightsYear') : formatCalendarMonth(model.year, this.month, settings);
-    heading.createEl('h3', { text: title });
+    if (this.model) heading.createEl('h3', { text: title });
+    else heading.createEl('strong', { text: expanded ? title : `${model.year} · ${title}` });
     if (expanded) {
       heading.createEl('button', { text: this.text('back'), attr: { type: 'button', 'data-month': '' } });
     } else {
@@ -332,7 +346,6 @@ export class JournalInsightsView {
   private paint(model: JournalInsights): void {
     const { host, filter } = this;
     host.empty();
-    for (const { score } of MOOD_LEVELS) host.style.setProperty(`--insight-mood-${score}`, getMoodColor(score));
     host.dataset.currentPanel = this.panel;
     const row = host.createDiv({ cls: 'dayline-insights-heading' });
     const select = row.createEl('select', { cls: 'dayline-insights-year', attr: { 'aria-label': this.text('year') } });

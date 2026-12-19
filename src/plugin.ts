@@ -20,6 +20,7 @@ import { MoodStore } from './mood-store';
 const { MoodPickerModal, MoodRecoveryModal } = require('./mood-picker-modal');
 const { saveMoodExport, serializeMoodCsv, serializeMoodJson } = require('./mood-export');
 import { JournalTimelineView, JOURNAL_TIMELINE_VIEW } from './journal-timeline-view';
+import { registerJournalBlocks } from './journal-blocks';
 import { JournalInsightsPage, JOURNAL_INSIGHTS_VIEW } from './journal-insights-page';
 const {
   ONBOARDING_TOUR_VERSION,
@@ -241,6 +242,7 @@ class DaylinePlugin extends Plugin {
   declare heicCache: HeicCache;
   declare capabilities: import('./platform-capabilities').PlatformCapabilities;
   declare journalIndex: JournalIndex;
+  declare refreshJournalBlocks: () => void;
   declare mediaService: MediaService;
   declare settings: typeof DEFAULT_SETTINGS & JournalIndexSettings & LanguageSettings & {
     showExif?: boolean;
@@ -374,6 +376,7 @@ class DaylinePlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new CalendarView(leaf, this));
     this.registerView(JOURNAL_TIMELINE_VIEW, (leaf) => new JournalTimelineView(leaf, this));
     this.registerView(JOURNAL_INSIGHTS_VIEW, (leaf) => new JournalInsightsPage(leaf, this));
+    this.refreshJournalBlocks = registerJournalBlocks(this);
     this.registerView(MOBILE_DAYLINE_VIEW, (leaf) => new MobileDaylineView(leaf, this));
 
     this.viewVisibilityController = new ViewVisibilityController({
@@ -1748,6 +1751,7 @@ class DaylinePlugin extends Plugin {
   }
 
   refreshJournalViews() {
+    this.refreshJournalBlocks?.();
     for (const leaf of this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)) leaf.view?.render?.();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       const refresh = leaf.view?.refresh?.();
@@ -2486,6 +2490,7 @@ class DaylinePlugin extends Plugin {
     // without restarting Obsidian. Done before the write so a save failure
     // cannot leave the names stale.
     this._refreshCommandNames();
+    this.refreshJournalBlocks?.();
     await this._enqueueDataWrite((data) => {
       Object.assign(data, settings);
       // Merge by key: another device may have written cache entries through

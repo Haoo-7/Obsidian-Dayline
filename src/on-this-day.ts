@@ -70,11 +70,20 @@ export function splitTitleFromBody(
   return { title, body };
 }
 
+export interface OnThisDayEntry {
+  year: number;
+  path: string;
+  dateStr: string;
+  title: string | null;
+  excerpt: string | null;
+  images: string[];
+}
+
 export class OnThisDayProvider {
   private readonly plugin: any;
   private dateIndex: Set<string> | null = null;
   private dateIndexYear: number | null = null;
-  private readonly entryCache = new Map<string, any[]>();
+  private readonly entryCache = new Map<string, OnThisDayEntry[]>();
   /** The visible memory wall, so a second open reuses it instead of stacking. */
   private _activeModal: OnThisDayModal | null = null;
 
@@ -127,14 +136,14 @@ export class OnThisDayProvider {
   }
 
   /** Full entries for a given MM-DD (images + excerpts). */
-  async getEntries(month: number, day: number): Promise<any[]> {
+  async getEntries(month: number, day: number): Promise<OnThisDayEntry[]> {
     await this.ensureDateIndex();
     const key = mmddKey(month, day);
     if (this.entryCache.has(key)) return this.entryCache.get(key) || [];
 
     const wanted = new Set(this.viewKeys(key));
     const seen = new Set<string>();
-    const entries: any[] = [];
+    const entries: OnThisDayEntry[] = [];
     const thisYear = this.currentYear();
 
     for (const entry of this.plugin.journalIndex?.getEntries?.() || []) {

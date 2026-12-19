@@ -2947,3 +2947,75 @@ body.dayline-phone .dayline-journal-insights-page-panel {
   .dayline-journal-insights :is(button:not([data-date]), select) { min-height: 44px; }
   .dayline-insights-periods button { min-width: 44px; }
 }
+
+/* Markdown embeds use the note's width and typography. */
+.dayline-block {
+  container: dayline-block / inline-size;
+  min-width: 0;
+  margin-block: 0.75em;
+  white-space: normal;
+}
+.dayline-block.dayline-journal-insights {
+  container-name: dayline-block journal-insights;
+  padding: 0;
+}
+.dayline-block .dayline-insights-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: none;
+  padding: 0;
+}
+.dayline-block .dayline-insights-stats span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dayline-block .dayline-insights-stats strong {
+  font-size: 1.4em;
+  overflow-wrap: anywhere;
+}
+.dayline-block button.dayline-block-memory {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 0.65em;
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+  white-space: normal;
+  font-size: inherit;
+}
+.dayline-block button.dayline-block-memory:hover {
+  background: var(--background-modifier-hover);
+}
+.dayline-block-memory > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dayline-block-date, .dayline-block-excerpt {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dayline-block-date {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.dayline-block-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dayline-block .dayline-block-memory img {
+  flex: none;
+  width: min(24%, 76px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-m);
+  margin: 0;
+}
+@container dayline-block (max-width: 360px) {
+  .dayline-block .dayline-insights-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -38,6 +38,25 @@ The screenshots come from the synthetic, privacy-safe vault in [`showcase/`](sho
 - **Desktop and mobile.** The phone view includes calendar and timeline switching, touch-friendly controls, keyboard-aware mood editing, and quick entry from a Markdown note.
 - **Your vault remains the source.** Journal bodies stay Markdown. Dayline indexes the folders you choose and keeps its visual metadata separate, so the notes remain readable and portable.
 
+## Embed Dayline in a homepage or weekly note
+
+Paste any of these blocks into a Markdown note to see writing stats, past memories or a mood calendar in Live Preview and Reading view. Dayline handles the blocks directly. Select a memory or a day with an entry to open the journal note.
+
+````markdown
+```dayline-stats
+```
+
+```dayline-on-this-day
+limit: 3
+showCover: true
+```
+
+```dayline-heatmap
+```
+````
+
+You can leave all three blocks empty. Memories show the three most recent matches with covers by default. Set `showCover: false` to hide photos. The heatmap follows the current year unless you add a line such as `year: 2025` inside the block.
+
 ## How it works
 
 1. Point Dayline at your daily notes folder.

@@ -22,7 +22,7 @@ function compareDayEntries(entry: JournalEntry, previous: JournalEntry): number 
     || entry.path.localeCompare(previous.path);
 }
 
-function projectDays(entries: JournalEntry[], year: number): JournalInsights['days'] {
+export function projectDays(entries: JournalEntry[], year: number): JournalInsights['days'] {
   const byDate = new Map<string, JournalEntry>();
   for (const entry of entries) {
     const previous = byDate.get(entry.date);

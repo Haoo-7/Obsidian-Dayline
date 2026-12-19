@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.16.1 (2026-12-19)
+
+Add Dayline to your homepage, weekly review or any Markdown note. The blocks work in Live Preview and Reading view with Dayline alone.
+
+### Added
+
+- `dayline-stats` shows total entries, writing days this month and your current and longest streaks.
+- `dayline-on-this-day` brings back up to three memories by default. Set `limit: 5` to see more or `showCover: false` to hide photos.
+- `dayline-heatmap` shows this year's mood calendar. Use `year: 2025` to pin a year. Select a day with an entry or a memory to open the original note.
+
+Paste this into a note to try it. Dayline refreshes the blocks when your journal changes.
+
+````markdown
+```dayline-stats
+```
+
+```dayline-on-this-day
+```
+
+```dayline-heatmap
+```
+````
+
+### Release assets
+
+Extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault for manual installation. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+现在可以把 Dayline 放进首页、周记或任意 Markdown 笔记。实时预览和阅读视图都支持，只需安装 Dayline。
+
+### 新增
+
+- `dayline-stats` 显示日记总篇数、本月写作天数、当前和最长连续写作天数。
+- `dayline-on-this-day` 默认展示最多三条往年今日的回忆。用 `limit: 5` 增加条数，或用 `showCover: false` 隐藏照片。
+- `dayline-heatmap` 显示当年的心情像素墙。用 `year: 2025` 固定年份。点击有记录的日期或回忆即可打开日记原文。
+
+将下面的内容粘贴到笔记中即可体验。日记有变化时，Dayline 会自动刷新这些内容。
+
+````markdown
+```dayline-stats
+```
+
+```dayline-on-this-day
+```
+
+```dayline-heatmap
+```
+````
+
+### 发布资源
+
+手动安装时，请将 `dayline.zip` 解压到库内的 `.obsidian/plugins/dayline-journal/`。也可以单独下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.16.0 (2026-12-19)
 
 Open **Insights** from the timeline’s stats row or run **Open journal insights** to explore your writing and moods in a dedicated tab.
