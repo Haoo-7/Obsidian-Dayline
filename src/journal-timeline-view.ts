@@ -204,6 +204,15 @@ export class JournalTimelineView extends ItemView {
     this.render();
   }
 
+  setInsightsFilter(filter: JournalFilter) {
+    this.cancelSearchUpdate();
+    this.viewMode = 'list';
+    this.filter = { ...filter };
+    this.syncFilterControls();
+    this._persistMobileTimelineFilter();
+    this.updateResults();
+  }
+
   setViewMode(mode: 'list' | 'gallery' | 'insights') {
     if (mode === 'insights') {
       void this.plugin.openJournalInsights(this.filter);

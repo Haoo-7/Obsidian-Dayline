@@ -30993,6 +30993,14 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this._persistMobileTimelineFilter();
     this.render();
   }
+  setInsightsFilter(filter) {
+    this.cancelSearchUpdate();
+    this.viewMode = "list";
+    this.filter = { ...filter };
+    this.syncFilterControls();
+    this._persistMobileTimelineFilter();
+    this.updateResults();
+  }
   setViewMode(mode) {
     if (mode === "insights") {
       void this.plugin.openJournalInsights(this.filter);
@@ -32367,6 +32375,7 @@ var JournalInsightsView = class {
     tip.hidden = true;
     const monthFormat = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
     const first = model.days.find((day) => day.entry && (!expanded || Number(day.date.slice(5, 7)) === this.month));
+    const focusDate = first?.date ?? model.days.find((day) => !expanded || Number(day.date.slice(5, 7)) === this.month)?.date;
     let cells;
     for (const { date, entry } of model.days) {
       const month = Number(date.slice(5, 7));
@@ -32397,7 +32406,7 @@ var JournalInsightsView = class {
           "data-date": date,
           "aria-label": name,
           "aria-disabled": String(!entry),
-          tabindex: date === (first?.date ?? model.days[0]?.date) ? 0 : -1
+          tabindex: date === focusDate ? 0 : -1
         }
       });
     }
@@ -32479,7 +32488,12 @@ var JournalInsightsView = class {
     const month = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
     const date = new Intl.DateTimeFormat(this.locale, { month: "numeric", day: "numeric", timeZone: "UTC" });
     const ticks = plot.createDiv({ cls: "dayline-insights-ticks" });
-    const interval = Math.ceil(reports.length / 6);
+    const last2 = reports.length - 1;
+    const tickCount = Math.min(6, reports.length);
+    const tickIndices = /* @__PURE__ */ new Set();
+    for (let tick = 0; tick < tickCount; tick++) {
+      tickIndices.add(Math.round(tick * last2 / Math.max(1, tickCount - 1)));
+    }
     const bars = graph.createSvg("g");
     const path = graph.createSvg("path");
     const dots = graph.createSvg("g");
@@ -32487,9 +32501,12 @@ var JournalInsightsView = class {
     for (const [index, report] of reports.entries()) {
       const stamp = /* @__PURE__ */ new Date(`${report.startDate}T12:00:00Z`);
       const key = this.period === "year" ? report.key : this.period === "week" ? date.format(stamp) : month.format(stamp);
-      if (index % interval === 0) ticks.createSpan({ text: key });
-      if (report.averageScore === null) continue;
       const center = step2 * (index + 0.5);
+      if (tickIndices.has(index)) {
+        const tick = ticks.createSpan({ text: key });
+        tick.style.setProperty("--insight-tick", `${center / 480 * 100}%`);
+      }
+      if (report.averageScore === null) continue;
       const height = 140 * report.recordCount / peak;
       const top = 70 - report.averageScore * 35;
       const title = `${report.key} \xB7 ${this.text("moodAverage")} ${report.averageScore} \xB7 ${this.text("insightsFrequency")} ${report.recordCount}`;
@@ -39141,24 +39158,18 @@ var DaylinePlugin = class extends import_obsidian11.Plugin {
   }
   async openJournalInsights(filter = {}) {
     const workspace = this.app.workspace;
-    for (const timelineLeaf of workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)) {
-      if (typeof timelineLeaf.detach === "function") await timelineLeaf.detach();
-    }
-    workspace.rightSplit?.collapse?.();
-    const leaf = this.app.workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW)[0] || this.app.workspace.getLeaf(true);
-    if (!leaf) throw new Error("could not create insights leaf");
-    await leaf.setViewState({ type: JOURNAL_INSIGHTS_VIEW, active: true });
+    const existing = workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW).find((item) => isMainAreaLeaf(workspace, item));
+    const leaf = existing ?? workspace.getLeaf("tab");
+    if (!existing) await leaf.setViewState({ type: JOURNAL_INSIGHTS_VIEW, active: true });
     await this._revealLeaf(leaf);
-    leaf.view?.setFilter?.(filter);
+    if (leaf.view instanceof JournalInsightsPage) leaf.view.setFilter(filter);
   }
   async openTimelineWithFilter(filter = {}) {
     if (!await this.activateTimeline()) return;
     const leaf = this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0];
     const view = leaf?.view;
     if (!view) return;
-    view.filter = { ...filter };
-    view.syncFilterControls?.();
-    view.updateResults?.();
+    view.setInsightsFilter(filter);
   }
   showJournalModal(create) {
     this.journalModal?.close();

@@ -178,6 +178,7 @@ export class JournalInsightsView {
     tip.hidden = true;
     const monthFormat = new Intl.DateTimeFormat(this.locale, { month: 'short', timeZone: 'UTC' });
     const first = model.days.find(day => day.entry && (!expanded || Number(day.date.slice(5, 7)) === this.month));
+    const focusDate = first?.date ?? model.days.find(day => !expanded || Number(day.date.slice(5, 7)) === this.month)?.date;
     let cells: HTMLElement | undefined;
     for (const { date, entry } of model.days) {
       const month = Number(date.slice(5, 7));
@@ -205,7 +206,7 @@ export class JournalInsightsView {
       cells.createEl('button', {
         cls, text: expanded ? String(Number(date.slice(8))) : '',
         attr: { type: 'button', 'data-date': date, 'aria-label': name, 'aria-disabled': String(!entry),
-          tabindex: date === (first?.date ?? model.days[0]?.date) ? 0 : -1 },
+          tabindex: date === focusDate ? 0 : -1 },
       });
     }
   }
@@ -289,7 +290,13 @@ export class JournalInsightsView {
     const month = new Intl.DateTimeFormat(this.locale, { month: 'short', timeZone: 'UTC' });
     const date = new Intl.DateTimeFormat(this.locale, { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
     const ticks = plot.createDiv({ cls: 'dayline-insights-ticks' });
-    const interval = Math.ceil(reports.length / 6);
+    // Keep each tick centered on its bucket, including the last recorded month.
+    const last = reports.length - 1;
+    const tickCount = Math.min(6, reports.length);
+    const tickIndices = new Set<number>();
+    for (let tick = 0; tick < tickCount; tick++) {
+      tickIndices.add(Math.round(tick * last / Math.max(1, tickCount - 1)));
+    }
     const bars = graph.createSvg('g');
     const path = graph.createSvg('path');
     const dots = graph.createSvg('g');
@@ -297,9 +304,12 @@ export class JournalInsightsView {
     for (const [index, report] of reports.entries()) {
       const stamp = new Date(`${report.startDate}T12:00:00Z`);
       const key = this.period === 'year' ? report.key : this.period === 'week' ? date.format(stamp) : month.format(stamp);
-      if (index % interval === 0) ticks.createSpan({ text: key });
-      if (report.averageScore === null) continue;
       const center = step * (index + 0.5);
+      if (tickIndices.has(index)) {
+        const tick = ticks.createSpan({ text: key });
+        tick.style.setProperty('--insight-tick', `${center / 480 * 100}%`);
+      }
+      if (report.averageScore === null) continue;
       const height = 140 * report.recordCount / peak;
       const top = 70 - report.averageScore * 35;
       const title = `${report.key} · ${this.text('moodAverage')} ${report.averageScore} · ${this.text('insightsFrequency')} ${report.recordCount}`;

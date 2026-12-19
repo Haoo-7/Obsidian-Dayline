@@ -237,6 +237,11 @@ describe('journal insights in the timeline', () => {
     expect(host.querySelector('[data-date="2024-02-29"]')?.getAttribute('aria-label')).toContain('Leap day');
     period('month').click();
     expect(points()).toEqual([expect.stringContaining('2024-02')]);
+    const ticks = host.querySelectorAll<HTMLElement>('.dayline-insights-ticks span');
+    expect(ticks[0].textContent).toBe('Jan');
+    const december = ticks[ticks.length - 1];
+    expect(december.textContent).toBe('Dec');
+    expect(parseFloat(december.style.getPropertyValue('--insight-tick'))).toBeCloseTo(100 * 11.5 / 12);
     view.destroy();
   });
 

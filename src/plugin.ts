@@ -981,16 +981,12 @@ class DaylinePlugin extends Plugin {
 
   async openJournalInsights(filter: JournalFilter = {}) {
     const workspace = this.app.workspace;
-    for (const timelineLeaf of workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)) {
-      if (typeof timelineLeaf.detach === 'function') await timelineLeaf.detach();
-    }
-    workspace.rightSplit?.collapse?.();
-    const leaf = this.app.workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW)[0]
-      || this.app.workspace.getLeaf(true);
-    if (!leaf) throw new Error('could not create insights leaf');
-    await leaf.setViewState({ type: JOURNAL_INSIGHTS_VIEW, active: true });
+    const existing = workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW)
+      .find((item: WorkspaceLeaf) => isMainAreaLeaf(workspace, item));
+    const leaf = existing ?? workspace.getLeaf('tab');
+    if (!existing) await leaf.setViewState({ type: JOURNAL_INSIGHTS_VIEW, active: true });
     await this._revealLeaf(leaf);
-    (leaf.view as JournalInsightsPage | undefined)?.setFilter?.(filter);
+    if (leaf.view instanceof JournalInsightsPage) leaf.view.setFilter(filter);
   }
 
   async openTimelineWithFilter(filter: JournalFilter = {}) {
@@ -998,9 +994,7 @@ class DaylinePlugin extends Plugin {
     const leaf = this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0];
     const view = leaf?.view as JournalTimelineView | undefined;
     if (!view) return;
-    view.filter = { ...filter };
-    view.syncFilterControls?.();
-    view.updateResults?.();
+    view.setInsightsFilter(filter);
   }
 
   private showJournalModal(create: (release: () => void) => MediaLightboxModal | RandomMemoryModal) {
