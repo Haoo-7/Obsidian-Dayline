@@ -14,5 +14,7 @@ describe('Dayline export storage', () => {
     };
     await expect(saveDaylineExport(app, '{}', 'report.json')).resolves.toBe('Dayline Exports/report-2.json');
     expect(created).toEqual(['Dayline Exports/report-2.json']);
+    await expect(saveDaylineExport(app, 'original', 'Year.md')).resolves.toBe('Dayline Exports/Year.md');
+    await expect(saveDaylineExport(app, 'new', 'Year.md')).resolves.toBe('Dayline Exports/Year-2.md');
   });
 });

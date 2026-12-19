@@ -1,4 +1,4 @@
-import { ItemView, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, Notice, type WorkspaceLeaf } from 'obsidian';
 import type DaylinePlugin from './plugin';
 import { JournalInsightsView } from './journal-insights-view';
 import type { JournalEntry, JournalFilter } from './types';
@@ -31,7 +31,9 @@ export class JournalInsightsPage extends ItemView {
     return 'chart-line';
   }
 
-  setFilter(filter: JournalFilter = {}): void {
+  setFilter(filter: JournalFilter = {}, annualReview = false): void {
+    this.panel?.setAnnualReview(annualReview);
+    this.contentEl.scrollTop = 0;
     this.filter = { ...filter };
     if (!this.closed) this.render();
   }
@@ -90,7 +92,9 @@ export class JournalInsightsPage extends ItemView {
   }
 
   private openEntry(entry: JournalEntry): void {
-    void this.plugin.openJournalPath(entry.path);
+    void this.plugin.openJournalPath(entry.path).catch((error: unknown) => {
+      new Notice(t(this.plugin.settings, 'openNoteFailed', { error: String(error) }));
+    });
   }
 
   private openFilteredTimeline(filter: JournalFilter): void {

@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.17.0 (2026-12-20)
+
+Open **Year in review** from the command palette or Insights to revisit a year of writing, one month at a time.
+
+### Added
+
+- Choose a year to see entries, distinct writing days, longest streak, favorites, photo count and mood distribution. Reviews opened from Insights follow your current filters.
+- Revisit a journal entry from each active month. Dayline uses the gallery cover when available and selects a favorite or the latest entry for months without photos. Select a memory to open the original note.
+- Choose **Create Markdown report** to open an editable note in `Dayline Exports/` with links to the original entries, local photo embeds and a reflection prompt. Generating it again creates a numbered copy.
+
+### Release assets
+
+For manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+从命令面板或「洞察」打开**年度回顾**，按月重温这一年写过的日记。
+
+### 新增
+
+- 选择年份，查看日记篇数、写作天数、最长连续写作天数、收藏数、照片数和心情分布。从「洞察」进入时沿用当前筛选。
+- 每个有记录的月份展示一篇日记。优先选用照片墙的月封面，无照片时优先选收藏，其次选最近一篇。点击回忆即可打开原文。
+- 点击**生成 Markdown 年报**，在 `Dayline Exports/` 中创建并打开一篇可编辑的笔记，包含原文链接、本地照片和回顾问题。再次生成会自动添加序号，保留已有年报。
+
+### 发布资源
+
+手动安装时将 `dayline.zip` 解压到仓库的 `.obsidian/plugins/dayline-journal/`。也可分别下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.16.1 (2026-12-19)
 
 Add Dayline to your homepage, weekly review or any Markdown note. The blocks work in Live Preview and Reading view with Dayline alone.

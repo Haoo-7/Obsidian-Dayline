@@ -1,3 +1,4 @@
+import { buildAnnualReview, renderAnnualReview } from './annual-review';
 import type DaylinePlugin from './plugin';
 import type { JournalEntry, JournalFilter } from './types';
 import { buildJournalInsights, projectDays, type JournalInsights } from './journal-insights';
@@ -18,6 +19,7 @@ export class JournalInsightsView {
   private month?: number;
   private period: MoodReportPeriod = 'month';
   private panel = 'trend';
+  private annualReview = false;
   private readonly byDate = new Map<string, JournalEntry>();
 
   constructor(
@@ -34,6 +36,10 @@ export class JournalInsightsView {
     host.addEventListener('focusout', this.hideDay);
     host.addEventListener('pointerover', this.showDay);
     host.addEventListener('pointerout', this.hideDay);
+  }
+
+  setAnnualReview(enabled: boolean): void {
+    this.annualReview = enabled;
   }
 
   update(entries: JournalEntry[], filter: JournalFilter): void {
@@ -353,7 +359,22 @@ export class JournalInsightsView {
     select.value = String(model.year);
     const filtered = filter.query?.trim() || filter.from || filter.to || filter.sourceId || filter.moodScore !== undefined
       || filter.moodLabel || filter.favoriteOnly || (filter.media && filter.media !== 'all') || filter.location || filter.tag;
-    row.createSpan({ cls: 'dayline-insights-scope', text: this.text(filtered ? 'insightsFiltered' : 'insightsAll') });
+    const scope = this.text(filtered ? 'insightsFiltered' : 'insightsAll');
+    row.createSpan({ cls: 'dayline-insights-scope', text: scope });
+    const toggle = row.createEl('button', {
+      cls: 'dayline-review-toggle', text: this.text(this.annualReview ? 'journalInsights' : 'annualReview'),
+      attr: { type: 'button' },
+    });
+    toggle.onclick = () => {
+      this.annualReview = !this.annualReview;
+      this.paint(model);
+      host.querySelector<HTMLElement>('.dayline-review-toggle')?.focus({ preventScroll: true });
+    };
+    if (this.annualReview) {
+      const review = buildAnnualReview(model, this.entries, this.plugin.settings, scope);
+      renderAnnualReview(host, this.plugin, review, this.onOpen, section => this.renderDistribution(model, section));
+      return;
+    }
     const panels = host.createDiv({ cls: 'dayline-insights-panels' });
     for (const [panel, key] of PANELS) {
       panels.createEl('button', { text: this.text(key), attr: { type: 'button', 'data-panel': panel, 'aria-pressed': String(panel === this.panel) } });

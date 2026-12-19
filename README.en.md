@@ -38,6 +38,14 @@ The screenshots come from the synthetic, privacy-safe vault in [`showcase/`](sho
 - **Desktop and mobile.** The phone view includes calendar and timeline switching, touch-friendly controls, keyboard-aware mood editing, and quick entry from a Markdown note.
 - **Your vault remains the source.** Journal bodies stay Markdown. Dayline indexes the folders you choose and keeps its visual metadata separate, so the notes remain readable and portable.
 
+## Year in review
+
+Run **Dayline Journal: Year in review** from the command palette, or select a year in Insights and choose **Year in review**. Reviews opened from Insights follow your timeline filters. Compare entries, writing days, longest streak within the year, favorites, photos and mood distribution. Multiple notes on the same date count as one writing day.
+
+Select a memory to open the original journal entry. Each active month features the note behind its gallery cover. Months without photos show a favorite or the latest entry.
+
+Choose **Create Markdown report** to open an editable snapshot of the statistics, monthly links and local photo embeds in a note such as `Dayline Exports/Dayline 2026.md`. Write your reflections there. A second export creates `Dayline 2026-2.md` and preserves your edits.
+
 ## Embed Dayline in a homepage or weekly note
 
 Paste any of these blocks into a Markdown note to see writing stats, past memories or a mood calendar in Live Preview and Reading view. Dayline handles the blocks directly. Select a memory or a day with an entry to open the journal note.

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WorkspaceLeaf } from 'obsidian';
+import { TFile, type App, type WorkspaceLeaf } from 'obsidian';
+import { annualMarkdown, buildAnnualReview } from '../src/annual-review';
 import type DaylinePlugin from '../src/plugin';
 import type { JournalEntry, JournalFilter, MoodRecord } from '../src/types';
 import * as reports from '../src/mood-reports';
@@ -100,6 +101,62 @@ function panel(entries: JournalEntry[], touch = false) {
   view.update(entries, {});
   return { view, host, filter, open };
 }
+
+describe('year in review', () => {
+  it('opens the chosen memory, preserves the selected year and drops stale photos after a refresh', async () => {
+    const image = { ...entry('2024-02-29', 'A walk'), attachments: ['walk.png'] };
+    const entries = [entry('2026-01-01', 'Today'), image, entry('2024-03-01', 'March')];
+    const plugin = pluginFor(entries);
+    plugin.thumbnailService = { load: vi.fn().mockResolvedValue({ url: 'walk.png' }) } as unknown as DaylinePlugin['thumbnailService'];
+    const host = document.body.createDiv();
+    const open = vi.fn();
+    const view = new JournalInsightsView(host, plugin, vi.fn(), open);
+    view.update(entries, {});
+    host.querySelector<HTMLButtonElement>('.dayline-review-toggle')!.click();
+    const select = host.querySelector('select')!;
+    select.value = '2024';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const cards = host.querySelectorAll<HTMLButtonElement>('.dayline-review-memory');
+    expect(cards).toHaveLength(2);
+    cards[0].click();
+    expect(open).toHaveBeenCalledWith(image);
+    view.update([entries[2]], {});
+    await Promise.resolve();
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.querySelector('select')?.value).toBe('2024');
+    view.update([], {});
+    expect(host.querySelector('.dayline-review-save')).toBeNull();
+    expect(host.querySelector('.dayline-insights-empty')).toBeTruthy();
+    view.destroy();
+  });
+
+  it('counts distinct dates, selects gallery favorites and resolves local embeds from their source', () => {
+    const photo = { ...entry('2024-02-29', 'Walk', 1), favorite: true, attachments: ['../lake.jpg'] };
+    const notes = [
+      entry('2023-12-31', 'Previous year', -1),
+      { ...entry('2024-02-29', 'Other', 0), path: 'Other.md', attachments: ['b.png'] },
+      photo, entry('2024-03-01', 'March'),
+    ];
+    const settings = { displayLanguage: 'en' as const };
+    const model = insights.buildJournalInsights(notes, 2024);
+    const review = buildAnnualReview(model, notes, settings, 'Filtered results');
+    expect(review.metrics.map(pair => pair[1])).toEqual([3, 2, 2, 1, 2]);
+    expect(review.memories.map(m => m.entry.title)).toEqual(['Walk', 'March']);
+    expect(review.moods).toHaveLength(2);
+    const resolve = vi.fn().mockReturnValue({ path: 'lake.jpg' });
+    const app = {
+      vault: { getAbstractFileByPath: (path: string) => Object.assign(new TFile(), { path }) },
+      metadataCache: { getFirstLinkpathDest: resolve },
+      fileManager: { generateMarkdownLink: (file: TFile) => '[[' + file.path + ']]' },
+    } as unknown as App;
+    const report = annualMarkdown(app, review, settings);
+    expect(resolve).toHaveBeenCalledWith('../lake.jpg', photo.path);
+    expect(report).toContain('![[lake.jpg]]');
+    expect(report).toContain('[[Daily/2024-02-29.md]]');
+    expect(report).toContain('Filtered results');
+    expect(report).not.toContain('2023');
+  });
+});
 
 describe('journal insights in the timeline', () => {
   it('only projects the calendar and builds full mood reports while insights are visible', () => {

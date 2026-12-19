@@ -441,6 +441,9 @@ class DaylinePlugin extends Plugin {
       openPhotoGallery: this.addCommand({
         id: 'open-photo-gallery', name: t(this.settings, 'openPhotoGallery'), callback: () => this.openTimelineGallery(),
       }),
+      annualReview: this.addCommand({
+        id: 'open-annual-review', name: t(this.settings, 'annualReview'), callback: () => this.openJournalInsights({}, true),
+      }),
       openJournalInsights: this.addCommand({
         id: 'open-journal-insights', name: t(this.settings, 'openJournalInsights'), callback: () => this.openJournalInsights(),
       }),
@@ -982,14 +985,14 @@ class DaylinePlugin extends Plugin {
     }
   }
 
-  async openJournalInsights(filter: JournalFilter = {}) {
+  async openJournalInsights(filter: JournalFilter = {}, annualReview = false) {
     const workspace = this.app.workspace;
     const existing = workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW)
       .find((item: WorkspaceLeaf) => isMainAreaLeaf(workspace, item));
     const leaf = existing ?? workspace.getLeaf('tab');
     if (!existing) await leaf.setViewState({ type: JOURNAL_INSIGHTS_VIEW, active: true });
     await this._revealLeaf(leaf);
-    if (leaf.view instanceof JournalInsightsPage) leaf.view.setFilter(filter);
+    if (leaf.view instanceof JournalInsightsPage) leaf.view.setFilter(filter, annualReview);
   }
 
   async openTimelineWithFilter(filter: JournalFilter = {}) {
