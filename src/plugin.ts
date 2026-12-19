@@ -20,6 +20,7 @@ import { MoodStore } from './mood-store';
 const { MoodPickerModal, MoodRecoveryModal } = require('./mood-picker-modal');
 const { saveMoodExport, serializeMoodCsv, serializeMoodJson } = require('./mood-export');
 import { JournalTimelineView, JOURNAL_TIMELINE_VIEW } from './journal-timeline-view';
+import { JournalInsightsPage, JOURNAL_INSIGHTS_VIEW } from './journal-insights-page';
 const {
   ONBOARDING_TOUR_VERSION,
   buildOnboardingSteps,
@@ -372,6 +373,7 @@ class DaylinePlugin extends Plugin {
     // Register the sidebar view
     this.registerView(VIEW_TYPE, (leaf) => new CalendarView(leaf, this));
     this.registerView(JOURNAL_TIMELINE_VIEW, (leaf) => new JournalTimelineView(leaf, this));
+    this.registerView(JOURNAL_INSIGHTS_VIEW, (leaf) => new JournalInsightsPage(leaf, this));
     this.registerView(MOBILE_DAYLINE_VIEW, (leaf) => new MobileDaylineView(leaf, this));
 
     this.viewVisibilityController = new ViewVisibilityController({
@@ -977,16 +979,28 @@ class DaylinePlugin extends Plugin {
     }
   }
 
-  async openJournalInsights() {
-    const open = (leaf?: WorkspaceLeaf) => {
-      const view = leaf?.view as JournalTimelineView | undefined;
-      view?.setViewMode?.('insights');
-    };
-    if (this._usesPhoneDaylineMode()) {
-      await this._activateMobileMode('timeline', ({ leaf }: { leaf: WorkspaceLeaf }) => open(leaf));
-    } else if (await this.activateTimeline()) {
-      open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]);
+  async openJournalInsights(filter: JournalFilter = {}) {
+    const workspace = this.app.workspace;
+    for (const timelineLeaf of workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)) {
+      if (typeof timelineLeaf.detach === 'function') await timelineLeaf.detach();
     }
+    workspace.rightSplit?.collapse?.();
+    const leaf = this.app.workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW)[0]
+      || this.app.workspace.getLeaf(true);
+    if (!leaf) throw new Error('could not create insights leaf');
+    await leaf.setViewState({ type: JOURNAL_INSIGHTS_VIEW, active: true });
+    await this._revealLeaf(leaf);
+    (leaf.view as JournalInsightsPage | undefined)?.setFilter?.(filter);
+  }
+
+  async openTimelineWithFilter(filter: JournalFilter = {}) {
+    if (!(await this.activateTimeline())) return;
+    const leaf = this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0];
+    const view = leaf?.view as JournalTimelineView | undefined;
+    if (!view) return;
+    view.filter = { ...filter };
+    view.syncFilterControls?.();
+    view.updateResults?.();
   }
 
   private showJournalModal(create: (release: () => void) => MediaLightboxModal | RandomMemoryModal) {

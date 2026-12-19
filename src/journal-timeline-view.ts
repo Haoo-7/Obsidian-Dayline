@@ -4,7 +4,6 @@ import type DaylinePlugin from './plugin';
 import type { JournalIndex } from './journal-index';
 import type { JournalEntry, JournalFilter, MediaAttachment } from './types';
 import { JournalGalleryView } from './journal-gallery-view';
-import { JournalInsightsView } from './journal-insights-view';
 import { buildTimelineCardMenuSpec } from './context-menu-actions';
 import { populateJournalMenu } from './journal-menu';
 import { MOOD_LEVELS, getMoodColor } from './mood';
@@ -120,7 +119,7 @@ export class JournalTimelineView extends ItemView {
   declare plugin: DaylinePlugin;
   declare index: JournalIndex;
   declare gallery: JournalGalleryView | null;
-  declare viewMode: 'list' | 'gallery' | 'insights';
+  declare viewMode: 'list' | 'gallery';
   declare filter: JournalFilter;
   declare mediaRevision: number;
   declare thumbnailObserver: IntersectionObserver | null;
@@ -128,14 +127,12 @@ export class JournalTimelineView extends ItemView {
   declare thumbnailVisibilityChecks: Map<HTMLElement, (bounds: DOMRect) => void>;
   declare renderedCards: Map<string, { card: HTMLElement; fingerprint: string }>;
   declare delegatedRelease: ((() => void) & { cancel(): void; list: HTMLElement; pending?: HTMLElement; coarsePointer: boolean }) | null;
-  declare insights: JournalInsightsView | null;
 
   constructor(leaf: WorkspaceLeaf, plugin: DaylinePlugin) {
     super(leaf);
     this.plugin = plugin;
     this.index = plugin.journalIndex;
     this.viewMode = 'list';
-    this.insights = null;
     this.filter = this._getMobileTimelineFilter();
     this.filterMenuOpen = false;
     this.renderToken = 0;
@@ -208,6 +205,10 @@ export class JournalTimelineView extends ItemView {
   }
 
   setViewMode(mode: 'list' | 'gallery' | 'insights') {
+    if (mode === 'insights') {
+      void this.plugin.openJournalInsights(this.filter);
+      return;
+    }
     this.viewMode = mode;
     this.updateResults(false);
   }
@@ -278,8 +279,6 @@ export class JournalTimelineView extends ItemView {
     this.renderedCards.clear();
     this.gallery?.destroy();
     this.gallery = null;
-    this.insights?.destroy();
-    this.insights = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (!usesPhoneLayout(this.plugin.capabilities)) {
@@ -373,7 +372,6 @@ export class JournalTimelineView extends ItemView {
     this.renderStats(root);
     root.createDiv({ cls: 'journal-timeline-list' });
     root.createDiv({ cls: 'dayline-photo-gallery' });
-    root.createDiv({ cls: 'dayline-journal-insights', hidden: true });
     this.renderMode(entries);
   }
 
@@ -381,40 +379,21 @@ export class JournalTimelineView extends ItemView {
     const root = this.contentEl;
     const gallery = root.querySelector<HTMLElement>('.dayline-photo-gallery');
     const list = root.querySelector<HTMLElement>('.journal-timeline-list');
-    const insights = root.querySelector<HTMLElement>('.dayline-journal-insights');
     const showGallery = Boolean(gallery && this.viewMode === 'gallery');
-    const showInsights = Boolean(insights && this.viewMode === 'insights');
     for (const button of root.querySelectorAll<HTMLButtonElement>('.dayline-timeline-modes button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.mode === (showGallery ? 'gallery' : showInsights ? 'insights' : 'list')));
+      button.setAttribute('aria-pressed', String(button.dataset.mode === (showGallery ? 'gallery' : 'list')));
     }
     if (gallery) gallery.hidden = !showGallery;
-    if (list) list.hidden = showGallery || showInsights;
-    if (insights) insights.hidden = !showInsights;
+    if (list) list.hidden = showGallery;
     if (gallery && showGallery) {
       this.delegatedRelease?.cancel();
       this.thumbnailObserver?.disconnect();
       this.thumbnailLoaders.clear();
       this.thumbnailVisibilityChecks.clear();
-      this.insights?.hide();
       this.gallery ??= new JournalGalleryView(gallery, root, this.plugin);
       this.gallery.update(entries, this.filter, this.mediaRevision);
-    } else if (showInsights && insights) {
-      this.gallery?.hide();
-      this.insights ??= new JournalInsightsView(
-        insights,
-        this.plugin,
-        (filter) => {
-          this.filter = filter;
-          this.viewMode = 'list';
-          this.syncFilterControls();
-          this.updateResults();
-        },
-        (entry) => { void this.openEntry(entry.path); },
-      );
-      this.insights.update(entries, this.filter);
     } else if (list) {
       this.gallery?.hide();
-      this.insights?.hide();
       this.renderList(list, entries);
     }
   }

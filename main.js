@@ -21819,11 +21819,11 @@ function extractDate(filePath) {
   const now = /* @__PURE__ */ new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
-var import_obsidian8, BUILT_IN_LABEL_IDS2, MOOD_SAVE_TIMEOUT_MS, MOOD_DATE_CHANGE_DEBOUNCE_MS, MOOD_DATE_VALUE, MoodPickerModal, MoodRecoveryModal;
+var import_obsidian9, BUILT_IN_LABEL_IDS2, MOOD_SAVE_TIMEOUT_MS, MOOD_DATE_CHANGE_DEBOUNCE_MS, MOOD_DATE_VALUE, MoodPickerModal, MoodRecoveryModal;
 var init_mood_picker_modal = __esm({
   "src/mood-picker-modal.ts"() {
     "use strict";
-    import_obsidian8 = require("obsidian");
+    import_obsidian9 = require("obsidian");
     init_mood();
     init_fluid_mood_control();
     init_i18n();
@@ -21833,7 +21833,7 @@ var init_mood_picker_modal = __esm({
     MOOD_SAVE_TIMEOUT_MS = 15e3;
     MOOD_DATE_CHANGE_DEBOUNCE_MS = 200;
     MOOD_DATE_VALUE = /^(\d{4})-(\d{2})-(\d{2})$/u;
-    MoodPickerModal = class extends import_obsidian8.Modal {
+    MoodPickerModal = class extends import_obsidian9.Modal {
       constructor(app, options = {}) {
         super(app);
         this.filePath = options.filePath;
@@ -22100,7 +22100,7 @@ var init_mood_picker_modal = __esm({
           });
           button.createSpan({ cls: "journal-mood-label-text", text });
           const icon = button.createSpan({ cls: "journal-mood-label-check", attr: { "aria-hidden": "true" } });
-          (0, import_obsidian8.setIcon)(icon, "check");
+          (0, import_obsidian9.setIcon)(icon, "check");
           labelButtons.set(id, button);
           updateLabel(button, id);
           button.addEventListener("click", () => {
@@ -22232,7 +22232,7 @@ var init_mood_picker_modal = __esm({
         }
       }
     };
-    MoodRecoveryModal = class extends import_obsidian8.Modal {
+    MoodRecoveryModal = class extends import_obsidian9.Modal {
       constructor(app, options = {}) {
         super(app);
         this.store = options.store;
@@ -22282,12 +22282,12 @@ var init_mood_picker_modal = __esm({
               } catch (error) {
                 const message = String(error?.message || error);
                 console.warn("[Dayline] Mood recovery refresh failed:", message);
-                new import_obsidian8.Notice(t(this.settings, "viewRefreshFailed", { error: message }));
+                new import_obsidian9.Notice(t(this.settings, "viewRefreshFailed", { error: message }));
               }
               this.render();
             } catch (error) {
               const message = String(error?.message || error);
-              new import_obsidian8.Notice(message);
+              new import_obsidian9.Notice(message);
             } finally {
               restore.disabled = false;
             }
@@ -24319,11 +24319,11 @@ __export(weather_temperature_modal_exports, {
   WEATHER_TEMPERATURE_MODAL_CLASS: () => WEATHER_TEMPERATURE_MODAL_CLASS,
   WeatherTemperatureModal: () => WeatherTemperatureModal
 });
-var import_obsidian9, WEATHER_TEMPERATURE_MODAL_CLASS, WEATHER_RAIL_MIN_C, WEATHER_RAIL_MAX_C, WEATHER_RAIL_TICKS_C, WeatherTemperatureModal;
+var import_obsidian10, WEATHER_TEMPERATURE_MODAL_CLASS, WEATHER_RAIL_MIN_C, WEATHER_RAIL_MAX_C, WEATHER_RAIL_TICKS_C, WeatherTemperatureModal;
 var init_weather_temperature_modal = __esm({
   "src/weather-temperature-modal.ts"() {
     "use strict";
-    import_obsidian9 = require("obsidian");
+    import_obsidian10 = require("obsidian");
     init_i18n();
     init_mood_modal_viewport();
     init_weather_manual();
@@ -24331,7 +24331,7 @@ var init_weather_temperature_modal = __esm({
     WEATHER_RAIL_MIN_C = -20;
     WEATHER_RAIL_MAX_C = 45;
     WEATHER_RAIL_TICKS_C = [-20, 0, 20, 40];
-    WeatherTemperatureModal = class _WeatherTemperatureModal extends import_obsidian9.Modal {
+    WeatherTemperatureModal = class _WeatherTemperatureModal extends import_obsidian10.Modal {
       constructor(app, options = {}) {
         super(app);
         this.settings = options.settings || {};
@@ -27904,7 +27904,7 @@ function filterJournalEntries(entries, filter = {}) {
 }
 
 // src/plugin.ts
-var import_obsidian10 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 
 // src/journal-index.ts
 init_date_utils();
@@ -30185,9 +30185,49 @@ var JournalGalleryView = class {
   }
 };
 
-// src/journal-insights.ts
-init_date_utils();
+// src/context-menu-actions.ts
+function entryActions(entry, editTitle) {
+  const actions = [{ id: "open" }];
+  if (editTitle) actions.push({ id: "editTitle" });
+  actions.push({ id: "mood" }, { id: "toggleFavorite", favorite: entry.favorite });
+  if (collectJournalPhotos(entry).length >= 2) actions.push({ id: "chooseCover" });
+  return actions;
+}
+function buildCalendarCellMenuSpec(summary, date) {
+  const entry = summary?.date === date ? summary.entries.find((candidate) => candidate.path === summary.primaryEntryPath) ?? summary.entries[0] : void 0;
+  return entry ? [...entryActions(entry, false), { id: "viewInTimeline" }] : [{ id: "createNote" }, { id: "mood" }];
+}
+function buildTimelineCardMenuSpec(entry) {
+  return entryActions(entry, true);
+}
+
+// src/journal-menu.ts
+var import_obsidian = require("obsidian");
 init_i18n();
+var appearance = {
+  open: ["openJournalEntry", "file-text"],
+  createNote: ["createJournalForDate", "file-plus-2"],
+  editTitle: ["editJournalTitle", "pencil"],
+  mood: ["recordJournalMood", "heart-pulse"],
+  toggleFavorite: ["favorite", "star"],
+  chooseCover: ["chooseJournalCover", "image"],
+  viewInTimeline: ["viewJournalInTimeline", "list"]
+};
+function populateJournalMenu(menu, settings, actions, handlers) {
+  menu.setUseNativeMenu(false);
+  for (const { id, favorite } of actions) {
+    if (id === "toggleFavorite" || id === "viewInTimeline") menu.addSeparator();
+    const [label, icon] = appearance[id];
+    menu.addItem((item) => item.setTitle(t(settings, id === "toggleFavorite" && favorite ? "unfavorite" : label)).setIcon(icon).onClick(() => {
+      void Promise.resolve().then(() => handlers[id]?.()).catch(() => {
+        new import_obsidian.Notice(t(settings, "journalActionFailed"));
+      });
+    }));
+  }
+}
+
+// src/journal-timeline-view.ts
+init_mood();
 
 // src/mood-reports.ts
 init_date_utils();
@@ -30487,445 +30527,7 @@ function calculateJournalStats(entries, today = /* @__PURE__ */ new Date(), sett
   };
 }
 
-// src/journal-insights.ts
-function compareDayEntries(entry, previous) {
-  return Number(Boolean(entry.mood)) - Number(Boolean(previous.mood)) || (entry.mood?.updatedAt || "").localeCompare(previous.mood?.updatedAt || "") || entry.path.localeCompare(previous.path);
-}
-function projectDays(entries, year) {
-  const byDate = /* @__PURE__ */ new Map();
-  for (const entry of entries) {
-    const previous = byDate.get(entry.date);
-    if (!previous || compareDayEntries(entry, previous) >= 0) byDate.set(entry.date, entry);
-  }
-  const days = [];
-  for (let month = 1; month <= 12; month++) {
-    const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    for (let day = 1; day <= length; day++) {
-      const date = formatDateParts(year, month, day);
-      days.push({ date, entry: byDate.get(date) });
-    }
-  }
-  return days;
-}
-function fillGaps(reports, period, firstYear, lastYear, weekStartsOn) {
-  const byKey = new Map(reports.map((report) => [report.key, report]));
-  const slots = buildMoodPeriodReport([], period, {
-    from: formatDateParts(firstYear, 1, 1),
-    to: formatDateParts(lastYear, 12, 31),
-    includeEmpty: true,
-    weekStartsOn
-  });
-  return slots.map((slot) => byKey.get(slot.key) ?? slot);
-}
-function buildJournalInsights(entries, selectedYear, today = /* @__PURE__ */ new Date(), settings = {}) {
-  const currentYear = Number(getTodayDate(settings.weatherTimezone, today).slice(0, 4));
-  const available = /* @__PURE__ */ new Set([currentYear]);
-  for (const entry of entries) available.add(Number(entry.date.slice(0, 4)));
-  const years = [...available].sort((a, b) => b - a);
-  const year = selectedYear !== void 0 && available.has(selectedYear) ? selectedYear : currentYear;
-  const key = String(year).padStart(4, "0");
-  const selected = [];
-  const otherMoods = [];
-  for (const entry of entries) {
-    if (entry.date.slice(0, 4) === key) selected.push(entry);
-    else if (entry.mood) otherMoods.push({ date: entry.date, path: entry.path, mood: entry.mood });
-  }
-  const stats = calculateJournalStats(selected, today, settings);
-  const yearly = [...stats.yearlyMood, ...buildMoodPeriodReport(otherMoods, "year")];
-  const weekStart = resolveWeekStart(settings);
-  return {
-    year,
-    years,
-    days: projectDays(selected, year),
-    stats,
-    summary: stats.yearly[0] ?? { key, recordedDays: 0, entries: 0, favoriteCount: 0 },
-    labels: [...stats.labelTrends].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
-    periods: {
-      week: fillGaps(stats.weeklyMood, "week", year, year, weekStart),
-      month: fillGaps(stats.monthlyMood, "month", year, year, weekStart),
-      year: fillGaps(yearly, "year", years[years.length - 1], years[0], weekStart)
-    }
-  };
-}
-
-// src/journal-insights-view.ts
-init_i18n();
-init_mood();
-var PANELS = [["calendar", "insightsPixels"], ["trend", "insightsTrends"], ["labels", "insightsTags"]];
-var PERIODS = [["week", "insightsWeek"], ["month", "insightsMonth"], ["year", "insightsAnnual"]];
-var DAY_STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 };
-var JournalInsightsView = class {
-  constructor(host, plugin, onFilter, onOpen) {
-    this.host = host;
-    this.plugin = plugin;
-    this.onFilter = onFilter;
-    this.onOpen = onOpen;
-    __publicField(this, "entries", []);
-    __publicField(this, "filter", {});
-    __publicField(this, "model");
-    __publicField(this, "year");
-    __publicField(this, "month");
-    __publicField(this, "period", "month");
-    __publicField(this, "panel", "trend");
-    __publicField(this, "byDate", /* @__PURE__ */ new Map());
-    __publicField(this, "change", (event) => {
-      const select = this.host.querySelector("select");
-      if (!select || event.target !== select || !this.model) return;
-      this.year = Number(select.value);
-      this.month = void 0;
-      this.update(this.entries, this.filter);
-      this.host.querySelector("select")?.focus({ preventScroll: true });
-    });
-    __publicField(this, "click", (event) => {
-      const button = event.target.closest("button");
-      if (!button || !this.model || !this.host.contains(button)) return;
-      const { date, month, panel, period, score, label } = button.dataset;
-      if (date) {
-        const entry = this.byDate.get(date);
-        if (entry) this.onOpen(entry);
-      } else if (month !== void 0) {
-        const previous = this.month;
-        this.month = month ? Number(month) : void 0;
-        this.renderCalendar(this.model);
-        const focus = month ? '[data-date][tabindex="0"]' : `[data-month="${previous}"]`;
-        this.host.querySelector(focus)?.focus();
-      } else if (panel) {
-        this.panel = panel;
-        this.host.dataset.currentPanel = panel;
-        for (const item of this.host.querySelectorAll("[data-panel]")) {
-          item.setAttribute("aria-pressed", String(item === button));
-        }
-      } else if (period === "week" || period === "month" || period === "year") {
-        this.period = period;
-        this.renderTrend(this.model);
-        this.host.querySelector(`[data-period="${period}"]`)?.focus({ preventScroll: true });
-      } else if (label || score !== void 0) {
-        const year = String(this.model.year).padStart(4, "0");
-        const from = `${year}-01-01`;
-        const to = `${year}-12-31`;
-        this.onFilter({
-          ...this.filter,
-          from: this.filter.from && this.filter.from > from ? this.filter.from : from,
-          to: this.filter.to && this.filter.to < to ? this.filter.to : to,
-          ...label ? { moodLabel: label } : { moodScore: Number(score) }
-        });
-      }
-    });
-    __publicField(this, "keydown", (event) => {
-      const button = event.target.closest("button[data-date]");
-      if (!button || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        button.click();
-        return;
-      }
-      const step2 = DAY_STEPS[event.key];
-      if (!step2) return;
-      event.preventDefault();
-      const cells = Array.from(this.host.querySelectorAll("button[data-date]"));
-      const next = cells[cells.indexOf(button) + step2];
-      if (!next) return;
-      button.tabIndex = -1;
-      next.tabIndex = 0;
-      next.focus();
-    });
-    __publicField(this, "showDay", (event) => {
-      const button = event.target.closest("button[data-date]");
-      const tip = this.host.querySelector('[role="tooltip"]');
-      if (!button || !tip || !tip.parentElement) return;
-      const grid = tip.parentElement.getBoundingClientRect();
-      const rect = button.getBoundingClientRect();
-      tip.textContent = button.getAttribute("aria-label");
-      tip.hidden = false;
-      const left = Math.min(grid.width - tip.offsetWidth, rect.left + rect.width / 2 - grid.left - tip.offsetWidth / 2);
-      tip.style.setProperty("--insight-left", `${Math.max(0, left)}px`);
-      tip.style.setProperty("--insight-top", `${rect.top - grid.top}px`);
-    });
-    __publicField(this, "hideDay", () => {
-      const tip = this.host.querySelector('[role="tooltip"]');
-      if (tip) tip.hidden = true;
-    });
-    host.addEventListener("click", this.click);
-    host.addEventListener("change", this.change);
-    host.addEventListener("keydown", this.keydown);
-    host.addEventListener("focusin", this.showDay);
-    host.addEventListener("focusout", this.hideDay);
-    host.addEventListener("pointerover", this.showDay);
-    host.addEventListener("pointerout", this.hideDay);
-  }
-  update(entries, filter) {
-    this.entries = entries;
-    this.filter = { ...filter };
-    this.model = buildJournalInsights(entries, this.year, /* @__PURE__ */ new Date(), this.plugin.settings);
-    if (this.year !== void 0) this.year = this.model.year;
-    this.byDate.clear();
-    for (const day of this.model.days) {
-      if (day.entry) this.byDate.set(day.date, day.entry);
-    }
-    this.paint(this.model);
-  }
-  hide() {
-    this.model = void 0;
-    this.month = void 0;
-    this.entries = [];
-    this.byDate.clear();
-    this.host.empty();
-  }
-  destroy() {
-    this.host.removeEventListener("click", this.click);
-    this.host.removeEventListener("change", this.change);
-    this.host.removeEventListener("keydown", this.keydown);
-    this.host.removeEventListener("focusin", this.showDay);
-    this.host.removeEventListener("focusout", this.hideDay);
-    this.host.removeEventListener("pointerover", this.showDay);
-    this.host.removeEventListener("pointerout", this.hideDay);
-    this.hide();
-  }
-  get locale() {
-    return LOCALE_TAGS[getDisplayLanguage(this.plugin.settings)];
-  }
-  text(key) {
-    return t(this.plugin.settings, key);
-  }
-  renderCalendar(model) {
-    const calendar = this.host.querySelector(".dayline-insights-calendar");
-    if (!calendar) return;
-    calendar.empty();
-    const { settings, capabilities } = this.plugin;
-    const touch = capabilities?.coarsePointer || capabilities?.isMobile || capabilities?.isTablet || capabilities?.isPhone;
-    const heading = calendar.createDiv({ cls: "dayline-insights-heading" });
-    const expanded = this.month !== void 0;
-    const title = this.month === void 0 ? this.text("insightsYear") : formatCalendarMonth(model.year, this.month, settings);
-    heading.createEl("h3", { text: title });
-    if (expanded) {
-      heading.createEl("button", { text: this.text("back"), attr: { type: "button", "data-month": "" } });
-    } else {
-      for (const [key, state] of [["insightsWritten", "written"], ["insightsBlank", "blank"]]) {
-        heading.createSpan({ cls: `dayline-insights-key is-${state}`, text: this.text(key) });
-      }
-    }
-    const grid = calendar.createDiv({ cls: "dayline-insights-months" });
-    grid.classList.toggle("is-expanded", expanded);
-    const tip = grid.createDiv({ cls: "dayline-insights-tip", attr: { role: "tooltip" } });
-    tip.hidden = true;
-    const monthFormat = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
-    const first = model.days.find((day) => day.entry && (!expanded || Number(day.date.slice(5, 7)) === this.month));
-    let cells;
-    for (const { date, entry } of model.days) {
-      const month = Number(date.slice(5, 7));
-      if (expanded && month !== this.month) continue;
-      if (date.endsWith("-01")) {
-        const group = touch && !expanded ? grid.createEl("button", { cls: "dayline-insights-month", attr: { type: "button", "data-month": month, "aria-label": formatCalendarMonth(model.year, month, settings) } }) : grid.createDiv({ cls: "dayline-insights-month" });
-        if (!expanded) group.createSpan({ text: monthFormat.format(/* @__PURE__ */ new Date(`${date}T12:00:00Z`)) });
-        cells = group.createSpan({ cls: "dayline-insights-days" });
-        const offset = getCalendarGridOffset(model.year, month - 1, settings);
-        for (let index = 0; index < offset; index++) cells.createSpan({ cls: "dayline-insights-pad" });
-      }
-      if (!cells) continue;
-      const mood = entry?.mood;
-      const state = mood ? `mood-${mood.score}` : entry ? "is-written" : "is-blank";
-      const cls = `dayline-insights-day ${state}`;
-      if (touch && !expanded) {
-        cells.createSpan({ cls, attr: { "aria-hidden": "true", "data-date": date } });
-        continue;
-      }
-      const level = mood ? `${moodLabel(settings, mood.score)} (${mood.score})` : this.text(entry ? "insightsWritten" : "insightsBlank");
-      const labels = mood?.labels.map((id) => feelingLabel(settings, id)).join(", ");
-      const name = [formatMemoryDate(date, settings), level, labels, entry?.title || entry?.path].filter(Boolean).join(" \xB7 ");
-      cells.createEl("button", {
-        cls,
-        text: expanded ? String(Number(date.slice(8))) : "",
-        attr: {
-          type: "button",
-          "data-date": date,
-          "aria-label": name,
-          "aria-disabled": String(!entry),
-          tabindex: date === (first?.date ?? model.days[0]?.date) ? 0 : -1
-        }
-      });
-    }
-  }
-  renderDistribution(model, section) {
-    const distribution = model.stats.moodDistribution;
-    const total = Object.values(distribution).reduce((sum, count) => sum + count, 0);
-    const heading = section.createDiv({ cls: "dayline-insights-heading" });
-    heading.createEl("h3", { text: this.text("insightsDistribution") });
-    if (!total) {
-      section.createDiv({ cls: "dayline-insights-empty", text: this.text("noMood") });
-      return;
-    }
-    heading.createSpan({ text: `${this.text("insightsFrequency")} ${total}` });
-    const bar = section.createDiv({ cls: "dayline-insights-bar", attr: { "aria-hidden": "true" } });
-    const legend = section.createDiv({ cls: "dayline-insights-legend" });
-    const percent = new Intl.NumberFormat(this.locale, { style: "percent", maximumFractionDigits: 1 });
-    for (const { score, labelKey } of MOOD_LEVELS) {
-      const count = distribution[String(score)] ?? 0;
-      if (count) {
-        const segment = bar.createSpan({ cls: `mood-${score}` });
-        segment.style.setProperty("--insight-count", String(count));
-      }
-      const button = legend.createEl("button", { attr: { type: "button", "data-score": score } });
-      button.createSpan({ cls: `dayline-insights-key mood-${score}`, text: this.text(labelKey) });
-      button.createEl("strong", { text: percent.format(count / total) });
-    }
-  }
-  renderLabels(model, section) {
-    const heading = section.createDiv({ cls: "dayline-insights-heading" });
-    heading.createEl("h3", { text: this.text("insightsLabels") });
-    if (!model.labels.length) {
-      section.createDiv({ cls: "dayline-insights-empty", text: this.text("insightsNoLabels") });
-      return;
-    }
-    heading.createSpan({ text: `${this.text("insightsFrequency")} / ${this.text("moodAverage")}` });
-    const score = new Intl.NumberFormat(this.locale, { signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    for (const { label, count, averageScore } of model.labels.slice(0, 8)) {
-      const value = averageScore ?? 0;
-      const row = section.createEl("button", { cls: `dayline-insights-label mood-${Math.round(value)}`, attr: { type: "button", "data-label": label } });
-      row.createSpan({ cls: "dayline-insights-key", text: feelingLabel(this.plugin.settings, label) });
-      const meter = row.createSpan({ cls: "dayline-insights-meter", attr: { "aria-hidden": "true" } });
-      meter.style.setProperty("--insight-value", `${Math.abs(value) * 25}%`);
-      meter.classList.toggle("is-negative", value < 0);
-      row.createSpan({ text: String(count) });
-      row.createEl("strong", { text: averageScore === null ? "\u2014" : score.format(averageScore) });
-    }
-  }
-  renderTrend(model) {
-    const trend = this.host.querySelector(".dayline-insights-trend");
-    if (!trend) return;
-    trend.empty();
-    const heading = trend.createDiv({ cls: "dayline-insights-heading" });
-    heading.createEl("h3", { text: this.text("insightsTrend") });
-    const periods = heading.createDiv({ cls: "dayline-insights-periods" });
-    for (const [period, key] of PERIODS) {
-      periods.createEl("button", { text: this.text(key), attr: { type: "button", "data-period": period, "aria-pressed": String(period === this.period) } });
-    }
-    const reports = model.periods[this.period];
-    const peak = reports.reduce((max, report) => Math.max(max, report.recordCount), 0);
-    if (!peak) {
-      trend.createDiv({ cls: "dayline-insights-empty", text: this.text("noMood") });
-      return;
-    }
-    const legend = trend.createDiv({ cls: "dayline-insights-series" });
-    legend.createSpan({ text: this.text("moodAverage") });
-    legend.createSpan({ text: this.text("insightsFrequency") });
-    if (this.period === "year") legend.createSpan({ text: this.text("insightsAllYears") });
-    const chart = trend.createDiv({ cls: "dayline-insights-chart" });
-    const left = chart.createDiv({ cls: "dayline-insights-axis" });
-    for (const score of ["+2", "0", "\u22122"]) left.createSpan({ text: score });
-    const plot = chart.createDiv({ cls: "dayline-insights-plot" });
-    const right = chart.createDiv({ cls: "dayline-insights-axis" });
-    for (const count of [peak, 0]) right.createSpan({ text: String(count) });
-    const graph = plot.createSvg("svg", { attr: { viewBox: "0 -5 480 150", preserveAspectRatio: "none", role: "img", "aria-label": this.text("insightsTrend") } });
-    for (const height of [0, 70, 140]) graph.createSvg("line", { attr: { x1: 0, x2: 480, y1: height, y2: height } });
-    const step2 = 480 / reports.length;
-    const width = Math.min(24, step2 * 0.53);
-    const month = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
-    const date = new Intl.DateTimeFormat(this.locale, { month: "numeric", day: "numeric", timeZone: "UTC" });
-    const ticks = plot.createDiv({ cls: "dayline-insights-ticks" });
-    const interval = Math.ceil(reports.length / 6);
-    const bars = graph.createSvg("g");
-    const path = graph.createSvg("path");
-    const dots = graph.createSvg("g");
-    let line = "";
-    for (const [index, report] of reports.entries()) {
-      const stamp = /* @__PURE__ */ new Date(`${report.startDate}T12:00:00Z`);
-      const key = this.period === "year" ? report.key : this.period === "week" ? date.format(stamp) : month.format(stamp);
-      if (index % interval === 0) ticks.createSpan({ text: key });
-      if (report.averageScore === null) continue;
-      const center = step2 * (index + 0.5);
-      const height = 140 * report.recordCount / peak;
-      const top = 70 - report.averageScore * 35;
-      const title = `${report.key} \xB7 ${this.text("moodAverage")} ${report.averageScore} \xB7 ${this.text("insightsFrequency")} ${report.recordCount}`;
-      const bar = bars.createSvg("rect", { attr: { x: center - width / 2, y: 140 - height, width, height, rx: 2 } });
-      bar.createSvg("title").textContent = title;
-      line += `${reports[index - 1]?.recordCount ? "L" : "M"}${center} ${top} `;
-      const dot = dots.createSvg("circle", { attr: { cx: center, cy: top, r: this.period === "week" ? 2 : 3 } });
-      dot.createSvg("title").textContent = title;
-    }
-    path.setAttribute("d", line);
-  }
-  paint(model) {
-    const { host, filter } = this;
-    host.empty();
-    for (const { score } of MOOD_LEVELS) host.style.setProperty(`--insight-mood-${score}`, getMoodColor(score));
-    host.dataset.currentPanel = this.panel;
-    const row = host.createDiv({ cls: "dayline-insights-heading" });
-    const select = row.createEl("select", { cls: "dayline-insights-year", attr: { "aria-label": this.text("year") } });
-    for (const year of model.years) select.createEl("option", { text: String(year), attr: { value: year } });
-    select.value = String(model.year);
-    const filtered = filter.query?.trim() || filter.from || filter.to || filter.sourceId || filter.moodScore !== void 0 || filter.moodLabel || filter.favoriteOnly || filter.media && filter.media !== "all" || filter.location || filter.tag;
-    row.createSpan({ cls: "dayline-insights-scope", text: this.text(filtered ? "insightsFiltered" : "insightsAll") });
-    const panels = host.createDiv({ cls: "dayline-insights-panels" });
-    for (const [panel, key] of PANELS) {
-      panels.createEl("button", { text: this.text(key), attr: { type: "button", "data-panel": panel, "aria-pressed": String(panel === this.panel) } });
-    }
-    const stats = host.createDiv({ cls: "dayline-insights-stats" });
-    const metrics = [
-      ["insightsDays", model.summary.recordedDays],
-      ["insightsEntries", model.summary.entries],
-      ["favorite", model.summary.favoriteCount],
-      ["currentStreak", model.stats.currentStreak],
-      ["longestStreak", model.stats.longestStreak]
-    ];
-    for (const [key, count] of metrics) {
-      const item = stats.createDiv();
-      item.createEl("strong", { text: String(count) });
-      item.createSpan({ text: this.text(key) });
-    }
-    if (!model.summary.entries) host.createDiv({ cls: "dayline-insights-empty", text: this.text("insightsEmpty") });
-    const grid = host.createDiv({ cls: "dayline-insights-content" });
-    grid.createDiv({ cls: "dayline-insights-trend" });
-    this.renderTrend(model);
-    this.renderDistribution(model, grid.createDiv({ cls: "dayline-insights-distribution" }));
-    grid.createDiv({ cls: "dayline-insights-calendar" });
-    this.renderCalendar(model);
-    this.renderLabels(model, grid.createDiv({ cls: "dayline-insights-labels" }));
-  }
-};
-
-// src/context-menu-actions.ts
-function entryActions(entry, editTitle) {
-  const actions = [{ id: "open" }];
-  if (editTitle) actions.push({ id: "editTitle" });
-  actions.push({ id: "mood" }, { id: "toggleFavorite", favorite: entry.favorite });
-  if (collectJournalPhotos(entry).length >= 2) actions.push({ id: "chooseCover" });
-  return actions;
-}
-function buildCalendarCellMenuSpec(summary, date) {
-  const entry = summary?.date === date ? summary.entries.find((candidate) => candidate.path === summary.primaryEntryPath) ?? summary.entries[0] : void 0;
-  return entry ? [...entryActions(entry, false), { id: "viewInTimeline" }] : [{ id: "createNote" }, { id: "mood" }];
-}
-function buildTimelineCardMenuSpec(entry) {
-  return entryActions(entry, true);
-}
-
-// src/journal-menu.ts
-var import_obsidian = require("obsidian");
-init_i18n();
-var appearance = {
-  open: ["openJournalEntry", "file-text"],
-  createNote: ["createJournalForDate", "file-plus-2"],
-  editTitle: ["editJournalTitle", "pencil"],
-  mood: ["recordJournalMood", "heart-pulse"],
-  toggleFavorite: ["favorite", "star"],
-  chooseCover: ["chooseJournalCover", "image"],
-  viewInTimeline: ["viewJournalInTimeline", "list"]
-};
-function populateJournalMenu(menu, settings, actions, handlers) {
-  menu.setUseNativeMenu(false);
-  for (const { id, favorite } of actions) {
-    if (id === "toggleFavorite" || id === "viewInTimeline") menu.addSeparator();
-    const [label, icon] = appearance[id];
-    menu.addItem((item) => item.setTitle(t(settings, id === "toggleFavorite" && favorite ? "unfavorite" : label)).setIcon(icon).onClick(() => {
-      void Promise.resolve().then(() => handlers[id]?.()).catch(() => {
-        new import_obsidian.Notice(t(settings, "journalActionFailed"));
-      });
-    }));
-  }
-}
-
 // src/journal-timeline-view.ts
-init_mood();
 init_date_utils();
 init_i18n();
 init_media_links();
@@ -31325,7 +30927,6 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.plugin = plugin;
     this.index = plugin.journalIndex;
     this.viewMode = "list";
-    this.insights = null;
     this.filter = this._getMobileTimelineFilter();
     this.filterMenuOpen = false;
     this.renderToken = 0;
@@ -31393,6 +30994,10 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.render();
   }
   setViewMode(mode) {
+    if (mode === "insights") {
+      void this.plugin.openJournalInsights(this.filter);
+      return;
+    }
     this.viewMode = mode;
     this.updateResults(false);
   }
@@ -31454,8 +31059,6 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.renderedCards.clear();
     this.gallery?.destroy();
     this.gallery = null;
-    this.insights?.destroy();
-    this.insights = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (!usesPhoneLayout(this.plugin.capabilities)) {
@@ -31548,49 +31151,27 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.renderStats(root);
     root.createDiv({ cls: "journal-timeline-list" });
     root.createDiv({ cls: "dayline-photo-gallery" });
-    root.createDiv({ cls: "dayline-journal-insights", hidden: true });
     this.renderMode(entries);
   }
   renderMode(entries) {
     const root = this.contentEl;
     const gallery = root.querySelector(".dayline-photo-gallery");
     const list = root.querySelector(".journal-timeline-list");
-    const insights = root.querySelector(".dayline-journal-insights");
     const showGallery = Boolean(gallery && this.viewMode === "gallery");
-    const showInsights = Boolean(insights && this.viewMode === "insights");
     for (const button of root.querySelectorAll(".dayline-timeline-modes button")) {
-      button.setAttribute("aria-pressed", String(button.dataset.mode === (showGallery ? "gallery" : showInsights ? "insights" : "list")));
+      button.setAttribute("aria-pressed", String(button.dataset.mode === (showGallery ? "gallery" : "list")));
     }
     if (gallery) gallery.hidden = !showGallery;
-    if (list) list.hidden = showGallery || showInsights;
-    if (insights) insights.hidden = !showInsights;
+    if (list) list.hidden = showGallery;
     if (gallery && showGallery) {
       this.delegatedRelease?.cancel();
       this.thumbnailObserver?.disconnect();
       this.thumbnailLoaders.clear();
       this.thumbnailVisibilityChecks.clear();
-      this.insights?.hide();
       this.gallery ?? (this.gallery = new JournalGalleryView(gallery, root, this.plugin));
       this.gallery.update(entries, this.filter, this.mediaRevision);
-    } else if (showInsights && insights) {
-      this.gallery?.hide();
-      this.insights ?? (this.insights = new JournalInsightsView(
-        insights,
-        this.plugin,
-        (filter) => {
-          this.filter = filter;
-          this.viewMode = "list";
-          this.syncFilterControls();
-          this.updateResults();
-        },
-        (entry) => {
-          void this.openEntry(entry.path);
-        }
-      ));
-      this.insights.update(entries, this.filter);
     } else if (list) {
       this.gallery?.hide();
-      this.insights?.hide();
       this.renderList(list, entries);
     }
   }
@@ -32558,8 +32139,493 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
   }
 };
 
-// src/on-this-day.ts
+// src/journal-insights-page.ts
 var import_obsidian3 = require("obsidian");
+
+// src/journal-insights.ts
+init_date_utils();
+init_i18n();
+function compareDayEntries(entry, previous) {
+  return Number(Boolean(entry.mood)) - Number(Boolean(previous.mood)) || (entry.mood?.updatedAt || "").localeCompare(previous.mood?.updatedAt || "") || entry.path.localeCompare(previous.path);
+}
+function projectDays(entries, year) {
+  const byDate = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    const previous = byDate.get(entry.date);
+    if (!previous || compareDayEntries(entry, previous) >= 0) byDate.set(entry.date, entry);
+  }
+  const days = [];
+  for (let month = 1; month <= 12; month++) {
+    const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    for (let day = 1; day <= length; day++) {
+      const date = formatDateParts(year, month, day);
+      days.push({ date, entry: byDate.get(date) });
+    }
+  }
+  return days;
+}
+function fillGaps(reports, period, firstYear, lastYear, weekStartsOn) {
+  const byKey = new Map(reports.map((report) => [report.key, report]));
+  const slots = buildMoodPeriodReport([], period, {
+    from: formatDateParts(firstYear, 1, 1),
+    to: formatDateParts(lastYear, 12, 31),
+    includeEmpty: true,
+    weekStartsOn
+  });
+  return slots.map((slot) => byKey.get(slot.key) ?? slot);
+}
+function buildJournalInsights(entries, selectedYear, today = /* @__PURE__ */ new Date(), settings = {}) {
+  const currentYear = Number(getTodayDate(settings.weatherTimezone, today).slice(0, 4));
+  const available = /* @__PURE__ */ new Set([currentYear]);
+  for (const entry of entries) available.add(Number(entry.date.slice(0, 4)));
+  const years = [...available].sort((a, b) => b - a);
+  const year = selectedYear !== void 0 && available.has(selectedYear) ? selectedYear : currentYear;
+  const key = String(year).padStart(4, "0");
+  const selected = [];
+  const otherMoods = [];
+  for (const entry of entries) {
+    if (entry.date.slice(0, 4) === key) selected.push(entry);
+    else if (entry.mood) otherMoods.push({ date: entry.date, path: entry.path, mood: entry.mood });
+  }
+  const stats = calculateJournalStats(selected, today, settings);
+  const yearly = [...stats.yearlyMood, ...buildMoodPeriodReport(otherMoods, "year")];
+  const weekStart = resolveWeekStart(settings);
+  return {
+    year,
+    years,
+    days: projectDays(selected, year),
+    stats,
+    summary: stats.yearly[0] ?? { key, recordedDays: 0, entries: 0, favoriteCount: 0 },
+    labels: [...stats.labelTrends].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+    periods: {
+      week: fillGaps(stats.weeklyMood, "week", year, year, weekStart),
+      month: fillGaps(stats.monthlyMood, "month", year, year, weekStart),
+      year: fillGaps(yearly, "year", years[years.length - 1], years[0], weekStart)
+    }
+  };
+}
+
+// src/journal-insights-view.ts
+init_i18n();
+init_mood();
+var PANELS = [["calendar", "insightsPixels"], ["trend", "insightsTrends"], ["labels", "insightsTags"]];
+var PERIODS = [["week", "insightsWeek"], ["month", "insightsMonth"], ["year", "insightsAnnual"]];
+var DAY_STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 };
+var JournalInsightsView = class {
+  constructor(host, plugin, onFilter, onOpen) {
+    this.host = host;
+    this.plugin = plugin;
+    this.onFilter = onFilter;
+    this.onOpen = onOpen;
+    __publicField(this, "entries", []);
+    __publicField(this, "filter", {});
+    __publicField(this, "model");
+    __publicField(this, "year");
+    __publicField(this, "month");
+    __publicField(this, "period", "month");
+    __publicField(this, "panel", "trend");
+    __publicField(this, "byDate", /* @__PURE__ */ new Map());
+    __publicField(this, "change", (event) => {
+      const select = this.host.querySelector("select");
+      if (!select || event.target !== select || !this.model) return;
+      this.year = Number(select.value);
+      this.month = void 0;
+      this.update(this.entries, this.filter);
+      this.host.querySelector("select")?.focus({ preventScroll: true });
+    });
+    __publicField(this, "click", (event) => {
+      const button = event.target.closest("button");
+      if (!button || !this.model || !this.host.contains(button)) return;
+      const { date, month, panel, period, score, label } = button.dataset;
+      if (date) {
+        const entry = this.byDate.get(date);
+        if (entry) this.onOpen(entry);
+      } else if (month !== void 0) {
+        const previous = this.month;
+        this.month = month ? Number(month) : void 0;
+        this.renderCalendar(this.model);
+        const focus = month ? '[data-date][tabindex="0"]' : `[data-month="${previous}"]`;
+        this.host.querySelector(focus)?.focus();
+      } else if (panel) {
+        this.panel = panel;
+        this.host.dataset.currentPanel = panel;
+        for (const item of this.host.querySelectorAll("[data-panel]")) {
+          item.setAttribute("aria-pressed", String(item === button));
+        }
+      } else if (period === "week" || period === "month" || period === "year") {
+        this.period = period;
+        this.renderTrend(this.model);
+        this.host.querySelector(`[data-period="${period}"]`)?.focus({ preventScroll: true });
+      } else if (label || score !== void 0) {
+        const year = String(this.model.year).padStart(4, "0");
+        const from = `${year}-01-01`;
+        const to = `${year}-12-31`;
+        this.onFilter({
+          ...this.filter,
+          from: this.filter.from && this.filter.from > from ? this.filter.from : from,
+          to: this.filter.to && this.filter.to < to ? this.filter.to : to,
+          ...label ? { moodLabel: label } : { moodScore: Number(score) }
+        });
+      }
+    });
+    __publicField(this, "keydown", (event) => {
+      const button = event.target.closest("button[data-date]");
+      if (!button || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        button.click();
+        return;
+      }
+      const step2 = DAY_STEPS[event.key];
+      if (!step2) return;
+      event.preventDefault();
+      const cells = Array.from(this.host.querySelectorAll("button[data-date]"));
+      const next = cells[cells.indexOf(button) + step2];
+      if (!next) return;
+      button.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus();
+    });
+    __publicField(this, "showDay", (event) => {
+      const button = event.target.closest("button[data-date]");
+      const tip = this.host.querySelector('[role="tooltip"]');
+      if (!button || !tip || !tip.parentElement) return;
+      const grid = tip.parentElement.getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
+      tip.textContent = button.getAttribute("aria-label");
+      tip.hidden = false;
+      const left = Math.min(grid.width - tip.offsetWidth, rect.left + rect.width / 2 - grid.left - tip.offsetWidth / 2);
+      tip.style.setProperty("--insight-left", `${Math.max(0, left)}px`);
+      tip.style.setProperty("--insight-top", `${rect.top - grid.top}px`);
+    });
+    __publicField(this, "hideDay", () => {
+      const tip = this.host.querySelector('[role="tooltip"]');
+      if (tip) tip.hidden = true;
+    });
+    host.addEventListener("click", this.click);
+    host.addEventListener("change", this.change);
+    host.addEventListener("keydown", this.keydown);
+    host.addEventListener("focusin", this.showDay);
+    host.addEventListener("focusout", this.hideDay);
+    host.addEventListener("pointerover", this.showDay);
+    host.addEventListener("pointerout", this.hideDay);
+  }
+  update(entries, filter) {
+    this.entries = entries;
+    this.filter = { ...filter };
+    this.model = buildJournalInsights(entries, this.year, /* @__PURE__ */ new Date(), this.plugin.settings);
+    if (this.year !== void 0) this.year = this.model.year;
+    this.byDate.clear();
+    for (const day of this.model.days) {
+      if (day.entry) this.byDate.set(day.date, day.entry);
+    }
+    this.paint(this.model);
+  }
+  hide() {
+    this.model = void 0;
+    this.month = void 0;
+    this.entries = [];
+    this.byDate.clear();
+    this.host.empty();
+  }
+  destroy() {
+    this.host.removeEventListener("click", this.click);
+    this.host.removeEventListener("change", this.change);
+    this.host.removeEventListener("keydown", this.keydown);
+    this.host.removeEventListener("focusin", this.showDay);
+    this.host.removeEventListener("focusout", this.hideDay);
+    this.host.removeEventListener("pointerover", this.showDay);
+    this.host.removeEventListener("pointerout", this.hideDay);
+    this.hide();
+  }
+  get locale() {
+    return LOCALE_TAGS[getDisplayLanguage(this.plugin.settings)];
+  }
+  text(key) {
+    return t(this.plugin.settings, key);
+  }
+  renderCalendar(model) {
+    const calendar = this.host.querySelector(".dayline-insights-calendar");
+    if (!calendar) return;
+    calendar.empty();
+    const { settings, capabilities } = this.plugin;
+    const touch = capabilities?.coarsePointer || capabilities?.isMobile || capabilities?.isTablet || capabilities?.isPhone;
+    const heading = calendar.createDiv({ cls: "dayline-insights-heading" });
+    const expanded = this.month !== void 0;
+    const title = this.month === void 0 ? this.text("insightsYear") : formatCalendarMonth(model.year, this.month, settings);
+    heading.createEl("h3", { text: title });
+    if (expanded) {
+      heading.createEl("button", { text: this.text("back"), attr: { type: "button", "data-month": "" } });
+    } else {
+      for (const [key, state] of [["insightsWritten", "written"], ["insightsBlank", "blank"]]) {
+        heading.createSpan({ cls: `dayline-insights-key is-${state}`, text: this.text(key) });
+      }
+    }
+    const grid = calendar.createDiv({ cls: "dayline-insights-months" });
+    grid.classList.toggle("is-expanded", expanded);
+    const tip = grid.createDiv({ cls: "dayline-insights-tip", attr: { role: "tooltip" } });
+    tip.hidden = true;
+    const monthFormat = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
+    const first = model.days.find((day) => day.entry && (!expanded || Number(day.date.slice(5, 7)) === this.month));
+    let cells;
+    for (const { date, entry } of model.days) {
+      const month = Number(date.slice(5, 7));
+      if (expanded && month !== this.month) continue;
+      if (date.endsWith("-01")) {
+        const group = touch && !expanded ? grid.createEl("button", { cls: "dayline-insights-month", attr: { type: "button", "data-month": month, "aria-label": formatCalendarMonth(model.year, month, settings) } }) : grid.createDiv({ cls: "dayline-insights-month" });
+        if (!expanded) group.createSpan({ text: monthFormat.format(/* @__PURE__ */ new Date(`${date}T12:00:00Z`)) });
+        cells = group.createSpan({ cls: "dayline-insights-days" });
+        const offset = getCalendarGridOffset(model.year, month - 1, settings);
+        for (let index = 0; index < offset; index++) cells.createSpan({ cls: "dayline-insights-pad" });
+      }
+      if (!cells) continue;
+      const mood = entry?.mood;
+      const state = mood ? `mood-${mood.score}` : entry ? "is-written" : "is-blank";
+      const cls = `dayline-insights-day ${state}`;
+      if (touch && !expanded) {
+        cells.createSpan({ cls, attr: { "aria-hidden": "true", "data-date": date } });
+        continue;
+      }
+      const level = mood ? `${moodLabel(settings, mood.score)} (${mood.score})` : this.text(entry ? "insightsWritten" : "insightsBlank");
+      const labels = mood?.labels.map((id) => feelingLabel(settings, id)).join(", ");
+      const name = [formatMemoryDate(date, settings), level, labels, entry?.title || entry?.path].filter(Boolean).join(" \xB7 ");
+      cells.createEl("button", {
+        cls,
+        text: expanded ? String(Number(date.slice(8))) : "",
+        attr: {
+          type: "button",
+          "data-date": date,
+          "aria-label": name,
+          "aria-disabled": String(!entry),
+          tabindex: date === (first?.date ?? model.days[0]?.date) ? 0 : -1
+        }
+      });
+    }
+  }
+  renderDistribution(model, section) {
+    const distribution = model.stats.moodDistribution;
+    const total = Object.values(distribution).reduce((sum, count) => sum + count, 0);
+    const heading = section.createDiv({ cls: "dayline-insights-heading" });
+    heading.createEl("h3", { text: this.text("insightsDistribution") });
+    if (!total) {
+      section.createDiv({ cls: "dayline-insights-empty", text: this.text("noMood") });
+      return;
+    }
+    heading.createSpan({ text: `${this.text("insightsFrequency")} ${total}` });
+    const bar = section.createDiv({ cls: "dayline-insights-bar", attr: { "aria-hidden": "true" } });
+    const legend = section.createDiv({ cls: "dayline-insights-legend" });
+    const percent = new Intl.NumberFormat(this.locale, { style: "percent", maximumFractionDigits: 1 });
+    for (const { score, labelKey } of MOOD_LEVELS) {
+      const count = distribution[String(score)] ?? 0;
+      if (count) {
+        const segment = bar.createSpan({ cls: `mood-${score}` });
+        segment.style.setProperty("--insight-count", String(count));
+      }
+      const button = legend.createEl("button", { attr: { type: "button", "data-score": score } });
+      button.createSpan({ cls: `dayline-insights-key mood-${score}`, text: this.text(labelKey) });
+      button.createEl("strong", { text: percent.format(count / total) });
+    }
+  }
+  renderLabels(model, section) {
+    const heading = section.createDiv({ cls: "dayline-insights-heading" });
+    heading.createEl("h3", { text: this.text("insightsLabels") });
+    if (!model.labels.length) {
+      section.createDiv({ cls: "dayline-insights-empty", text: this.text("insightsNoLabels") });
+      return;
+    }
+    heading.createSpan({ text: `${this.text("insightsFrequency")} / ${this.text("moodAverage")}` });
+    const score = new Intl.NumberFormat(this.locale, { signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    for (const { label, count, averageScore } of model.labels.slice(0, 8)) {
+      const value = averageScore ?? 0;
+      const row = section.createEl("button", { cls: `dayline-insights-label mood-${Math.round(value)}`, attr: { type: "button", "data-label": label } });
+      row.createSpan({ cls: "dayline-insights-key", text: feelingLabel(this.plugin.settings, label) });
+      const meter = row.createSpan({ cls: "dayline-insights-meter", attr: { "aria-hidden": "true" } });
+      meter.style.setProperty("--insight-value", `${Math.abs(value) * 25}%`);
+      meter.classList.toggle("is-negative", value < 0);
+      row.createSpan({ text: String(count) });
+      row.createEl("strong", { text: averageScore === null ? "\u2014" : score.format(averageScore) });
+    }
+  }
+  renderTrend(model) {
+    const trend = this.host.querySelector(".dayline-insights-trend");
+    if (!trend) return;
+    trend.empty();
+    const heading = trend.createDiv({ cls: "dayline-insights-heading" });
+    heading.createEl("h3", { text: this.text("insightsTrend") });
+    const periods = heading.createDiv({ cls: "dayline-insights-periods" });
+    for (const [period, key] of PERIODS) {
+      periods.createEl("button", { text: this.text(key), attr: { type: "button", "data-period": period, "aria-pressed": String(period === this.period) } });
+    }
+    const reports = model.periods[this.period];
+    const peak = reports.reduce((max, report) => Math.max(max, report.recordCount), 0);
+    if (!peak) {
+      trend.createDiv({ cls: "dayline-insights-empty", text: this.text("noMood") });
+      return;
+    }
+    const legend = trend.createDiv({ cls: "dayline-insights-series" });
+    legend.createSpan({ text: this.text("moodAverage") });
+    legend.createSpan({ text: this.text("insightsFrequency") });
+    if (this.period === "year") legend.createSpan({ text: this.text("insightsAllYears") });
+    const chart = trend.createDiv({ cls: "dayline-insights-chart" });
+    const left = chart.createDiv({ cls: "dayline-insights-axis" });
+    for (const score of ["+2", "0", "\u22122"]) left.createSpan({ text: score });
+    const plot = chart.createDiv({ cls: "dayline-insights-plot" });
+    const right = chart.createDiv({ cls: "dayline-insights-axis" });
+    for (const count of [peak, 0]) right.createSpan({ text: String(count) });
+    const graph = plot.createSvg("svg", { attr: { viewBox: "0 -5 480 150", preserveAspectRatio: "none", role: "img", "aria-label": this.text("insightsTrend") } });
+    for (const height of [0, 70, 140]) graph.createSvg("line", { attr: { x1: 0, x2: 480, y1: height, y2: height } });
+    const step2 = 480 / reports.length;
+    const width = Math.min(24, step2 * 0.53);
+    const month = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
+    const date = new Intl.DateTimeFormat(this.locale, { month: "numeric", day: "numeric", timeZone: "UTC" });
+    const ticks = plot.createDiv({ cls: "dayline-insights-ticks" });
+    const interval = Math.ceil(reports.length / 6);
+    const bars = graph.createSvg("g");
+    const path = graph.createSvg("path");
+    const dots = graph.createSvg("g");
+    let line = "";
+    for (const [index, report] of reports.entries()) {
+      const stamp = /* @__PURE__ */ new Date(`${report.startDate}T12:00:00Z`);
+      const key = this.period === "year" ? report.key : this.period === "week" ? date.format(stamp) : month.format(stamp);
+      if (index % interval === 0) ticks.createSpan({ text: key });
+      if (report.averageScore === null) continue;
+      const center = step2 * (index + 0.5);
+      const height = 140 * report.recordCount / peak;
+      const top = 70 - report.averageScore * 35;
+      const title = `${report.key} \xB7 ${this.text("moodAverage")} ${report.averageScore} \xB7 ${this.text("insightsFrequency")} ${report.recordCount}`;
+      const bar = bars.createSvg("rect", { attr: { x: center - width / 2, y: 140 - height, width, height, rx: 2 } });
+      bar.createSvg("title").textContent = title;
+      line += `${reports[index - 1]?.recordCount ? "L" : "M"}${center} ${top} `;
+      const dot = dots.createSvg("circle", { attr: { cx: center, cy: top, r: this.period === "week" ? 2 : 3 } });
+      dot.createSvg("title").textContent = title;
+    }
+    path.setAttribute("d", line);
+  }
+  paint(model) {
+    const { host, filter } = this;
+    host.empty();
+    for (const { score } of MOOD_LEVELS) host.style.setProperty(`--insight-mood-${score}`, getMoodColor(score));
+    host.dataset.currentPanel = this.panel;
+    const row = host.createDiv({ cls: "dayline-insights-heading" });
+    const select = row.createEl("select", { cls: "dayline-insights-year", attr: { "aria-label": this.text("year") } });
+    for (const year of model.years) select.createEl("option", { text: String(year), attr: { value: year } });
+    select.value = String(model.year);
+    const filtered = filter.query?.trim() || filter.from || filter.to || filter.sourceId || filter.moodScore !== void 0 || filter.moodLabel || filter.favoriteOnly || filter.media && filter.media !== "all" || filter.location || filter.tag;
+    row.createSpan({ cls: "dayline-insights-scope", text: this.text(filtered ? "insightsFiltered" : "insightsAll") });
+    const panels = host.createDiv({ cls: "dayline-insights-panels" });
+    for (const [panel, key] of PANELS) {
+      panels.createEl("button", { text: this.text(key), attr: { type: "button", "data-panel": panel, "aria-pressed": String(panel === this.panel) } });
+    }
+    const stats = host.createDiv({ cls: "dayline-insights-stats" });
+    const metrics = [
+      ["insightsDays", model.summary.recordedDays],
+      ["insightsEntries", model.summary.entries],
+      ["favorite", model.summary.favoriteCount],
+      ["currentStreak", model.stats.currentStreak],
+      ["longestStreak", model.stats.longestStreak]
+    ];
+    for (const [key, count] of metrics) {
+      const item = stats.createDiv();
+      item.createEl("strong", { text: String(count) });
+      item.createSpan({ text: this.text(key) });
+    }
+    if (!model.summary.entries) host.createDiv({ cls: "dayline-insights-empty", text: this.text("insightsEmpty") });
+    const grid = host.createDiv({ cls: "dayline-insights-content" });
+    grid.createDiv({ cls: "dayline-insights-trend" });
+    this.renderTrend(model);
+    this.renderDistribution(model, grid.createDiv({ cls: "dayline-insights-distribution" }));
+    grid.createDiv({ cls: "dayline-insights-calendar" });
+    this.renderCalendar(model);
+    this.renderLabels(model, grid.createDiv({ cls: "dayline-insights-labels" }));
+  }
+};
+
+// src/journal-insights-page.ts
+init_i18n();
+var JOURNAL_INSIGHTS_VIEW = "journal-insights-view";
+var JournalInsightsPage = class extends import_obsidian3.ItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    __publicField(this, "plugin");
+    __publicField(this, "panel", null);
+    __publicField(this, "unsubscribe", null);
+    __publicField(this, "filter", {});
+    __publicField(this, "closed", false);
+    this.plugin = plugin;
+  }
+  getViewType() {
+    return JOURNAL_INSIGHTS_VIEW;
+  }
+  getDisplayText() {
+    return t(this.plugin.settings, "journalInsights");
+  }
+  getIcon() {
+    return "chart-line";
+  }
+  setFilter(filter = {}) {
+    this.filter = { ...filter };
+    if (!this.closed) this.render();
+  }
+  async onOpen() {
+    this.closed = false;
+    this.containerEl.addClass("dayline-journal-insights-page");
+    this.contentEl.empty();
+    this.contentEl.addClass("dayline-journal-insights-page-content");
+    const host = this.contentEl.createDiv({ cls: "dayline-journal-insights dayline-journal-insights-page-panel is-standalone" });
+    this.panel = new JournalInsightsView(
+      host,
+      this.plugin,
+      (filter) => this.openFilteredTimeline(filter),
+      (entry) => this.openEntry(entry)
+    );
+    this.unsubscribe = this.plugin.journalIndex.subscribe(() => this.render());
+    this.render();
+    startJournalIndexLoad(
+      () => this.plugin.ensureJournalIndexReady(),
+      () => this.render(),
+      (error) => {
+        if (this.closed) return;
+        const message = error instanceof Error ? error.message : String(error);
+        this.contentEl.empty();
+        this.contentEl.createDiv({
+          cls: "journal-index-loading journal-index-load-error",
+          text: t(this.plugin.settings, "journalIndexLoadFailed", { error: message })
+        });
+      }
+    );
+  }
+  async onClose() {
+    this.closed = true;
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.panel?.destroy();
+    this.panel = null;
+    this.contentEl.removeClass("dayline-journal-insights-page-content");
+    this.containerEl.removeClass("dayline-journal-insights-page");
+  }
+  render() {
+    if (this.closed || !this.panel) return;
+    if (!this.plugin.journalIndex.isReady) {
+      this.panel.hide();
+      if (!this.contentEl.querySelector(".journal-index-loading")) {
+        this.contentEl.createDiv({ cls: "journal-index-loading", text: t(this.plugin.settings, "journalIndexLoading") });
+      }
+      return;
+    }
+    this.contentEl.querySelector(".journal-index-loading")?.remove();
+    const entries = this.plugin.journalIndex.filter(this.filter);
+    this.panel.update(entries, this.filter);
+  }
+  openEntry(entry) {
+    void this.plugin.openJournalPath(entry.path);
+  }
+  openFilteredTimeline(filter) {
+    void this.plugin.openTimelineWithFilter(filter);
+  }
+};
+
+// src/on-this-day.ts
+var import_obsidian4 = require("obsidian");
 init_date_utils();
 
 // src/on-this-day-entry.ts
@@ -34104,7 +34170,7 @@ var OnThisDayModal = class {
       attr: { type: "button", "aria-label": localize(lang, "otd_prevDay"), title: localize(lang, "otd_prevDay") }
     });
     this.prevDayBtn = prevDayBtn;
-    (0, import_obsidian3.setIcon)(prevDayBtn, "chevron-left");
+    (0, import_obsidian4.setIcon)(prevDayBtn, "chevron-left");
     prevDayBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       void this._navigateDate(-1);
@@ -34129,7 +34195,7 @@ var OnThisDayModal = class {
       attr: { type: "button", "aria-label": localize(lang, "otd_nextDay"), title: localize(lang, "otd_nextDay") }
     });
     this.nextDayBtn = nextDayBtn;
-    (0, import_obsidian3.setIcon)(nextDayBtn, "chevron-right");
+    (0, import_obsidian4.setIcon)(nextDayBtn, "chevron-right");
     nextDayBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       void this._navigateDate(1);
@@ -34139,7 +34205,7 @@ var OnThisDayModal = class {
       attr: { type: "button", "aria-label": localize(lang, "otd_close"), title: localize(lang, "otd_close") }
     });
     this.closeBtn = closeBtn;
-    (0, import_obsidian3.setIcon)(closeBtn, "x");
+    (0, import_obsidian4.setIcon)(closeBtn, "x");
     closeBtn.addEventListener("click", () => this.close());
     this.bodyEl = panel.createDiv({ cls: "cal-otd-grid" });
     if (this.entries.length === 0) {
@@ -34215,7 +34281,7 @@ var OnThisDayModal = class {
     const state = this.bodyEl.createDiv({ cls: "cal-otd-empty-state" });
     if (icon) {
       const iconEl = state.createDiv({ cls: "cal-otd-empty-icon", attr: { "aria-hidden": "true" } });
-      (0, import_obsidian3.setIcon)(iconEl, icon);
+      (0, import_obsidian4.setIcon)(iconEl, icon);
     }
     state.createDiv({ cls: "cal-otd-empty-title", text: message });
     if (detail) state.createDiv({ cls: "cal-otd-empty-detail", text: detail });
@@ -34370,9 +34436,9 @@ var OnThisDayModal = class {
       const openNote = () => {
         this.close();
         const file = entry.path && this.app.vault.getAbstractFileByPath(entry.path);
-        Promise.resolve().then(() => file instanceof import_obsidian3.TFile ? this.plugin.openJournalFile(file) : this.app.workspace.openLinkText(entry.dateStr, this.plugin.settings.dailyFolder, false)).catch((error) => {
+        Promise.resolve().then(() => file instanceof import_obsidian4.TFile ? this.plugin.openJournalFile(file) : this.app.workspace.openLinkText(entry.dateStr, this.plugin.settings.dailyFolder, false)).catch((error) => {
           console.warn("[Dayline] Open On This Day note failed:", error?.message || error);
-          new import_obsidian3.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+          new import_obsidian4.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
         });
       };
       card.addEventListener("click", openNote);
@@ -34415,7 +34481,7 @@ var OnThisDayModal = class {
 };
 
 // src/settings-tab.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 init_i18n();
 init_geolocation();
 
@@ -34801,7 +34867,7 @@ function isCurrentCalendarMonth(displayMonth, todayStr) {
 }
 
 // src/journal-source-settings.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 init_date_utils();
 init_i18n();
 init_daily_note();
@@ -34916,7 +34982,7 @@ var JournalSourceSettingsEditor = class {
       cls: "dayline-source-icon clickable-icon",
       attr: { type: "button", "aria-label": this.label(key), title: this.label(key) }
     });
-    (0, import_obsidian4.setIcon)(button, icon);
+    (0, import_obsidian5.setIcon)(button, icon);
     button.addEventListener("click", () => {
       if (!this.busy) callback();
     });
@@ -35060,7 +35126,7 @@ var JournalSourceSettingsEditor = class {
       if (!this.sources.length) list.createEl("p", { cls: "setting-item-description", text: this.label("sourceNoAdditional") });
     }
     this.addButton = list.createEl("button", { attr: { type: "button" }, cls: "dayline-source-add" });
-    (0, import_obsidian4.setIcon)(this.addButton.createSpan(), "plus");
+    (0, import_obsidian5.setIcon)(this.addButton.createSpan(), "plus");
     this.addButton.createSpan({ text: this.label("sourceAdd") });
     this.addButton.addEventListener("click", () => {
       const ids = new Set(this.sources.map((source, index) => source.id || `source-${index + 1}`));
@@ -35748,10 +35814,10 @@ async function restoreMoodMetadataBackup(plugin, confirm) {
     await plugin.moodStore.restoreBackup();
     await plugin.journalIndex.refresh(plugin.settings);
     plugin.refreshJournalViews();
-    new import_obsidian5.Notice(t(plugin.settings, "metadataRestored"));
+    new import_obsidian6.Notice(t(plugin.settings, "metadataRestored"));
     return true;
   } catch (error) {
-    new import_obsidian5.Notice(t(plugin.settings, "metadataRestoreFailed", { error: error?.message || error }));
+    new import_obsidian6.Notice(t(plugin.settings, "metadataRestoreFailed", { error: error?.message || error }));
     return false;
   }
 }
@@ -35771,7 +35837,7 @@ function shouldShowExifGeocoding(settings) {
   return settings.showExif === true;
 }
 function addExifPersistMetadataSetting(containerEl, plugin, saveSettings = () => plugin.saveSettings()) {
-  new import_obsidian5.Setting(containerEl).setName(t(plugin.settings, "s_exifPersist")).setDesc(t(plugin.settings, "s_exifPersistDesc")).addToggle((toggle) => toggle.setValue(plugin.settings.exifPersistMetadata === true).onChange(async (value) => {
+  new import_obsidian6.Setting(containerEl).setName(t(plugin.settings, "s_exifPersist")).setDesc(t(plugin.settings, "s_exifPersistDesc")).addToggle((toggle) => toggle.setValue(plugin.settings.exifPersistMetadata === true).onChange(async (value) => {
     plugin.settings.exifPersistMetadata = value === true;
     await saveSettings();
   }));
@@ -35813,7 +35879,7 @@ function restoreSettingsScroll(host, scrollTop, options = {}) {
   };
   nextFrame(retry);
 }
-var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
+var DaylineSettingsTab = class extends import_obsidian6.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -35828,14 +35894,14 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
     } catch (error) {
       const message = error?.message || String(error);
       console.warn("[Dayline] Settings save failed:", message);
-      new import_obsidian5.Notice(t(this.plugin.settings, "settingsSaveFailed", { error: message }));
+      new import_obsidian6.Notice(t(this.plugin.settings, "settingsSaveFailed", { error: message }));
       return false;
     }
   }
   _notifyViewRefreshFailure(error) {
     const message = error?.message || String(error);
     console.warn("[Dayline] Settings view refresh failed:", message);
-    new import_obsidian5.Notice(t(this.plugin.settings, "viewRefreshFailed", { error: message }));
+    new import_obsidian6.Notice(t(this.plugin.settings, "viewRefreshFailed", { error: message }));
   }
   _refreshCalendarView() {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -35923,7 +35989,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
     this._pendingFieldFlushes.add(flush);
   }
   _addValidatedTextField(containerEl, { name, description, placeholder, field, initialValue, parse, localizeError, apply }) {
-    const setting = new import_obsidian5.Setting(containerEl).setName(name).setDesc(description);
+    const setting = new import_obsidian6.Setting(containerEl).setName(name).setDesc(description);
     setting.addText((text) => {
       text.setPlaceholder(placeholder);
       text.setValue(String(initialValue));
@@ -35947,7 +36013,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
     } catch (error) {
       const message = error?.message || String(error);
       console.warn("[Dayline] Mood metadata path change failed:", message);
-      new import_obsidian5.Notice(t(this.plugin.settings, "moodMetadataPathFailed"));
+      new import_obsidian6.Notice(t(this.plugin.settings, "moodMetadataPathFailed"));
     }
   }
   /**
@@ -35958,7 +36024,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
   async _fillHeicThumbCache(setting, button) {
     const plugin = this.plugin;
     if (!plugin.heicThumbStore?.enabled) {
-      new import_obsidian5.Notice(t(plugin.settings, "heicThumbCacheGenerateDisabled"));
+      new import_obsidian6.Notice(t(plugin.settings, "heicThumbCacheGenerateDisabled"));
       return;
     }
     if (typeof plugin.fillHeicThumbCache !== "function") return;
@@ -35969,9 +36035,9 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
         setting?.setDesc?.(t(plugin.settings, "heicThumbCacheGenerateProgress", { done, total }));
       });
       if (result?.skipped) {
-        new import_obsidian5.Notice(t(plugin.settings, "heicThumbCacheGenerateBusy"));
+        new import_obsidian6.Notice(t(plugin.settings, "heicThumbCacheGenerateBusy"));
       } else {
-        new import_obsidian5.Notice(t(plugin.settings, "heicThumbCacheGenerateDone", { count: result?.converted ?? 0 }));
+        new import_obsidian6.Notice(t(plugin.settings, "heicThumbCacheGenerateDone", { count: result?.converted ?? 0 }));
       }
     } finally {
       button?.setDisabled?.(false);
@@ -35987,19 +36053,19 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
       const coords = await requestCurrentCoordinates();
       const { clearedLocationName } = applyDeviceLocation(settings, coords);
       if (!await this._saveSettings()) return;
-      new import_obsidian5.Notice(t(settings, clearedLocationName ? "locationUpdatedNameCleared" : "locationUpdated"));
+      new import_obsidian6.Notice(t(settings, clearedLocationName ? "locationUpdatedNameCleared" : "locationUpdated"));
       this.display();
       await this._refreshViews();
     } catch (error) {
       console.debug("[Dayline] Geolocation failed:", error?.message || error);
-      new import_obsidian5.Notice(t(settings, geolocationFailureKey(error)));
+      new import_obsidian6.Notice(t(settings, geolocationFailureKey(error)));
     } finally {
       button?.setDisabled?.(false);
       button?.setButtonText?.(t(this.plugin.settings, "locateButton"));
     }
   }
   _addSection(containerEl, id) {
-    const setting = new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, SETTINGS_SECTION_LABEL_KEYS[id])).setHeading();
+    const setting = new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, SETTINGS_SECTION_LABEL_KEYS[id])).setHeading();
     setting.settingEl.dataset.daylineSettingsSection = id;
     return setting;
   }
@@ -36010,14 +36076,14 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
   async _checkForPluginUpdate() {
     const result = await checkForUpdate(this.plugin.manifest.version, PLUGIN_ID2);
     if (result.status === "update") {
-      new import_obsidian5.Notice(t(this.plugin.settings, "supportUpdateAvailable", { version: result.version }));
+      new import_obsidian6.Notice(t(this.plugin.settings, "supportUpdateAvailable", { version: result.version }));
       return;
     }
     if (result.status === "current") {
-      new import_obsidian5.Notice(t(this.plugin.settings, "supportUpToDate", { version: this.plugin.manifest.version }));
+      new import_obsidian6.Notice(t(this.plugin.settings, "supportUpToDate", { version: this.plugin.manifest.version }));
       return;
     }
-    new import_obsidian5.Notice(result.error === "timed out" ? t(this.plugin.settings, "supportUpdateTimeout") : t(this.plugin.settings, "supportUpdateFailed", { error: result.error || "" }));
+    new import_obsidian6.Notice(result.error === "timed out" ? t(this.plugin.settings, "supportUpdateTimeout") : t(this.plugin.settings, "supportUpdateFailed", { error: result.error || "" }));
   }
   _addActionRow(setting, id) {
     setting.settingEl.addClass("dayline-settings-action-row");
@@ -36041,7 +36107,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
       attr: { type: "button", "aria-controls": ADVANCED_BODY_ID }
     });
     const toggleLabel = toggle.createSpan({ cls: "dayline-settings-advanced-toggle-label" });
-    (0, import_obsidian5.setIcon)(toggle.createSpan({ cls: "dayline-settings-advanced-toggle-icon" }), "chevron-down");
+    (0, import_obsidian6.setIcon)(toggle.createSpan({ cls: "dayline-settings-advanced-toggle-icon" }), "chevron-down");
     const setOpen = (open) => {
       this._advancedOpen = open;
       body.hidden = !open;
@@ -36080,7 +36146,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
     const _s = createSettingsLocalizer(this.plugin.settings);
     renderSettingsBrand(containerEl, { markSvg: dayline_logo_default, wordmarkSvg: dayline_wordmark_compact_default });
     this._addSection(containerEl, "general");
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "language")).setDesc(t(this.plugin.settings, "languageDesc")).addDropdown((dd) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "language")).setDesc(t(this.plugin.settings, "languageDesc")).addDropdown((dd) => {
       fillDisplayLanguageDropdown(dd, this.plugin.settings);
       return dd.setValue(this.plugin.settings.displayLanguage).onChange(async (value) => {
         this.plugin.settings.displayLanguage = value;
@@ -36091,16 +36157,16 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
         this.plugin.refreshJournalViews();
       });
     });
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "weekStart")).setDesc(t(this.plugin.settings, "weekStartDesc")).addDropdown((dd) => dd.addOption("system", t(this.plugin.settings, "weekStartSystem")).addOption("monday", t(this.plugin.settings, "weekStartMonday")).addOption("sunday", t(this.plugin.settings, "weekStartSunday")).setValue(this.plugin.settings.weekStart || "system").onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "weekStart")).setDesc(t(this.plugin.settings, "weekStartDesc")).addDropdown((dd) => dd.addOption("system", t(this.plugin.settings, "weekStartSystem")).addOption("monday", t(this.plugin.settings, "weekStartMonday")).addOption("sunday", t(this.plugin.settings, "weekStartSunday")).setValue(this.plugin.settings.weekStart || "system").onChange(async (value) => {
       this.plugin.settings.weekStart = value;
       if (!await this._saveSettings()) return;
       this._refreshCalendarView();
     }));
-    this._addActionRow(new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "onboardingAriaLabel")).setDesc(t(this.plugin.settings, "onboardingReplayDesc")), "onboardingReplay").addButton((button) => button.setButtonText(t(this.plugin.settings, "onboardingReplay")).onClick(() => {
+    this._addActionRow(new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "onboardingAriaLabel")).setDesc(t(this.plugin.settings, "onboardingReplayDesc")), "onboardingReplay").addButton((button) => button.setButtonText(t(this.plugin.settings, "onboardingReplay")).onClick(() => {
       void this.plugin.startOnboardingTour({ replay: true });
     }));
     this._addSection(containerEl, "calendar-journal");
-    const sourcesSetting = new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "journalSources"));
+    const sourcesSetting = new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "journalSources"));
     sourcesSetting.settingEl.addClass("dayline-source-setting");
     this.sourceEditor ?? (this.sourceEditor = new JournalSourceSettingsEditor(this.plugin, {
       chooseFolder: (onSubmit) => new FolderSuggestModal(this.app, onSubmit).open(),
@@ -36108,67 +36174,67 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
       refreshCalendar: () => this._refreshViews({ resetSource: true, throwOnError: true })
     }));
     this.sourceEditor.mount(sourcesSetting.settingEl);
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineMoodTrend")).setDesc(t(this.plugin.settings, "showTimelineMoodTrendDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineMoodTrend(this.plugin.settings)).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineMoodTrend")).setDesc(t(this.plugin.settings, "showTimelineMoodTrendDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineMoodTrend(this.plugin.settings)).onChange(async (value) => {
       this.plugin.settings.showTimelineMoodTrend = value;
       if (!await this._saveSettings()) return;
       this.plugin.refreshJournalViews();
     }));
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineTitles")).setDesc(t(this.plugin.settings, "showTimelineTitlesDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineTitles(this.plugin.settings)).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showTimelineTitles")).setDesc(t(this.plugin.settings, "showTimelineTitlesDesc")).addToggle((toggle) => toggle.setValue(shouldShowTimelineTitles(this.plugin.settings)).onChange(async (value) => {
       this.plugin.settings.showTimelineTitles = value;
       if (!await this._saveSettings()) return;
       this.plugin.refreshJournalViews();
     }));
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarMood")).setDesc(t(this.plugin.settings, "showCalendarMoodDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarMood !== false).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarMood")).setDesc(t(this.plugin.settings, "showCalendarMoodDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarMood !== false).onChange(async (value) => {
       this.plugin.settings.showCalendarMood = value;
       if (!await this._saveSettings()) return;
       this.display();
       await this._refreshViews();
     }));
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWrittenMarker")).setDesc(t(this.plugin.settings, "showCalendarWrittenMarkerDesc")).addToggle((toggle) => toggle.setValue(shouldShowCalendarWrittenMarker(this.plugin.settings)).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWrittenMarker")).setDesc(t(this.plugin.settings, "showCalendarWrittenMarkerDesc")).addToggle((toggle) => toggle.setValue(shouldShowCalendarWrittenMarker(this.plugin.settings)).onChange(async (value) => {
       this.plugin.settings.showCalendarWrittenMarker = value;
       if (!await this._saveSettings()) return;
       await this._refreshViews();
     }));
     if (shouldShowCalendarMoodStyle(this.plugin.settings)) {
-      new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "calendarMoodMarker")).setDesc(t(this.plugin.settings, "calendarMoodMarkerDesc")).addDropdown((dd) => dd.addOption("dot", t(this.plugin.settings, "calendarMoodMarkerDot")).addOption("bar", t(this.plugin.settings, "calendarMoodMarkerBar")).setValue(calendarMoodMarker(this.plugin.settings)).onChange(async (value) => {
+      new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "calendarMoodMarker")).setDesc(t(this.plugin.settings, "calendarMoodMarkerDesc")).addDropdown((dd) => dd.addOption("dot", t(this.plugin.settings, "calendarMoodMarkerDot")).addOption("bar", t(this.plugin.settings, "calendarMoodMarkerBar")).setValue(calendarMoodMarker(this.plugin.settings)).onChange(async (value) => {
         this.plugin.settings.calendarMoodMarker = value === "bar" ? "bar" : "dot";
         if (!await this._saveSettings()) return;
         await this._refreshViews();
       }));
     }
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarEntryCount")).setDesc(t(this.plugin.settings, "showCalendarEntryCountDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarEntryCount !== false).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarEntryCount")).setDesc(t(this.plugin.settings, "showCalendarEntryCountDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarEntryCount !== false).onChange(async (value) => {
       this.plugin.settings.showCalendarEntryCount = value;
       if (!await this._saveSettings()) return;
       await this._refreshViews();
     }));
     if (shouldShowCalendarWeatherOptions(this.plugin.settings)) {
-      new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherCard")).setDesc(t(this.plugin.settings, "showCalendarWeatherCardDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherCard !== false).onChange(async (value) => {
+      new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherCard")).setDesc(t(this.plugin.settings, "showCalendarWeatherCardDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherCard !== false).onChange(async (value) => {
         this.plugin.settings.showCalendarWeatherCard = value;
         if (!await this._saveSettings()) return;
         this.display();
         await this._refreshViews();
       }));
       if (shouldShowWeatherLocationOption(this.plugin.settings)) {
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherLocation")).setDesc(t(this.plugin.settings, "showCalendarWeatherLocationDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherLocation === true).onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherLocation")).setDesc(t(this.plugin.settings, "showCalendarWeatherLocationDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherLocation === true).onChange(async (value) => {
           this.plugin.settings.showCalendarWeatherLocation = value;
           if (!await this._saveSettings()) return;
           await this._refreshViews();
         }));
       }
-      new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherBadge")).setDesc(t(this.plugin.settings, "showCalendarWeatherBadgeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherBadge !== false).onChange(async (value) => {
+      new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "showCalendarWeatherBadge")).setDesc(t(this.plugin.settings, "showCalendarWeatherBadgeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showCalendarWeatherBadge !== false).onChange(async (value) => {
         this.plugin.settings.showCalendarWeatherBadge = value;
         if (!await this._saveSettings()) return;
         await this._refreshViews();
       }));
     }
     this._addSection(containerEl, "mood");
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "mirrorMood")).setDesc(t(this.plugin.settings, "mirrorMoodDesc")).addToggle((toggle) => toggle.setValue(Boolean(this.plugin.settings.mirrorMoodToFrontmatter)).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "mirrorMood")).setDesc(t(this.plugin.settings, "mirrorMoodDesc")).addToggle((toggle) => toggle.setValue(Boolean(this.plugin.settings.mirrorMoodToFrontmatter)).onChange(async (value) => {
       this.plugin.settings.mirrorMoodToFrontmatter = value;
       await this._saveSettings();
     }));
     const storedReminderHour = Number(this.plugin.settings.reminderHour ?? 21);
     const reminderHour = Number.isInteger(storedReminderHour) && storedReminderHour >= 0 && storedReminderHour <= 23 ? storedReminderHour : 21;
-    new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "reminder")).setDesc(t(this.plugin.settings, "reminderDesc")).addDropdown((dd) => {
+    new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "reminder")).setDesc(t(this.plugin.settings, "reminderDesc")).addDropdown((dd) => {
       for (let hour = 0; hour < 24; hour++) {
         dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
       }
@@ -36185,10 +36251,10 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
     }));
     const orphanCount = Object.keys(this.plugin.moodStore?.getOrphans?.() || {}).length;
     if (orphanCount > 0) {
-      new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "moodRecoveryTitle")).setDesc(t(this.plugin.settings, "moodRecoveryDescription")).addButton((button) => button.setButtonText(t(this.plugin.settings, "moodRecoveryCommand")).onClick(() => this.plugin.openMoodRecovery()));
+      new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "moodRecoveryTitle")).setDesc(t(this.plugin.settings, "moodRecoveryDescription")).addButton((button) => button.setButtonText(t(this.plugin.settings, "moodRecoveryCommand")).onClick(() => this.plugin.openMoodRecovery()));
     }
     this._addSection(containerEl, "weather");
-    new import_obsidian5.Setting(containerEl).setName(_s("s_weatherEnable")).setDesc(_s("s_weatherEnableDesc")).addToggle(
+    new import_obsidian6.Setting(containerEl).setName(_s("s_weatherEnable")).setDesc(_s("s_weatherEnableDesc")).addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.weatherEnabled).onChange(async (value) => {
         this.plugin.settings.weatherEnabled = value;
         if (!await this._saveSettings()) return;
@@ -36218,25 +36284,25 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
         apply: () => this._refreshViews()
       });
       if (shouldShowUseCurrentLocationButton(this.plugin.capabilities)) {
-        new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "useCurrentLocation")).setDesc(t(this.plugin.settings, "useCurrentLocationDesc")).addButton((button) => button.setButtonText(t(this.plugin.settings, "locateButton")).onClick(async () => {
+        new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "useCurrentLocation")).setDesc(t(this.plugin.settings, "useCurrentLocationDesc")).addButton((button) => button.setButtonText(t(this.plugin.settings, "locateButton")).onClick(async () => {
           await this._fillWeatherCoordinatesFromDevice(button);
         }));
       }
-      new import_obsidian5.Setting(containerEl).setName(_s("s_locationName")).setDesc(_s("s_locationNameDesc")).addText(
+      new import_obsidian6.Setting(containerEl).setName(_s("s_locationName")).setDesc(_s("s_locationNameDesc")).addText(
         (text) => text.setPlaceholder(_s("s_locationName")).setValue(String(this.plugin.settings.weatherLocationName)).onChange(async (value) => {
           this.plugin.settings.weatherLocationName = value.trim();
           if (!await this._saveSettings()) return;
           await this._refreshViews();
         })
       );
-      new import_obsidian5.Setting(containerEl).setName(_s("s_tempUnits")).setDesc(_s("s_tempUnitsDesc")).addDropdown(
+      new import_obsidian6.Setting(containerEl).setName(_s("s_tempUnits")).setDesc(_s("s_tempUnitsDesc")).addDropdown(
         (dd) => dd.addOption("metric", _s("s_celsius")).addOption("imperial", _s("s_fahrenheit")).setValue(this.plugin.settings.weatherUnits).onChange(async (value) => {
           this.plugin.settings.weatherUnits = value;
           if (!await this._saveSettings()) return;
           await this._refreshViews();
         })
       );
-      const weatherFieldsSetting = new import_obsidian5.Setting(containerEl).setName(t(this.plugin.settings, "weatherExtraFields")).setDesc(t(this.plugin.settings, "weatherExtraFieldsDesc"));
+      const weatherFieldsSetting = new import_obsidian6.Setting(containerEl).setName(t(this.plugin.settings, "weatherExtraFields")).setDesc(t(this.plugin.settings, "weatherExtraFieldsDesc"));
       weatherFieldsSetting.settingEl.addClass("dayline-weather-fields-setting");
       {
         const control = weatherFieldsSetting.controlEl.createDiv({ cls: "dayline-weather-field-options" });
@@ -36267,7 +36333,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
           });
         }
       }
-      new import_obsidian5.Setting(containerEl).setName(_s("s_autoFetch")).setDesc(_s("s_autoFetchDesc")).addToggle(
+      new import_obsidian6.Setting(containerEl).setName(_s("s_autoFetch")).setDesc(_s("s_autoFetchDesc")).addToggle(
         (toggle) => toggle.setValue(this.plugin.settings.weatherAutoFetch).onChange(async (value) => {
           this.plugin.settings.weatherAutoFetch = value;
           await this._saveSettings();
@@ -36275,19 +36341,19 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
       );
     }
     this._addSection(containerEl, "media-privacy");
-    new import_obsidian5.Setting(containerEl).setName(_s("s_exifEnable")).setDesc(_s("s_exifEnableDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showExif).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(_s("s_exifEnable")).setDesc(_s("s_exifEnableDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.showExif).onChange(async (value) => {
       this.plugin.settings.showExif = value;
       if (!await this._saveSettings()) return;
       this.display();
     }));
     addExifPersistMetadataSetting(containerEl, this.plugin, () => this._saveSettings());
     if (shouldShowExifGeocoding(this.plugin.settings)) {
-      new import_obsidian5.Setting(containerEl).setName(_s("s_exifGeocode")).setDesc(_s("s_exifGeocodeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.exifReverseGeocode).onChange(async (value) => {
+      new import_obsidian6.Setting(containerEl).setName(_s("s_exifGeocode")).setDesc(_s("s_exifGeocodeDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.exifReverseGeocode).onChange(async (value) => {
         this.plugin.settings.exifReverseGeocode = value;
         await this._saveSettings();
       }));
     }
-    new import_obsidian5.Setting(containerEl).setName(_s("s_previewCache")).setDesc(_s("s_previewCacheDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.imagePreviewCache !== false).onChange(async (value) => {
+    new import_obsidian6.Setting(containerEl).setName(_s("s_previewCache")).setDesc(_s("s_previewCacheDesc")).addToggle((toggle) => toggle.setValue(this.plugin.settings.imagePreviewCache !== false).onChange(async (value) => {
       this.plugin.settings.imagePreviewCache = value;
       if (!await this._saveSettings()) return;
       void this._refreshViews();
@@ -36296,7 +36362,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
       }
     }));
     this._addSection(containerEl, "on-this-day");
-    new import_obsidian5.Setting(containerEl).setName(_s("s_otdEntry")).setDesc(_s("s_otdEntryDesc")).addDropdown(
+    new import_obsidian6.Setting(containerEl).setName(_s("s_otdEntry")).setDesc(_s("s_otdEntryDesc")).addDropdown(
       (dropdown) => dropdown.addOptions({
         off: _s("s_otdEntryOff"),
         merged: _s("s_otdEntryMerged"),
@@ -36311,7 +36377,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
       })
     );
     if (shouldShowOnThisDayExcerptSettings(this.plugin.settings)) {
-      new import_obsidian5.Setting(containerEl).setName(_s("s_otdExcerptMode")).setDesc(_s("s_otdExcerptModeDesc")).addDropdown((dropdown) => dropdown.addOptions({
+      new import_obsidian6.Setting(containerEl).setName(_s("s_otdExcerptMode")).setDesc(_s("s_otdExcerptModeDesc")).addDropdown((dropdown) => dropdown.addOptions({
         auto: _s("s_otdExcerptAuto"),
         frontmatter: _s("s_otdExcerptFrontmatter"),
         template: _s("s_otdExcerptTemplate"),
@@ -36324,14 +36390,14 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
         this.display();
       }));
       if (this.plugin.settings.onThisDayExcerptMode === "frontmatter") {
-        new import_obsidian5.Setting(containerEl).setName(_s("s_otdExcerptKey")).setDesc(_s("s_otdExcerptKeyDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptKey || "excerpt").onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(_s("s_otdExcerptKey")).setDesc(_s("s_otdExcerptKeyDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptKey || "excerpt").onChange(async (value) => {
           this.plugin.settings.onThisDayExcerptKey = value;
           if (!await this._saveSettings()) return;
           this.app.workspace.getLeavesOfType(VIEW_TYPE)[0]?.view?._otdProvider?.invalidate();
         }));
       }
       if (this.plugin.settings.onThisDayExcerptMode === "template") {
-        new import_obsidian5.Setting(containerEl).setName(_s("s_otdTemplate")).setDesc(_s("s_otdTemplateDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptTemplate || "{body}").onChange(async (value) => {
+        new import_obsidian6.Setting(containerEl).setName(_s("s_otdTemplate")).setDesc(_s("s_otdTemplateDesc")).addText((text) => text.setValue(this.plugin.settings.onThisDayExcerptTemplate || "{body}").onChange(async (value) => {
           this.plugin.settings.onThisDayExcerptTemplate = value;
           if (!await this._saveSettings()) return;
           this.app.workspace.getLeavesOfType(VIEW_TYPE)[0]?.view?._otdProvider?.invalidate();
@@ -36340,24 +36406,24 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
     }
     const advancedEl = this._addAdvancedSection(containerEl);
     this._addAdvancedGroup(advancedEl, "calendar-journal", (groupEl) => {
-      new import_obsidian5.Setting(groupEl).setName(_s("s_thumbnailFilter")).setDesc(_s("s_thumbnailFilterDesc")).addDropdown((dd) => dd.addOption("all", _s("s_thumbnailAll")).addOption("date-prefixed", _s("s_thumbnailDate")).setValue(this.plugin.settings.thumbnailFilter).onChange(async (value) => {
+      new import_obsidian6.Setting(groupEl).setName(_s("s_thumbnailFilter")).setDesc(_s("s_thumbnailFilterDesc")).addDropdown((dd) => dd.addOption("all", _s("s_thumbnailAll")).addOption("date-prefixed", _s("s_thumbnailDate")).setValue(this.plugin.settings.thumbnailFilter).onChange(async (value) => {
         this.plugin.settings.thumbnailFilter = value;
         if (!await this._saveSettings()) return;
         this._refreshCalendarView();
       }));
-      this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "journalTools")).setDesc(t(this.plugin.settings, "journalToolsDesc")), "journalTools").addButton((button) => button.setButtonText(t(this.plugin.settings, "openTimeline")).onClick(() => this.plugin.activateTimeline())).addButton((button) => button.setButtonText(t(this.plugin.settings, "detectImports")).onClick(async () => {
+      this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "journalTools")).setDesc(t(this.plugin.settings, "journalToolsDesc")), "journalTools").addButton((button) => button.setButtonText(t(this.plugin.settings, "openTimeline")).onClick(() => this.plugin.activateTimeline())).addButton((button) => button.setButtonText(t(this.plugin.settings, "detectImports")).onClick(async () => {
         const result = await this.plugin.journalIndex.detectSources(this.plugin.settings);
-        new import_obsidian5.Notice(t(this.plugin.settings, "detectImportsResult", result));
+        new import_obsidian6.Notice(t(this.plugin.settings, "detectImportsResult", result));
       }));
     });
     if (shouldShowWeatherSettings(this.plugin.settings)) {
       this._addAdvancedGroup(advancedEl, "weather", (groupEl) => {
-        new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "weatherTimezone")).setDesc(t(this.plugin.settings, "weatherTimezoneDesc")).addText((text) => text.setPlaceholder(t(this.plugin.settings, "timezonePlaceholder")).setValue(String(this.plugin.settings.weatherTimezone || "auto")).onChange(async (value) => {
+        new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "weatherTimezone")).setDesc(t(this.plugin.settings, "weatherTimezoneDesc")).addText((text) => text.setPlaceholder(t(this.plugin.settings, "timezonePlaceholder")).setValue(String(this.plugin.settings.weatherTimezone || "auto")).onChange(async (value) => {
           this.plugin.settings.weatherTimezone = value.trim() || "auto";
           if (!await this._saveSettings()) return;
           await this._refreshViews();
         }));
-        new import_obsidian5.Setting(groupEl).setName(_s("s_cacheTtl")).setDesc(_s("s_cacheTtlDesc")).addText(
+        new import_obsidian6.Setting(groupEl).setName(_s("s_cacheTtl")).setDesc(_s("s_cacheTtlDesc")).addText(
           (text) => text.setPlaceholder("2").setValue(String(this.plugin.settings.weatherTtlHours)).onChange(async (value) => {
             const n = parseInt(value, 10);
             this.plugin.settings.weatherTtlHours = isNaN(n) || n < 1 ? 2 : n;
@@ -36365,7 +36431,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
             await this._refreshViews();
           })
         );
-        new import_obsidian5.Setting(groupEl).setName(_s("s_backfill")).setDesc(_s("s_backfillDesc")).addButton((btn) => btn.setButtonText(_s("s_backfillBtn")).onClick(async () => {
+        new import_obsidian6.Setting(groupEl).setName(_s("s_backfill")).setDesc(_s("s_backfillDesc")).addButton((btn) => btn.setButtonText(_s("s_backfillBtn")).onClick(async () => {
           const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
           if (leaf?.view) leaf.view.startWeatherBackfill();
         }));
@@ -36387,7 +36453,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
       });
       heicPathSetting.controlEl.addClass("dayline-settings-path-control");
       if (shouldShowHeicThumbCacheGenerate(this.plugin.capabilities)) {
-        const generateRow = new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "heicThumbCacheGenerate")).setDesc(t(this.plugin.settings, "heicThumbCacheGenerateDesc"));
+        const generateRow = new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "heicThumbCacheGenerate")).setDesc(t(this.plugin.settings, "heicThumbCacheGenerateDesc"));
         generateRow.addButton((button) => button.setButtonText(t(this.plugin.settings, "heicThumbCacheGenerate")).onClick(async () => {
           await this._fillHeicThumbCache(generateRow, button);
         }));
@@ -36405,13 +36471,13 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
         apply: () => this._reloadMoodMetadataStore()
       });
       moodPathSetting.controlEl.addClass("dayline-settings-path-control");
-      this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "moodExport")).setDesc(t(this.plugin.settings, "moodExportDesc")), "moodExport").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodCsvCommand")).onClick(() => this.plugin.exportMood("csv"))).addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodJsonCommand")).onClick(() => this.plugin.exportMood("json")));
-      this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "metadataBackup")).setDesc(t(this.plugin.settings, "metadataBackupDesc")), "metadataBackup").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMetadataCommand")).onClick(async () => {
+      this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "moodExport")).setDesc(t(this.plugin.settings, "moodExportDesc")), "moodExport").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodCsvCommand")).onClick(() => this.plugin.exportMood("csv"))).addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMoodJsonCommand")).onClick(() => this.plugin.exportMood("json")));
+      this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "metadataBackup")).setDesc(t(this.plugin.settings, "metadataBackupDesc")), "metadataBackup").addButton((button) => button.setButtonText(t(this.plugin.settings, "exportMetadataCommand")).onClick(async () => {
         try {
           const path = await this.plugin.moodStore.exportTo();
-          new import_obsidian5.Notice(t(this.plugin.settings, "metadataExported", { path }));
+          new import_obsidian6.Notice(t(this.plugin.settings, "metadataExported", { path }));
         } catch (error) {
-          new import_obsidian5.Notice(t(this.plugin.settings, "metadataExportFailed", { error: error?.message || error }));
+          new import_obsidian6.Notice(t(this.plugin.settings, "metadataExportFailed", { error: error?.message || error }));
         }
       })).addButton((button) => {
         button.buttonEl?.addClass("mod-warning");
@@ -36420,9 +36486,9 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
           await restoreMoodMetadataBackup(this.plugin, (message) => ownerWindow?.confirm(message) ?? false);
         });
       });
-      this._addActionRow(new import_obsidian5.Setting(groupEl).setName(t(this.plugin.settings, "dataMaintenance")).setDesc(t(this.plugin.settings, "dataMaintenanceDesc")), "dataMaintenance").addButton((button) => button.setButtonText(t(this.plugin.settings, "integrityCommand")).onClick(async () => {
+      this._addActionRow(new import_obsidian6.Setting(groupEl).setName(t(this.plugin.settings, "dataMaintenance")).setDesc(t(this.plugin.settings, "dataMaintenanceDesc")), "dataMaintenance").addButton((button) => button.setButtonText(t(this.plugin.settings, "integrityCommand")).onClick(async () => {
         const result = await this.plugin.moodStore.checkIntegrity();
-        new import_obsidian5.Notice(result.valid ? t(this.plugin.settings, "metadataValid") : t(this.plugin.settings, "metadataIntegrityIssues", {
+        new import_obsidian6.Notice(result.valid ? t(this.plugin.settings, "metadataValid") : t(this.plugin.settings, "metadataIntegrityIssues", {
           metadata: result.invalidMetadata.length,
           records: result.invalidRecords.length,
           orphans: result.invalidOrphans.length,
@@ -36435,7 +36501,7 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
         );
         await this.plugin.journalIndex.refresh(this.plugin.settings);
         this.plugin.refreshJournalViews();
-        new import_obsidian5.Notice(t(this.plugin.settings, "importedMoods", { count }));
+        new import_obsidian6.Notice(t(this.plugin.settings, "importedMoods", { count }));
       }));
     });
     this._addSection(containerEl, SUPPORT_SECTION_ID);
@@ -36448,13 +36514,13 @@ var DaylineSettingsTab = class extends import_obsidian5.PluginSettingTab {
     if (keepScroll) restoreSettingsScroll(scrollHost, previousScrollTop);
   }
 };
-var FolderSuggestModal = class extends import_obsidian5.SuggestModal {
+var FolderSuggestModal = class extends import_obsidian6.SuggestModal {
   constructor(app, onSubmit) {
     super(app);
     this.onSubmit = onSubmit;
   }
   getSuggestions(query) {
-    const folders = this.app.vault.getAllLoadedFiles().filter((f) => f instanceof import_obsidian5.TFolder);
+    const folders = this.app.vault.getAllLoadedFiles().filter((f) => f instanceof import_obsidian6.TFolder);
     if (!query) return folders;
     return folders.filter(
       (f) => f.path.toLowerCase().includes(query.toLowerCase())
@@ -36467,7 +36533,7 @@ var FolderSuggestModal = class extends import_obsidian5.SuggestModal {
     this.onSubmit(folder.path);
   }
 };
-var TemplateSuggestModal = class extends import_obsidian5.SuggestModal {
+var TemplateSuggestModal = class extends import_obsidian6.SuggestModal {
   constructor(app, onSubmit) {
     super(app);
     this.onSubmit = onSubmit;
@@ -36650,10 +36716,10 @@ var ThumbnailService = class {
 init_media_service();
 
 // src/media-lightbox-modal.ts
-var import_obsidian6 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 init_i18n();
 init_media_service();
-var MediaLightboxModal = class extends import_obsidian6.Modal {
+var MediaLightboxModal = class extends import_obsidian7.Modal {
   constructor(app, plugin, photos, initialIndex = 0, release) {
     super(app);
     this.plugin = plugin;
@@ -36720,7 +36786,7 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     const navigation = stage.createDiv({ cls: "dayline-lightbox-nav" });
     for (const [delta, key, icon] of [[-1, "previousPhoto", "chevron-left"], [1, "nextPhoto", "chevron-right"]]) {
       const button = navigation.createEl("button", { attr: { type: "button", "aria-label": t(settings, key) } });
-      (0, import_obsidian6.setIcon)(button, icon);
+      (0, import_obsidian7.setIcon)(button, icon);
       button.disabled = !this.photos[this.position + delta];
       button.onclick = () => this.move(delta);
     }
@@ -36746,7 +36812,7 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     const actions = footer.createDiv({ cls: "dayline-modal-actions" });
     const action = (icon) => {
       const button = actions.createEl("button", { type: "button" });
-      (0, import_obsidian6.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), icon);
+      (0, import_obsidian7.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), icon);
       return button;
     };
     const cover = action("image");
@@ -36771,7 +36837,7 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
       try {
         await write();
       } catch {
-        new import_obsidian6.Notice(t(settings, "journalActionFailed"));
+        new import_obsidian7.Notice(t(settings, "journalActionFailed"));
       } finally {
         this.saving = false;
         if (this.revision === revision) syncActions();
@@ -36791,7 +36857,7 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
     };
     open.onclick = () => {
       this.close();
-      void this.plugin.openJournalPath(photo.entryPath).catch(() => new import_obsidian6.Notice(t(settings, "journalActionFailed")));
+      void this.plugin.openJournalPath(photo.entryPath).catch(() => new import_obsidian7.Notice(t(settings, "journalActionFailed")));
     };
     image.onerror = () => {
       if (revision === this.revision) status.setText(t(settings, "photoUnavailable"));
@@ -36830,10 +36896,10 @@ var MediaLightboxModal = class extends import_obsidian6.Modal {
 };
 
 // src/random-memory-modal.ts
-var import_obsidian7 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 init_i18n();
 init_mood();
-var RandomMemoryModal = class extends import_obsidian7.Modal {
+var RandomMemoryModal = class extends import_obsidian8.Modal {
   constructor(app, plugin, deck, today, release) {
     super(app);
     this.plugin = plugin;
@@ -36854,7 +36920,7 @@ var RandomMemoryModal = class extends import_obsidian7.Modal {
     this.modalEl.addClass("dayline-memory");
     this.setTitle(t(this.plugin.settings, "randomMemory"));
     const icon = this.titleEl.createSpan({ attr: { "aria-hidden": "true" } });
-    (0, import_obsidian7.setIcon)(icon, "dices");
+    (0, import_obsidian8.setIcon)(icon, "dices");
     this.titleEl.prepend(icon);
     this.draw();
   }
@@ -36899,18 +36965,18 @@ var RandomMemoryModal = class extends import_obsidian7.Modal {
     if (excerpt) card.createEl("p", { text: excerpt });
     const actions = this.contentEl.createDiv({ cls: "dayline-modal-actions" });
     const next = actions.createEl("button", { type: "button" });
-    (0, import_obsidian7.setIcon)(next.createSpan(), "shuffle");
+    (0, import_obsidian8.setIcon)(next.createSpan(), "shuffle");
     next.createSpan({ text: t(settings, "nextMemory") });
     next.onclick = () => {
       this.draw();
       this.contentEl.querySelector(".dayline-modal-actions button")?.focus();
     };
     const open = actions.createEl("button", { cls: "mod-cta", type: "button" });
-    (0, import_obsidian7.setIcon)(open.createSpan(), "book-open");
+    (0, import_obsidian8.setIcon)(open.createSpan(), "book-open");
     open.createSpan({ text: t(settings, "openOriginalJournal") });
     open.onclick = () => {
       this.close();
-      void this.plugin.openJournalPath(entry.path).catch(() => new import_obsidian7.Notice(t(settings, "journalActionFailed")));
+      void this.plugin.openJournalPath(entry.path).catch(() => new import_obsidian8.Notice(t(settings, "journalActionFailed")));
     };
   }
 };
@@ -38487,7 +38553,7 @@ function journalCoverValue(frontmatter) {
   const key = Object.keys(frontmatter).find((name) => name.toLowerCase() === "cover");
   return key ? mediaLinksFromValue(frontmatter[key])[0] : void 0;
 }
-var DaylinePlugin = class extends import_obsidian10.Plugin {
+var DaylinePlugin = class extends import_obsidian11.Plugin {
   async onload() {
     this._unloading = false;
     this._dataWriteQueue = Promise.resolve();
@@ -38520,7 +38586,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     this._exifPersistPending = /* @__PURE__ */ new Set();
     await this._migrateLegacyData();
     await this.loadSettings();
-    this.capabilities = detectPlatformCapabilities({ Platform: import_obsidian10.Platform, app: this.app });
+    this.capabilities = detectPlatformCapabilities({ Platform: import_obsidian11.Platform, app: this.app });
     this._mobileQuickEntry = createMobileMarkdownQuickEntry2(this);
     this._recordMobileDiagnostic("plugin-loaded");
     this._applyCapabilityClasses();
@@ -38571,11 +38637,12 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     this._overlayOriginalPositions = /* @__PURE__ */ new Map();
     this.registerView(VIEW_TYPE2, (leaf) => new CalendarView(leaf, this));
     this.registerView(JOURNAL_TIMELINE_VIEW, (leaf) => new JournalTimelineView(leaf, this));
+    this.registerView(JOURNAL_INSIGHTS_VIEW, (leaf) => new JournalInsightsPage(leaf, this));
     this.registerView(MOBILE_DAYLINE_VIEW, (leaf) => new MobileDaylineView(leaf, this));
     this.viewVisibilityController = new ViewVisibilityController({
       workspace: this.app.workspace,
       initialState: this.settings,
-      canReveal: () => (0, import_obsidian10.requireApiVersion)("1.7.2"),
+      canReveal: () => (0, import_obsidian11.requireApiVersion)("1.7.2"),
       openers: {
         calendar: () => this._openCalendarView(),
         timeline: () => this._openTimelineView()
@@ -38791,7 +38858,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     }
   }
   _showDaylineMenu(event) {
-    const menu = new import_obsidian10.Menu();
+    const menu = new import_obsidian11.Menu();
     menu.addItem((item) => item.setTitle(t(this.settings, "calendarTitle")).setIcon("calendar-days").setChecked(this.viewVisibilityController.isOpen("calendar")).onClick(() => {
       this.viewVisibilityController.toggle("calendar").then(() => this._syncDaylineRibbon()).catch((error) => console.warn("[Dayline] Calendar visibility toggle failed:", error?.message || error));
     }));
@@ -38847,10 +38914,10 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
       } else {
         throw new Error("clipboard is unavailable");
       }
-      new import_obsidian10.Notice(t(this.settings, "diagnosticsCopied"));
+      new import_obsidian11.Notice(t(this.settings, "diagnosticsCopied"));
     } catch (error) {
       console.warn("[Dayline] Could not copy mobile diagnostics:", error?.message || error);
-      new import_obsidian10.Notice(t(this.settings, "diagnosticsCopyFailed"));
+      new import_obsidian11.Notice(t(this.settings, "diagnosticsCopyFailed"));
     }
   }
   _removeCapabilityClasses() {
@@ -38865,7 +38932,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
    * every service constructed with a reference to it stays current.
    */
   _refreshPlatformCapabilities() {
-    const next = detectPlatformCapabilities({ Platform: import_obsidian10.Platform, app: this.app });
+    const next = detectPlatformCapabilities({ Platform: import_obsidian11.Platform, app: this.app });
     if (this.capabilities && typeof this.capabilities === "object") Object.assign(this.capabilities, next);
     else this.capabilities = next;
     this._applyCapabilityClasses();
@@ -38918,7 +38985,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     if (!configDir) return;
     const dataPath = (pluginId) => `${configDir}/plugins/${pluginId}/data.json`;
     const manifestDir = String(this.manifest?.dir || "").replace(/[\\/]+$/, "");
-    const currentPath = manifestDir ? (0, import_obsidian10.normalizePath)(`${manifestDir}/data.json`) : dataPath(PLUGIN_ID3);
+    const currentPath = manifestDir ? (0, import_obsidian11.normalizePath)(`${manifestDir}/data.json`) : dataPath(PLUGIN_ID3);
     try {
       if (await adapter.exists(currentPath)) return;
       for (const legacyId of LEGACY_PLUGIN_IDS2) {
@@ -38973,7 +39040,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     const preferred = getPreferredDaylineLeaf(this.app.workspace, lastViewType);
     if (preferred) return preferred;
     const workspace = this.app.workspace;
-    const activeLeaf = workspace.getActiveViewOfType?.(import_obsidian10.View)?.leaf;
+    const activeLeaf = workspace.getActiveViewOfType?.(import_obsidian11.View)?.leaf;
     if (activeLeaf && this._mobileDaylineViewTypes().includes(activeLeaf?.view?.getViewType?.())) return activeLeaf;
     return null;
   }
@@ -39047,7 +39114,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     } catch (error) {
       this._recordMobileDiagnostic("mobile-view-open-failed");
       console.warn("[Dayline] Failed to open mobile Dayline:", error?.message || error);
-      new import_obsidian10.Notice(t(this.settings, "openNoteFailed", { error: error?.message || error }));
+      new import_obsidian11.Notice(t(this.settings, "openNoteFailed", { error: error?.message || error }));
       return false;
     }
   }
@@ -39072,16 +39139,26 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
       open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]);
     }
   }
-  async openJournalInsights() {
-    const open = (leaf) => {
-      const view = leaf?.view;
-      view?.setViewMode?.("insights");
-    };
-    if (this._usesPhoneDaylineMode()) {
-      await this._activateMobileMode("timeline", ({ leaf }) => open(leaf));
-    } else if (await this.activateTimeline()) {
-      open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]);
+  async openJournalInsights(filter = {}) {
+    const workspace = this.app.workspace;
+    for (const timelineLeaf of workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)) {
+      if (typeof timelineLeaf.detach === "function") await timelineLeaf.detach();
     }
+    workspace.rightSplit?.collapse?.();
+    const leaf = this.app.workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW)[0] || this.app.workspace.getLeaf(true);
+    if (!leaf) throw new Error("could not create insights leaf");
+    await leaf.setViewState({ type: JOURNAL_INSIGHTS_VIEW, active: true });
+    await this._revealLeaf(leaf);
+    leaf.view?.setFilter?.(filter);
+  }
+  async openTimelineWithFilter(filter = {}) {
+    if (!await this.activateTimeline()) return;
+    const leaf = this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0];
+    const view = leaf?.view;
+    if (!view) return;
+    view.filter = { ...filter };
+    view.syncFilterControls?.();
+    view.updateResults?.();
   }
   showJournalModal(create) {
     this.journalModal?.close();
@@ -39107,7 +39184,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
       const deck = new RandomMemoryDeck(collectRandomMemoryCandidates(this.journalIndex.getEntries(), today));
       this.showJournalModal((release) => new RandomMemoryModal(this.app, this, deck, today, release));
     } catch {
-      if (request === this.journalModalRequest && !this._unloading) new import_obsidian10.Notice(t(this.settings, "journalActionFailed"));
+      if (request === this.journalModalRequest && !this._unloading) new import_obsidian11.Notice(t(this.settings, "journalActionFailed"));
     }
   }
   openPhotoLightbox(photos, position2 = 0) {
@@ -39116,7 +39193,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     try {
       this.showJournalModal((release) => new MediaLightboxModal(this.app, this, photos, position2, release));
     } catch {
-      new import_obsidian10.Notice(t(this.settings, "journalActionFailed"));
+      new import_obsidian11.Notice(t(this.settings, "journalActionFailed"));
     }
   }
   openJournalPhotoLightbox(entry) {
@@ -39125,7 +39202,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
   }
   async openJournalPath(path) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian10.TFile)) throw new Error("Journal unavailable");
+    if (!(file instanceof import_obsidian11.TFile)) throw new Error("Journal unavailable");
     await this.openJournalFile(file);
   }
   async openJournalFile(file) {
@@ -39136,13 +39213,13 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     if (!leaf) throw new Error("No markdown leaf is available");
     if (phoneMode && !journalLeaf && isMainAreaLeaf(workspace, leaf)) this._mobileJournalLeaf = leaf;
     await leaf.openFile(file);
-    if ((0, import_obsidian10.requireApiVersion)("1.7.2")) await workspace.revealLeaf?.(leaf);
+    if ((0, import_obsidian11.requireApiVersion)("1.7.2")) await workspace.revealLeaf?.(leaf);
     workspace.setActiveLeaf?.(leaf, { focus: true });
     return leaf;
   }
   async _revealLeaf(leaf) {
     const workspace = this.app.workspace;
-    if ((0, import_obsidian10.requireApiVersion)("1.7.2") && typeof workspace.revealLeaf === "function") await workspace.revealLeaf(leaf);
+    if ((0, import_obsidian11.requireApiVersion)("1.7.2") && typeof workspace.revealLeaf === "function") await workspace.revealLeaf(leaf);
     else workspace.setActiveLeaf(leaf);
   }
   async _openTimelineView() {
@@ -39163,7 +39240,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
       await this.journalIndex.refreshFile(file.path, this.settings);
     } catch (error) {
       console.warn("[Dayline] Create daily note failed:", error?.message || error);
-      new import_obsidian10.Notice(t(this.settings, "createNoteFailed", { error: error?.message || error }));
+      new import_obsidian11.Notice(t(this.settings, "createNoteFailed", { error: error?.message || error }));
     }
   }
   /* ============================================================
@@ -39516,19 +39593,19 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
   }
   async recordCurrentMood() {
     if (this.journalIndex?.isReady) await this.journalIndex.ensureReady?.(this.settings);
-    const activeFile = this.app.workspace.getActiveViewOfType(import_obsidian10.FileView)?.file;
+    const activeFile = this.app.workspace.getActiveViewOfType(import_obsidian11.FileView)?.file;
     const sources = this.journalIndex.resolveSources(this.settings);
     const activeIsJournal = activeFile?.extension === "md" && sources.some((source) => source.dailyNoteConfig ? parseDailyNotePath(source.dailyNoteConfig, activeFile.path) : isPathInFolder(activeFile.path, source.path));
     const path = activeIsJournal ? activeFile.path : resolveDailyNotePath(this.app, this.settings, _daylineDate(this.settings));
     if (!path) {
-      new import_obsidian10.Notice(t(this.settings, "sourceDailyUnavailable"));
+      new import_obsidian11.Notice(t(this.settings, "sourceDailyUnavailable"));
       return;
     }
     void this.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
   }
   async updateJournalFrontmatter(path, update) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md") throw new Error(`Journal file not found: ${path}`);
+    if (!(file instanceof import_obsidian11.TFile) || file.extension !== "md") throw new Error(`Journal file not found: ${path}`);
     const sources = this.journalIndex.resolveSources(this.settings);
     const isJournal = sources.some((source) => source.enabled !== false && (source.dailyNoteConfig ? parseDailyNotePath(source.dailyNoteConfig, file.path) : isPathInFolder(file.path, source.path)));
     if (!isJournal) throw new Error(`Not a journal file: ${path}`);
@@ -39538,7 +39615,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
   resolveJournalPhoto(path, attachment) {
     const { normalizedLink, external } = attachment;
     const file = external ? null : this.app.metadataCache.getFirstLinkpathDest(normalizedLink, path) ?? this.app.vault.getAbstractFileByPath(normalizedLink);
-    return file instanceof import_obsidian10.TFile && this.app.vault.getAbstractFileByPath(file.path) === file ? { file, path: file.path, ctime: file.stat?.ctime } : null;
+    return file instanceof import_obsidian11.TFile && this.app.vault.getAbstractFileByPath(file.path) === file ? { file, path: file.path, ctime: file.stat?.ctime } : null;
   }
   captureJournalPhoto(path, attachment, origin) {
     const standaloneCover = origin?.cover && origin.cover === journalCoverValue(origin.frontmatter) && normalizeMediaLink(origin.cover) === attachment.normalizedLink && !journalAttachments(origin).some((item) => item.normalizedLink === attachment.normalizedLink) ? origin.cover : void 0;
@@ -39546,13 +39623,13 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
   }
   async writeJournalAction(path, origin, update, snapshot) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md" || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
+    if (!(file instanceof import_obsidian11.TFile) || file.extension !== "md" || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
       throw new Error("Journal unavailable");
     }
     const mtime = file.stat.mtime;
     const validate = (content, pending) => {
-      const info = (0, import_obsidian10.requireApiVersion)("1.5.7") ? (0, import_obsidian10.getFrontMatterInfo)(content) : legacyFrontmatterInfo(content);
-      const parsed = pending ?? (info.exists ? (0, import_obsidian10.parseYaml)(info.frontmatter) : {});
+      const info = (0, import_obsidian11.requireApiVersion)("1.5.7") ? (0, import_obsidian11.getFrontMatterInfo)(content) : legacyFrontmatterInfo(content);
+      const parsed = pending ?? (info.exists ? (0, import_obsidian11.parseYaml)(info.frontmatter) : {});
       const frontmatter = parsed && typeof parsed === "object" ? parsed : {};
       const cache = this.app.metadataCache.getFileCache(file);
       if (this._unloading || file.path !== path || file.stat.mtime !== mtime || this.app.vault.getAbstractFileByPath(path) !== file || !this.journalIndex.matchesJournal(origin, file, this.settings, frontmatter) || !this.journalIndex.matchesJournal(origin, file, this.settings, cache?.frontmatter ?? {})) {
@@ -39623,7 +39700,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
    */
   async _ensureMoodJournalFile(path) {
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian10.TFile) return existing;
+    if (existing instanceof import_obsidian11.TFile) return existing;
     const date = this._dailyNoteDateForPath(path);
     if (date) return this.createDailyNoteForDate(date);
     const config = resolveDailyNoteConfig(this.app, this.settings);
@@ -39647,7 +39724,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
    */
   _warnIfMoodStoreReadOnly() {
     if (!this._moodStoreIsReadOnly()) return false;
-    new import_obsidian10.Notice(t(this.settings, "moodMetadataReadOnly"));
+    new import_obsidian11.Notice(t(this.settings, "moodMetadataReadOnly"));
     return true;
   }
   /**
@@ -39694,7 +39771,7 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
         const file = await this._ensureMoodJournalFile(targetPath);
         await this.moodStore.set(file.path, score, labels, this.settings, note);
         await this.journalIndex.refreshFile(file.path, this.settings);
-        new import_obsidian10.Notice(`${t(this.settings, "moodSaved")}: ${file.path}`);
+        new import_obsidian11.Notice(`${t(this.settings, "moodSaved")}: ${file.path}`);
       }
     });
     modal.open();
@@ -39720,11 +39797,11 @@ ${path}`)) return false;
       const deleted = await this.moodStore.deleteRecord(path, true, visibleMood);
       if (!deleted) return false;
       await this.journalIndex.refreshFile(path, this.settings);
-      new import_obsidian10.Notice(t(this.settings, "moodDeleted"));
+      new import_obsidian11.Notice(t(this.settings, "moodDeleted"));
       return true;
     } catch (error) {
       console.warn("[Dayline] Delete mood failed:", error?.message || error);
-      new import_obsidian10.Notice(t(this.settings, "moodDeleteFailed", { error: error?.message || error }));
+      new import_obsidian11.Notice(t(this.settings, "moodDeleteFailed", { error: error?.message || error }));
       return false;
     }
   }
@@ -39734,9 +39811,9 @@ ${path}`)) return false;
       const content = format === "csv" ? serializeMoodCsv2(metadata) : serializeMoodJson2(metadata);
       const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       const path = await saveMoodExport2(this.app, content, `dayline-moods-${stamp}.${format === "csv" ? "csv" : "json"}`);
-      new import_obsidian10.Notice(t(this.settings, "moodExported", { path }));
+      new import_obsidian11.Notice(t(this.settings, "moodExported", { path }));
     } catch (error) {
-      new import_obsidian10.Notice(t(this.settings, "moodExportFailed", { error: error?.message || error }));
+      new import_obsidian11.Notice(t(this.settings, "moodExportFailed", { error: error?.message || error }));
     }
   }
   refreshJournalViews() {
@@ -39757,7 +39834,7 @@ ${path}`)) return false;
     if (!(clock.hour >= reminderHour)) return;
     if (this._hasJournalEntryForDate(date)) return;
     this._lastReminderDate = date;
-    new import_obsidian10.Notice(t(this.settings, "dailyReminder"));
+    new import_obsidian11.Notice(t(this.settings, "dailyReminder"));
   }
   /**
    * Whether the day's journal already exists. The phone index is built lazily,
@@ -39791,7 +39868,7 @@ ${path}`)) return false;
     if (this.journalIndex?.isReady) await this.journalIndex.ensureReady?.(this.settings);
     const { folder, path, title } = this.getDailyNoteTarget(dateStr);
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian10.TFile) return existing;
+    if (existing instanceof import_obsidian11.TFile) return existing;
     if (!this._dailyNoteCreations) this._dailyNoteCreations = /* @__PURE__ */ new Map();
     const inFlight = this._dailyNoteCreations.get(path);
     if (inFlight) return inFlight;
@@ -39808,14 +39885,14 @@ ${path}`)) return false;
     const templatePath = resolveDailyNoteConfig(this.app, this.settings).template;
     if (templatePath) {
       const templateFile = this.app.vault.getAbstractFileByPath(String(templatePath).replace(/\.md$/, "") + ".md");
-      if (templateFile instanceof import_obsidian10.TFile) {
+      if (templateFile instanceof import_obsidian11.TFile) {
         const { plugins } = this.app;
         const tp = plugins?.getPlugin?.("templater-obsidian")?.templater;
         if (tp?.create_new_note_from_template) {
           const result = await tp.create_new_note_from_template(templateFile, folder, title, false);
-          if (result instanceof import_obsidian10.TFile) return result;
+          if (result instanceof import_obsidian11.TFile) return result;
           const created = this.app.vault.getAbstractFileByPath(path);
-          if (created instanceof import_obsidian10.TFile) return created;
+          if (created instanceof import_obsidian11.TFile) return created;
         }
         const content = await this.app.vault.read(templateFile);
         return this._createVaultFile(path, _resolveDailyNoteTemplate(content, dateStr, title));
@@ -39832,7 +39909,7 @@ ${path}`)) return false;
       return await this.app.vault.create(path, content);
     } catch (error) {
       const created = this.app.vault.getAbstractFileByPath(path);
-      if (created instanceof import_obsidian10.TFile) return created;
+      if (created instanceof import_obsidian11.TFile) return created;
       throw error;
     }
   }
@@ -39848,7 +39925,7 @@ ${path}`)) return false;
   }
   async ensureJournalFile(path, content) {
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian10.TFile) return existing;
+    if (existing instanceof import_obsidian11.TFile) return existing;
     await this.ensureFolder(parentVaultPath(path));
     return this.app.vault.create(path, content);
   }
@@ -39895,7 +39972,7 @@ ${path}`)) return false;
    */
   _handleJournalCreate(file) {
     this._handleJournalCreateOrModify(file);
-    if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md") return;
+    if (!(file instanceof import_obsidian11.TFile) || file.extension !== "md") return;
     const path = file.path;
     const ctime = file.stat?.ctime;
     Promise.resolve(this.moodStore?.clearStaleTombstone?.(path, ctime)).then((cleared) => Promise.resolve(this.moodStore?.autoRecoverOrphan?.(path, ctime)).then((recovered) => recovered || cleared)).then((changed) => {
@@ -39905,7 +39982,7 @@ ${path}`)) return false;
   }
   _handleJournalDelete(file) {
     this._notifyCalendarImageChange(file);
-    if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md") return;
+    if (!(file instanceof import_obsidian11.TFile) || file.extension !== "md") return;
     this._queueJournalWrite(
       "move deleted mood to orphan",
       () => this.moodStore.removeToOrphan(file.path),
@@ -39918,12 +39995,12 @@ ${path}`)) return false;
     if (oldPath && MEDIA_EXTENSIONS.includes(String(oldPath).split(".").pop()?.toLowerCase())) {
       this._invalidateMediaCaches(oldPath);
     }
-    if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md") return;
+    if (!(file instanceof import_obsidian11.TFile) || file.extension !== "md") return;
     try {
       await this._journalWriteQueue.add(() => this.moodStore.rename(oldPath, file.path));
     } catch (error) {
       console.warn("[Dayline] rename mood metadata failed:", error?.message || error);
-      new import_obsidian10.Notice(t(this.settings, "moodMetadataRenameFailed", { error: error?.message || error }));
+      new import_obsidian11.Notice(t(this.settings, "moodMetadataRenameFailed", { error: error?.message || error }));
       return;
     }
     this.journalIndex.renameFile(oldPath, file.path);
@@ -39934,7 +40011,7 @@ ${path}`)) return false;
     }
   }
   _notifyCalendarImageChange(file) {
-    if (!(file instanceof import_obsidian10.TFile) || !MEDIA_EXTENSIONS.includes(file.extension?.toLowerCase())) return;
+    if (!(file instanceof import_obsidian11.TFile) || !MEDIA_EXTENSIONS.includes(file.extension?.toLowerCase())) return;
     if (this._isHeicThumbCachePath(file.path)) return;
     this._invalidateMediaCaches(file.path);
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE2)) {
@@ -39956,7 +40033,7 @@ ${path}`)) return false;
   }
   /** A cache file disappeared (deleted on another device): re-read freshness. */
   _handleHeicThumbCacheDelete(file) {
-    if (!(file instanceof import_obsidian10.TFile)) return;
+    if (!(file instanceof import_obsidian11.TFile)) return;
     if (!this._isHeicThumbCachePath(file.path)) return;
     this.heicThumbStore?.invalidateIndex?.();
   }
@@ -39967,7 +40044,7 @@ ${path}`)) return false;
    */
   _handleHeicThumbCacheChange(file) {
     if (!this.capabilities?.isMobile) return;
-    if (!(file instanceof import_obsidian10.TFile)) return;
+    if (!(file instanceof import_obsidian11.TFile)) return;
     if (!this._isHeicThumbCachePath(file.path)) return;
     if (this._heicThumbRefreshTimer) return;
     this._heicThumbRefreshTimer = window.setTimeout(() => {
@@ -40066,7 +40143,7 @@ ${path}`)) return false;
     return this._journalWriteQueue.add(task).catch((error) => {
       console.warn(`[Dayline] ${label} failed:`, error?.message || error);
       const detail = error instanceof Error ? error.message : String(error);
-      new import_obsidian10.Notice(formatNotice ? formatNotice(detail) : `${label}: ${detail}`);
+      new import_obsidian11.Notice(formatNotice ? formatNotice(detail) : `${label}: ${detail}`);
     });
   }
   /** Remove all overlay elements from markdown view containers. */
@@ -40100,7 +40177,7 @@ ${path}`)) return false;
     const calendarLeaf = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0];
     const provider = calendarLeaf?.view?._otdProvider;
     if (!provider) {
-      new import_obsidian10.Notice(t(this.settings, "calendarViewRequired"));
+      new import_obsidian11.Notice(t(this.settings, "calendarViewRequired"));
       return;
     }
     const token = ++this._otdRequestToken;
@@ -40109,7 +40186,7 @@ ${path}`)) return false;
       new OnThisDayModal(this.app, this, provider, month, day, entries).open();
     }).catch((err) => {
       console.warn("[Dayline] On This Day load failed:", err?.message || err);
-      new import_obsidian10.Notice(t(this.settings, "onThisDayLoadFailed", { error: err?.message || err }));
+      new import_obsidian11.Notice(t(this.settings, "onThisDayLoadFailed", { error: err?.message || err }));
     });
   }
   /* ----- Shared EXIF Tooltip (used by calendar view + note-image hover) ----- */
@@ -40198,7 +40275,7 @@ ${path}`)) return false;
    */
   _syncJournalEmbedExif(file, cache = null) {
     if (this.settings?.exifPersistMetadata !== true) return Promise.resolve();
-    if (!(file instanceof import_obsidian10.TFile) || file.extension !== "md") return Promise.resolve();
+    if (!(file instanceof import_obsidian11.TFile) || file.extension !== "md") return Promise.resolve();
     const path = file.path;
     if (!this._exifPersistInFlight) this._exifPersistInFlight = /* @__PURE__ */ new Map();
     if (!this._exifPersistPending) this._exifPersistPending = /* @__PURE__ */ new Set();
@@ -40224,7 +40301,7 @@ ${path}`)) return false;
       const link = embed?.link;
       if (!link) continue;
       const target = this.app.metadataCache.getFirstLinkpathDest(link, file.path);
-      if (!(target instanceof import_obsidian10.TFile)) continue;
+      if (!(target instanceof import_obsidian11.TFile)) continue;
       const extension = String(target.extension || "").toLowerCase();
       if (!IMAGE_EXTENSIONS.includes(extension)) continue;
       await this._getPersistedExifFields(target, file.path, link);
@@ -40271,7 +40348,7 @@ ${path}`)) return false;
   async _getPersistedExifFields(file, notePath, imageLink, options = {}) {
     const note = this.app.vault.getAbstractFileByPath(notePath);
     const normalizedLink = normalizeMediaLink(imageLink);
-    const frontmatter = note instanceof import_obsidian10.TFile ? this.app.metadataCache.getFileCache(note)?.frontmatter : null;
+    const frontmatter = note instanceof import_obsidian11.TFile ? this.app.metadataCache.getFileCache(note)?.frontmatter : null;
     const records = Array.isArray(frontmatter?._dayline_media_metadata) ? frontmatter._dayline_media_metadata : [];
     const cached = records.find((record) => record && (record.normalizedLink === normalizedLink || record.link === imageLink));
     const version = await this._statMediaVersion(file);
@@ -40282,7 +40359,7 @@ ${path}`)) return false;
     if (!Array.isArray(read) || read.length === 0) return [];
     const fields = read.map((field) => ({ ...field }));
     if (options.reverseGeocode !== false) await this._addExifPlace(fields);
-    if (note instanceof import_obsidian10.TFile && options.persist !== false) {
+    if (note instanceof import_obsidian11.TFile && options.persist !== false) {
       try {
         await this._persistExifFields(note, normalizedLink, fields, version);
       } catch (error) {
@@ -40292,7 +40369,7 @@ ${path}`)) return false;
     return fields;
   }
   async _persistExifFields(note, normalizedLink, fields, version = null) {
-    if (!(note instanceof import_obsidian10.TFile) || !Array.isArray(fields) || fields.length === 0) return;
+    if (!(note instanceof import_obsidian11.TFile) || !Array.isArray(fields) || fields.length === 0) return;
     const storedFields = fields.map((field) => ({ ...field }));
     await this.app.fileManager.processFrontMatter(note, (frontmatter) => {
       const records = Array.isArray(frontmatter._dayline_media_metadata) ? frontmatter._dayline_media_metadata.filter((record2) => record2?.normalizedLink !== normalizedLink) : [];
@@ -40459,7 +40536,7 @@ ${path}`)) return false;
   async refreshActiveWeather() {
     const calendar = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0]?.view;
     if (!calendar) {
-      new import_obsidian10.Notice(t(this.settings, "calendarViewRequired"));
+      new import_obsidian11.Notice(t(this.settings, "calendarViewRequired"));
       return;
     }
     try {
@@ -40476,7 +40553,7 @@ ${path}`)) return false;
   setActiveDateWeatherTemperature() {
     const calendar = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0]?.view;
     if (!calendar) {
-      new import_obsidian10.Notice(t(this.settings, "calendarViewRequired"));
+      new import_obsidian11.Notice(t(this.settings, "calendarViewRequired"));
       return;
     }
     calendar.openTemperatureEditor(calendar.activeDate || _daylineDate(this.settings));
@@ -40499,7 +40576,7 @@ ${path}`)) return false;
       leaf = workspace.getLeftLeaf(false);
     }
     if (!leaf) {
-      new import_obsidian10.Notice(t(this.settings, "calendarLeafCreateFailed"));
+      new import_obsidian11.Notice(t(this.settings, "calendarLeafCreateFailed"));
       return;
     }
     await leaf.setViewState({ type: VIEW_TYPE2, active: true });
@@ -40532,7 +40609,7 @@ ${path}`)) return false;
     }
   }
 };
-var CalendarView = class extends import_obsidian10.ItemView {
+var CalendarView = class extends import_obsidian11.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -40593,7 +40670,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       },
       groupLabel: t(this.plugin.settings, "daylineViewGroupLabel"),
       onSelect: (mode) => mode === "timeline" ? this.plugin.activateTimeline() : this.plugin.activateView(),
-      setIcon: import_obsidian10.setIcon
+      setIcon: import_obsidian11.setIcon
     });
   }
   /* ----- Lifecycle ----- */
@@ -40643,7 +40720,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         refresh.catch((error) => {
           console.warn("[Dayline] Initial calendar month load failed:", error?.message || error);
           this.monthCache.delete(this._monthKey(this.displayMonth));
-          new import_obsidian10.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+          new import_obsidian11.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
         });
       },
       (error) => {
@@ -40740,7 +40817,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
   }
   _handleActiveLeafChange() {
     const previousMonth = this._monthKey(this.displayMonth);
-    const activeView = this.app.workspace.getActiveViewOfType?.(import_obsidian10.View);
+    const activeView = this.app.workspace.getActiveViewOfType?.(import_obsidian11.View);
     if (shouldPreserveCalendarSelection(activeView, this)) return;
     this._syncActiveDate();
     if (usesPhoneLayout(this.plugin.capabilities) && this.activeDate) {
@@ -40756,7 +40833,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
   }
   /* ----- File change refresh (debounced) ----- */
   _onMediaChanged(file) {
-    if (!(file instanceof import_obsidian10.TFile)) return;
+    if (!(file instanceof import_obsidian11.TFile)) return;
     const extension = file.extension?.toLowerCase();
     if (!MEDIA_EXTENSIONS.includes(extension)) return;
     const affectedMonths = cachedMonthsReferencingMedia(
@@ -40776,7 +40853,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         } catch (error) {
           console.warn("[Dayline] Calendar image refresh failed:", error?.message || error);
           this.monthCache.delete(this._monthKey(this.displayMonth));
-          new import_obsidian10.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+          new import_obsidian11.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
         }
       })();
     }, 300);
@@ -40831,7 +40908,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         this._syncOnThisDayHeaderBadge();
       }).catch((error) => {
         console.warn("[Dayline] On This Day index refresh failed:", error?.message || error);
-        new import_obsidian10.Notice(t(this.plugin.settings, "onThisDayLoadFailed", { error: error?.message || error }));
+        new import_obsidian11.Notice(t(this.plugin.settings, "onThisDayLoadFailed", { error: error?.message || error }));
       });
     }
   }
@@ -41022,7 +41099,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       cls: "cal-nav cal-icon-button",
       attr: { type: "button", "data-calendar-focus": "previous", "aria-label": t(this.plugin.settings, "previousMonth"), title: t(this.plugin.settings, "previousMonth") }
     });
-    (0, import_obsidian10.setIcon)(prevBtn, "chevron-left");
+    (0, import_obsidian11.setIcon)(prevBtn, "chevron-left");
     prevBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       prevBtn.focus({ preventScroll: true });
@@ -41032,7 +41109,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       cls: "cal-nav cal-icon-button",
       attr: { type: "button", "data-calendar-focus": "next", "aria-label": t(this.plugin.settings, "nextMonth"), title: t(this.plugin.settings, "nextMonth") }
     });
-    (0, import_obsidian10.setIcon)(nextBtn, "chevron-right");
+    (0, import_obsidian11.setIcon)(nextBtn, "chevron-right");
     nextBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       nextBtn.focus({ preventScroll: true });
@@ -41045,7 +41122,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         cls: "cal-icon-button cal-today-button",
         attr: { type: "button", "data-calendar-focus": "today", "aria-label": t(this.plugin.settings, "today"), title: t(this.plugin.settings, "today") }
       });
-      (0, import_obsidian10.setIcon)(todayBtn, "calendar-check");
+      (0, import_obsidian11.setIcon)(todayBtn, "calendar-check");
       todayBtn.addEventListener("click", (event) => {
         event.stopPropagation();
         todayBtn.focus({ preventScroll: true });
@@ -41252,14 +41329,14 @@ var CalendarView = class extends import_obsidian10.ItemView {
       const entry = summary.entries.find((item) => item.path === summary.primaryEntryPath) ?? summary.entries[0];
       const actions = buildCalendarCellMenuSpec(summary, date);
       event.preventDefault();
-      const menu = new import_obsidian10.Menu();
+      const menu = new import_obsidian11.Menu();
       populateJournalMenu(menu, this.plugin.settings, actions, {
         open: () => this._openGridCell(painted.cell),
         createNote: () => this.plugin.createDailyNoteForDate(date).then((file) => this.plugin.openJournalFile(file)),
         mood: () => {
           const path = entry?.path || resolveDailyNotePath(this.app, this.plugin.settings, date);
           if (path) return this.plugin.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
-          new import_obsidian10.Notice(t(this.plugin.settings, "sourceDailyUnavailable"));
+          new import_obsidian11.Notice(t(this.plugin.settings, "sourceDailyUnavailable"));
         },
         toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path, entry),
         chooseCover: () => this.plugin.openJournalPhotoLightbox(entry),
@@ -41330,7 +41407,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       cls: "cal-icon-button cal-jump-apply",
       attr: { type: "button", "data-calendar-focus": "jump-apply", "aria-label": t(this.plugin.settings, "apply"), title: t(this.plugin.settings, "apply") }
     });
-    (0, import_obsidian10.setIcon)(apply, "check");
+    (0, import_obsidian11.setIcon)(apply, "check");
     const applyJump = () => {
       apply.focus({ preventScroll: true });
       const nextYear = Math.max(1, Math.min(9999, Number.parseInt(yearInput.value, 10) || this.displayMonth.getFullYear()));
@@ -41361,7 +41438,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     return this.buildMonthCache(targetMonth).then(() => this.render()).catch((error) => {
       console.warn("[Dayline] Calendar month jump failed:", error?.message || error);
       this.monthCache.delete(this._monthKey(targetMonth));
-      new import_obsidian10.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+      new import_obsidian11.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
     });
   }
   /* ----- EXIF Tooltip (delegates to plugin) ----- */
@@ -41463,7 +41540,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         title: t(this.plugin.settings, "weatherEditTemperature")
       }
     });
-    (0, import_obsidian10.setIcon)(editBtn, "pencil");
+    (0, import_obsidian11.setIcon)(editBtn, "pencil");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openTemperatureEditor(cardDate);
@@ -41478,7 +41555,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       cls: "cal-weather-refresh",
       attr: { "aria-label": localize(lang, "refresh"), title: localize(lang, "refresh") }
     });
-    (0, import_obsidian10.setIcon)(refreshBtn, "refresh-cw");
+    (0, import_obsidian11.setIcon)(refreshBtn, "refresh-cw");
     refreshBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this._performRefresh(cardDate, refreshBtn).catch((err) => {
@@ -41525,7 +41602,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         title: label
       }
     });
-    (0, import_obsidian10.setIcon)(btn, "history");
+    (0, import_obsidian11.setIcon)(btn, "history");
     const mmdd = dateStr.slice(5);
     if (this._otdDotCache?.has(mmdd)) {
       btn.createDiv({ cls: "cal-otd-header-badge", attr: { "aria-hidden": "true" } });
@@ -41565,7 +41642,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     });
     const photo = strip.querySelector(".cal-otd-strip-photo");
     const chevron = strip.querySelector(".cal-otd-strip-chevron");
-    if (chevron) (0, import_obsidian10.setIcon)(chevron, "chevron-right");
+    if (chevron) (0, import_obsidian11.setIcon)(chevron, "chevron-right");
     if (photo && preview.image) {
       const notePath = preview.imageNotePath || resolveDailyNotePath(this.app, this.plugin.settings, preview.imageDateStr || dateStr);
       this.plugin.thumbnailService?.load(preview.image, notePath).then((result) => {
@@ -41573,7 +41650,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       }).catch((error) => console.warn("[Dayline] On This Day thumbnail load failed:", error?.message || error));
     } else if (photo) {
       photo.classList.add("is-empty");
-      (0, import_obsidian10.setIcon)(photo, "history");
+      (0, import_obsidian11.setIcon)(photo, "history");
     }
     this._bindOnThisDayOpener(strip, dateStr);
   }
@@ -41770,10 +41847,10 @@ var CalendarView = class extends import_obsidian10.ItemView {
       onSubmit: (celsius, time) => {
         if (celsius == null) {
           this.weather.setManualTemperature(targetDate, null);
-          new import_obsidian10.Notice(t(settings, "weatherTemperatureCleared", { date: targetDate }));
+          new import_obsidian11.Notice(t(settings, "weatherTemperatureCleared", { date: targetDate }));
         } else {
           this.weather.setManualTemperature(targetDate, celsius, time);
-          new import_obsidian10.Notice(t(settings, "weatherTemperatureSaved", { date: targetDate }));
+          new import_obsidian11.Notice(t(settings, "weatherTemperatureSaved", { date: targetDate }));
         }
         this.render();
         this._syncNoteOverlays();
@@ -41833,9 +41910,9 @@ var CalendarView = class extends import_obsidian10.ItemView {
       this.render();
       const lang = getDisplayLanguage(this.plugin.settings);
       if (snap) {
-        new import_obsidian10.Notice(localize(lang, "weatherUpdated", dateStr));
+        new import_obsidian11.Notice(localize(lang, "weatherUpdated", dateStr));
       } else {
-        new import_obsidian10.Notice(localize(lang, "noDataFor", dateStr));
+        new import_obsidian11.Notice(localize(lang, "noDataFor", dateStr));
       }
     } catch (err) {
       if (isCurrent()) {
@@ -41843,7 +41920,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         this._weatherLoading = false;
         this._updateWeatherCardUI();
         const lang = getDisplayLanguage(this.plugin.settings);
-        new import_obsidian10.Notice(localize(lang, "refreshFailed", err.message || t(this.plugin.settings, "unknownError")));
+        new import_obsidian11.Notice(localize(lang, "refreshFailed", err.message || t(this.plugin.settings, "unknownError")));
       } else {
         abandonLoadingState();
       }
@@ -41913,7 +41990,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     return this.buildMonthCache(newMonth).then(() => this.render()).catch((error) => {
       console.warn("[Dayline] Calendar month load failed:", error?.message || error);
       this.monthCache.delete(this._monthKey(newMonth));
-      new import_obsidian10.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+      new import_obsidian11.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
     });
   }
   /** Move keyboard focus `step` days from `dateStr`, turning the month when the target leaves it. */
@@ -41939,7 +42016,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       return current?.date === dateStr ? current : entry;
     }).sort((a, b) => Number(b.path === primaryPath) - Number(a.path === primaryPath));
     const doc = cell.ownerDocument || document;
-    const menu = new import_obsidian10.Menu();
+    const menu = new import_obsidian11.Menu();
     for (const entry of entries) {
       const mood = this.plugin.moodStore?.get(entry.path) || entry.mood;
       const name = entry.title || String(entry.path).split("/").pop().replace(/\.md$/i, "");
@@ -41953,11 +42030,11 @@ var CalendarView = class extends import_obsidian10.ItemView {
   _openNote(dateStr, indexedPath) {
     const indexedFile = indexedPath && this.app.vault.getAbstractFileByPath(indexedPath);
     let path = indexedPath;
-    if (!(indexedFile instanceof import_obsidian10.TFile)) {
+    if (!(indexedFile instanceof import_obsidian11.TFile)) {
       try {
         path = resolveDailyNoteTarget(this.app, this.plugin.settings, dateStr).path;
       } catch (error) {
-        new import_obsidian10.Notice(t(this.plugin.settings, error instanceof Error ? error.message : "sourceDailyUnavailable"));
+        new import_obsidian11.Notice(t(this.plugin.settings, error instanceof Error ? error.message : "sourceDailyUnavailable"));
         return;
       }
     }
@@ -41969,10 +42046,10 @@ var CalendarView = class extends import_obsidian10.ItemView {
         this._triggerWeatherAfterOpen(dateStr);
       }).catch((error) => {
         console.warn("[Dayline] Open note failed:", error?.message || error);
-        new import_obsidian10.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+        new import_obsidian11.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
       });
     };
-    if (file instanceof import_obsidian10.TFile) {
+    if (file instanceof import_obsidian11.TFile) {
       openFileInLeaf(file);
     } else {
       new CreateNoteModal(this.app, this.plugin.settings, dateStr, () => {
@@ -41981,7 +42058,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
           window.setTimeout(() => this._triggerWeatherAfterOpen(dateStr), 500);
         }).catch((error) => {
           console.warn("[Dayline] Create daily note failed:", error?.message || error);
-          new import_obsidian10.Notice(t(this.plugin.settings, "createNoteFailed", { error: error?.message || error }));
+          new import_obsidian11.Notice(t(this.plugin.settings, "createNoteFailed", { error: error?.message || error }));
         });
       }).open();
     }
@@ -42022,7 +42099,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     const validJournalFiles = /* @__PURE__ */ new Set();
     for (const leaf of mdLeaves) {
       const file = leaf.view?.file;
-      if (!(file instanceof import_obsidian10.TFile)) continue;
+      if (!(file instanceof import_obsidian11.TFile)) continue;
       const entry = lookupEntry(file.path);
       if (!entry) continue;
       validJournalFiles.add(file.path);
@@ -42057,7 +42134,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       const mdLeaves = this.app.workspace.getLeavesOfType("markdown");
       for (const leaf of mdLeaves) {
         const file = leaf.view?.file;
-        if (!(file instanceof import_obsidian10.TFile)) continue;
+        if (!(file instanceof import_obsidian11.TFile)) continue;
         if (!indexedPaths.has(file.path)) continue;
         activeJournalLeaves.add(leaf);
         this._observeNoteImages(leaf);
@@ -42165,7 +42242,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     try {
       const notePath = this._notePathForElement(el);
       const file = this.app.metadataCache.getFirstLinkpathDest(src, notePath);
-      if (!(file instanceof import_obsidian10.TFile)) {
+      if (!(file instanceof import_obsidian11.TFile)) {
         loader.remove();
         return;
       }
@@ -42211,7 +42288,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       void (async () => {
         try {
           const file = this._resolveImageFile(img);
-          if (!(file instanceof import_obsidian10.TFile)) return;
+          if (!(file instanceof import_obsidian11.TFile)) return;
           if (!this.plugin._isCurrentExifHover(hoverToken)) return;
           this.plugin._showExifTooltip(img, null, true);
           const fields = await this.exifCache.get(file);
@@ -42314,7 +42391,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     button.type = "button";
     button.setAttribute("aria-label", t(this.plugin.settings, "mediaMetadata"));
     button.title = t(this.plugin.settings, "mediaMetadata");
-    (0, import_obsidian10.setIcon)(button, "info");
+    (0, import_obsidian11.setIcon)(button, "info");
     const onPointerDown = (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -42352,7 +42429,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       const embedSrc = el.getAttribute("src");
       if (embedSrc && notePath) {
         const f = this.app.metadataCache.getFirstLinkpathDest(embedSrc, notePath);
-        if (f instanceof import_obsidian10.TFile) return f;
+        if (f instanceof import_obsidian11.TFile) return f;
       }
     }
     let parent = el.parentElement;
@@ -42361,7 +42438,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
         const embedSrc = parent.getAttribute("src");
         if (embedSrc && notePath) {
           const f = this.app.metadataCache.getFirstLinkpathDest(embedSrc, notePath);
-          if (f instanceof import_obsidian10.TFile) return f;
+          if (f instanceof import_obsidian11.TFile) return f;
         }
         break;
       }
@@ -42384,12 +42461,12 @@ var CalendarView = class extends import_obsidian10.ItemView {
     if (vaultPath && normalized.startsWith(vaultPath)) {
       const relative = normalized.substring(vaultPath.length + 1);
       const f = this.app.vault.getAbstractFileByPath(relative);
-      if (f instanceof import_obsidian10.TFile) return f;
+      if (f instanceof import_obsidian11.TFile) return f;
     }
     const fileName = normalized.split("/").pop();
     if (fileName) {
       const f = this.app.vault.getAbstractFileByPath(fileName);
-      if (f instanceof import_obsidian10.TFile) return f;
+      if (f instanceof import_obsidian11.TFile) return f;
     }
     return null;
   }
@@ -42422,7 +42499,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     const myVersion = (this._overlayVersions.get(leaf) || 0) + 1;
     this._overlayVersions.set(leaf, myVersion);
     const currentFile = leaf.view?.file;
-    if (currentFile !== file || !(currentFile instanceof import_obsidian10.TFile)) return;
+    if (currentFile !== file || !(currentFile instanceof import_obsidian11.TFile)) return;
     const cache = this.app.metadataCache.getFileCache(currentFile);
     let snap = this.weather.getCachedSnapshot(dateStr) || cache?.frontmatter?._calendar_weather || null;
     if (snap && !this.weather.isSnapshotCompatible(snap)) snap = null;
@@ -42436,7 +42513,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
     }
     if (snap && !this.weather.isSnapshotCompatible(snap)) snap = null;
     const latestFile = leaf.view?.file;
-    if (this.closed || generation !== (this._overlayGeneration || 0) || this._overlayDates.get(leaf) !== dateStr || latestFile !== file || !(latestFile instanceof import_obsidian10.TFile)) return;
+    if (this.closed || generation !== (this._overlayGeneration || 0) || this._overlayDates.get(leaf) !== dateStr || latestFile !== file || !(latestFile instanceof import_obsidian11.TFile)) return;
     if (myVersion < (this._overlayVersions.get(leaf) || 0)) return;
     if (!snap) return;
     this._claimOverlay(container);
@@ -42477,7 +42554,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       cls: "cal-overlay-edit-temp",
       attr: { "aria-label": editLabel, title: editLabel }
     });
-    (0, import_obsidian10.setIcon)(editBtn, "pencil");
+    (0, import_obsidian11.setIcon)(editBtn, "pencil");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openTemperatureEditor(dateStr, snap);
@@ -42487,7 +42564,7 @@ var CalendarView = class extends import_obsidian10.ItemView {
       cls: "cal-overlay-refresh",
       attr: { "aria-label": refreshLabel, title: refreshLabel }
     });
-    (0, import_obsidian10.setIcon)(refreshBtn, "refresh-cw");
+    (0, import_obsidian11.setIcon)(refreshBtn, "refresh-cw");
     refreshBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this._performOverlayRefresh(dateStr, refreshBtn, overlay).catch((err) => {
@@ -42568,13 +42645,13 @@ var CalendarView = class extends import_obsidian10.ItemView {
   }
   /* ----- Sync active date from the currently viewed leaf ----- */
   _syncActiveDate(leaf) {
-    leaf ?? (leaf = this.app.workspace.getActiveViewOfType?.(import_obsidian10.View)?.leaf);
+    leaf ?? (leaf = this.app.workspace.getActiveViewOfType?.(import_obsidian11.View)?.leaf);
     if (!leaf) {
       this._clearActiveDate();
       return;
     }
     const file = leaf.view?.file;
-    if (!(file instanceof import_obsidian10.TFile)) {
+    if (!(file instanceof import_obsidian11.TFile)) {
       this._clearActiveDate();
       return;
     }
@@ -42609,20 +42686,20 @@ var CalendarView = class extends import_obsidian10.ItemView {
     const missingDates = dateStrs.filter((date) => !this.weather.hasCachedSnapshot(date));
     const lang = getDisplayLanguage(this.plugin.settings);
     if (missingDates.length === 0) {
-      new import_obsidian10.Notice(localize(lang, "s_backfillAllDone"));
+      new import_obsidian11.Notice(localize(lang, "s_backfillAllDone"));
       return;
     }
-    new import_obsidian10.Notice(localize(lang, "s_backfillStarted", missingDates.length));
+    new import_obsidian11.Notice(localize(lang, "s_backfillStarted", missingDates.length));
     await this.weather.bulkBackfill(missingDates, (done, total) => {
       if (done % 5 === 0 || done === total) {
-        new import_obsidian10.Notice(localize(lang, "s_backfillProgress", done, total));
+        new import_obsidian11.Notice(localize(lang, "s_backfillProgress", done, total));
       }
     });
-    new import_obsidian10.Notice(localize(lang, "s_backfillDone", missingDates.length));
+    new import_obsidian11.Notice(localize(lang, "s_backfillDone", missingDates.length));
     this.render();
   }
 };
-var MobileDaylineView = class extends import_obsidian10.ItemView {
+var MobileDaylineView = class extends import_obsidian11.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -42645,7 +42722,7 @@ var MobileDaylineView = class extends import_obsidian10.ItemView {
       this.redirectTimer = null;
       this.plugin._redirectLegacyMobileDaylineLeaf(this.leaf).catch((error) => {
         console.warn("[Dayline] Could not migrate legacy mobile view:", error?.message || error);
-        new import_obsidian10.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+        new import_obsidian11.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
       }).finally(() => {
         this.redirecting = false;
       });
@@ -42656,7 +42733,7 @@ var MobileDaylineView = class extends import_obsidian10.ItemView {
     this.redirectTimer = null;
   }
 };
-var CreateNoteModal = class extends import_obsidian10.Modal {
+var CreateNoteModal = class extends import_obsidian11.Modal {
   constructor(app, settings, dateStr, onConfirm) {
     super(app);
     this.settings = settings;

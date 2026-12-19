@@ -2694,7 +2694,7 @@ body.is-dark .dayline-tour {
 /* Journal insights. The panel reuses Obsidian surfaces and mood tokens so it
    remains quiet beside the list and photo gallery in both themes. */
 .dayline-journal-insights[hidden] { display: none; }
-.dayline-journal-insights { container: journal-insights / inline-size; min-width: 0; padding: 2px 0 18px; }
+.dayline-journal-insights { container: journal-insights / inline-size; box-sizing: border-box; min-width: 0; max-width: 100%; padding: 2px 0 18px; overflow: hidden; }
 .dayline-insights-heading { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
 .dayline-insights-heading h3 { margin: 0; min-width: 0; font-size: var(--font-ui-medium); font-weight: var(--font-semibold); }
 .dayline-insights-year { min-width: 90px; max-width: 160px; height: 32px; font-weight: var(--font-semibold); }
@@ -2778,14 +2778,16 @@ button.dayline-insights-day:focus-visible { outline: 2px solid var(--interactive
 .dayline-insights-month > button { width: 100%; min-width: 0; padding: 0; border: 0; color: inherit; background: transparent; box-shadow: none; text-align: left; }
 .dayline-insights-months.is-expanded { grid-template-columns: 1fr; }
 .dayline-insights-months.is-expanded .dayline-insights-month > span:first-child { font-size: var(--font-ui-medium); }
-.dayline-insights-months.is-expanded .dayline-insights-days { grid-template-columns: repeat(7, minmax(36px, 1fr)); gap: 5px; }
+.dayline-insights-months.is-expanded .dayline-insights-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .dayline-insights-months.is-expanded .dayline-insights-day { min-height: 36px; color: var(--text-normal); font-size: var(--font-ui-small); }
 .dayline-insights-months.is-expanded .dayline-insights-day.is-blank { color: var(--text-faint); }
 
 @container journal-insights (max-width: 650px) {
   .dayline-insights-panels { display: flex; }
   .dayline-insights-content { display: block; padding-top: 0; }
-  .dayline-insights-content > section { display: none; margin-top: 14px; }
+  .dayline-insights-content > .dayline-insights-trend,
+  .dayline-insights-content > .dayline-insights-calendar,
+  .dayline-insights-content > .dayline-insights-labels { display: none; margin-top: 14px; }
   .dayline-journal-insights[data-current-panel='trend'] .dayline-insights-trend,
   .dayline-journal-insights[data-current-panel='calendar'] .dayline-insights-calendar,
   .dayline-journal-insights[data-current-panel='labels'] .dayline-insights-labels { display: block; }
@@ -2804,6 +2806,56 @@ button.dayline-insights-day:focus-visible { outline: 2px solid var(--interactive
   .dayline-insights-key { font-size: 10px; }
   .dayline-insights-months { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
   .dayline-insights-days { gap: 2px; }
-  .dayline-insights-months.is-expanded .dayline-insights-days { grid-template-columns: repeat(7, minmax(34px, 1fr)); }
+  .dayline-insights-months.is-expanded .dayline-insights-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .dayline-insights-months.is-expanded .dayline-insights-day { min-height: 44px; }
+}
+
+/* The full insights surface is also used in a workspace leaf. Keep the
+   calendar fluid in that wider page and prevent a narrow fallback from
+   producing horizontal overflow or clipped tooltip text. */
+.dayline-journal-insights.is-standalone {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 18px clamp(18px, 4vw, 42px) 32px;
+  overflow: auto;
+}
+.dayline-journal-insights-page .view-content,
+.dayline-journal-insights-page-content,
+.dayline-journal-insights-page-panel {
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.dayline-journal-insights-page .view-content { padding: 0; }
+.dayline-journal-insights-page-content { height: 100%; }
+.dayline-journal-insights.is-standalone .dayline-insights-content {
+  grid-template-columns: minmax(0, 1.5fr) minmax(250px, 0.85fr);
+  gap: 24px 32px;
+}
+.dayline-journal-insights.is-standalone .dayline-insights-months {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 18px;
+}
+.dayline-journal-insights.is-standalone .dayline-insights-tip {
+  white-space: nowrap;
+}
+
+@container journal-insights (min-width: 1100px) {
+  .dayline-journal-insights.is-standalone .dayline-insights-months {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@container journal-insights (max-width: 650px) {
+  .dayline-journal-insights.is-standalone {
+    padding-inline: 14px;
+  }
+  .dayline-journal-insights.is-standalone .dayline-insights-content {
+    display: block;
+  }
+  .dayline-journal-insights.is-standalone .dayline-insights-months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 11px 10px;
+  }
 }

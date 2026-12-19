@@ -7,6 +7,7 @@ import * as reports from '../src/mood-reports';
 import * as stats from '../src/journal-stats';
 import * as insights from '../src/journal-insights';
 import { JournalInsightsView } from '../src/journal-insights-view';
+import { JournalInsightsPage, JOURNAL_INSIGHTS_VIEW } from '../src/journal-insights-page';
 import { filterJournalEntries } from '../src/journal-timeline-filters';
 import { JournalTimelineView } from '../src/journal-timeline-view';
 
@@ -65,35 +66,44 @@ function pluginFor(entries: JournalEntry[], coarsePointer = false): DaylinePlugi
   return {
     settings: { displayLanguage: 'en', weatherTimezone: 'UTC' },
     capabilities: { isMobile: false, coarsePointer },
+    openJournalInsights: vi.fn(),
+    openTimelineWithFilter: vi.fn(),
+    ensureJournalIndexReady: vi.fn(async () => undefined),
     journalIndex: {
       isReady: true,
       getEntries: () => entries,
       filter: (filter: JournalFilter) => filterJournalEntries(entries, filter),
+      subscribe: vi.fn(() => () => undefined),
     },
   } as unknown as DaylinePlugin;
 }
 
 function timeline(entries: JournalEntry[]) {
-  const view = new JournalTimelineView({} as WorkspaceLeaf, pluginFor(entries));
+  const plugin = pluginFor(entries);
+  const view = new JournalTimelineView({} as WorkspaceLeaf, plugin);
   view.render();
   const root = view.contentEl;
-  const host = root.querySelector<HTMLElement>('.dayline-journal-insights')!;
   const switchMode = (mode: 'list' | 'gallery' | 'insights') => {
     root.querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)!.click();
+    if (mode === 'insights') {
+      expect(plugin.openJournalInsights).toHaveBeenCalledWith(view.filter);
+      expect(root.querySelector('.dayline-journal-insights')).toBeNull();
+      return;
+    }
     expect(root.querySelector('.dayline-timeline-modes [aria-pressed=true]')?.getAttribute('data-mode')).toBe(mode);
     expect(root.querySelector<HTMLElement>('.journal-timeline-list')!.hidden).toBe(mode !== 'list');
     expect(root.querySelector<HTMLElement>('.dayline-photo-gallery')!.hidden).toBe(mode !== 'gallery');
-    expect(host.hidden).toBe(mode !== 'insights');
   };
-  return { view, root, host, switchMode };
+  return { view, root, plugin, switchMode };
 }
 
 function panel(entries: JournalEntry[], touch = false) {
   const host = document.body.createDiv();
+  const filter = vi.fn();
   const open = vi.fn();
-  const view = new JournalInsightsView(host, pluginFor(entries, touch), vi.fn(), open);
+  const view = new JournalInsightsView(host, pluginFor(entries, touch), filter, open);
   view.update(entries, {});
-  return { view, host, open };
+  return { view, host, filter, open };
 }
 
 describe('journal insights in the timeline', () => {
@@ -101,22 +111,22 @@ describe('journal insights in the timeline', () => {
     const projection = vi.spyOn(insights, 'buildJournalInsights');
     const fullStats = vi.spyOn(stats, 'calculateJournalStats');
     const moodReports = vi.spyOn(reports, 'buildMoodReports');
-    const { view, host, switchMode } = timeline([entry('2026-01-03', 'Lake', 1, 'grateful')]);
+    const { view, plugin, switchMode } = timeline([entry('2026-01-03', 'Lake', 1, 'grateful')]);
     switchMode('gallery');
     view.render();
     switchMode('list');
     for (const spy of [projection, fullStats, moodReports]) expect(spy).not.toHaveBeenCalled();
-    expect(host.childElementCount).toBe(0);
-
     switchMode('insights');
-    expect(host.querySelector('svg')).not.toBeNull();
+    expect(plugin.openJournalInsights).toHaveBeenCalledOnce();
+    expect(projection).not.toHaveBeenCalled();
+
+    const direct = panel([entry('2026-01-03', 'Lake', 1, 'grateful')]);
+    expect(direct.host.querySelector('svg')).not.toBeNull();
     for (const spy of [projection, fullStats, moodReports]) {
       expect(spy).toHaveBeenCalled();
       spy.mockClear();
     }
-    switchMode('gallery');
-    expect(host.childElementCount).toBe(0);
-    switchMode('list');
+    direct.view.destroy();
     view.render();
     for (const spy of [projection, fullStats, moodReports]) expect(spy).not.toHaveBeenCalled();
     view.onClose();
@@ -125,66 +135,46 @@ describe('journal insights in the timeline', () => {
   it('updates insights on search, drills into a feeling, and lets the user remove just that filter', () => {
     const first = entry('2026-03-01', 'Lake walk', 1, 'grateful');
     const second = entry('2026-03-02', 'Lake reading', 0, 'focused');
-    const { view, root, host, switchMode } = timeline([
-      first, second, entry('2026-03-03', 'Town', 2, 'joyful'), entry('2025-03-01', 'Lake', 1, 'grateful'),
-    ]);
-    switchMode('insights');
-    const search = root.querySelector<HTMLInputElement>('input[type=search]')!;
-    search.value = 'lake';
-    search.dispatchEvent(new Event('input'));
-    vi.advanceTimersByTime(200);
+    const all = [first, second, entry('2026-03-03', 'Town', 2, 'joyful'), entry('2025-03-01', 'Lake', 1, 'grateful')];
+    const filtered = filterJournalEntries(all, { query: 'lake' });
+    const { view, host, filter } = panel(filtered);
+    view.update(filtered, { query: 'lake' });
     expect(host.textContent).toContain('Filtered results');
     expect(host.querySelector('[data-label="joyful"]')).toBeNull();
     expect(host.querySelector('[data-label="grateful"] strong')?.textContent).toBe('+1.0');
     host.querySelector<HTMLElement>('[data-label="grateful"] strong')!.click();
-    expect(view.viewMode).toBe('list');
-    expect(view.filter).toMatchObject({ query: 'lake', moodLabel: 'grateful', from: '2026-01-01', to: '2026-12-31' });
-    const paths = () => [...root.querySelectorAll<HTMLElement>('.journal-timeline-entry')].map(card => card.dataset.path);
-    expect(paths()).toEqual([first.path]);
-    root.querySelector<HTMLButtonElement>('[data-filter-key="moodLabel"]')!.click();
-    expect(paths().sort()).toEqual([first.path, second.path]);
-    expect(search.value).toBe('lake');
-    view.onClose();
+    expect(filter).toHaveBeenCalledWith(expect.objectContaining({ query: 'lake', moodLabel: 'grateful', from: '2026-01-01', to: '2026-12-31' }));
+    view.destroy();
   });
 
   it('keeps narrower date bounds and treats a neutral score as an active filter', () => {
     const neutral = entry('2026-03-05', 'Still water', 0, 'calm');
-    const { view, root, host, switchMode } = timeline([
+    const { view, host, filter } = panel([
       neutral, entry('2026-03-02', 'Rain', -1, 'tired'), entry('2026-03-10', 'Late', 0),
     ]);
-    view.filter = { from: '2026-03-02', to: '2026-03-05' };
-    switchMode('insights');
+    view.update([neutral, entry('2026-03-02', 'Rain', -1, 'tired')], { from: '2026-03-02', to: '2026-03-05' });
     expect(host.querySelector('[data-score="0"]')?.textContent).toContain('50%');
     host.querySelector<HTMLButtonElement>('[data-score="0"]')!.click();
-    expect(view.viewMode).toBe('list');
-    expect(view.filter).toMatchObject({ from: '2026-03-02', to: '2026-03-05', moodScore: 0 });
-    expect(root.querySelectorAll('.journal-timeline-entry')).toHaveLength(1);
-    expect(root.querySelector<HTMLElement>('.journal-timeline-entry')?.dataset.path).toBe(neutral.path);
-    view.onClose();
+    expect(filter).toHaveBeenCalledWith({ from: '2026-03-02', to: '2026-03-05', moodScore: 0 });
+    view.destroy();
   });
 
   it('delegates clicks to the host, follows the latest entry and releases its listeners when closed', () => {
     const entries = [entry('2026-03-15', 'First draft', 1, 'hopeful')];
-    const { view, host, switchMode } = timeline(entries);
-    const open = vi.spyOn(view, 'openEntry').mockResolvedValue(undefined);
-    const registered = vi.spyOn(host, 'addEventListener');
+    const { view, host, open } = panel(entries);
     const removed = vi.spyOn(host, 'removeEventListener');
-    switchMode('insights');
     entries[0] = { ...entries[0], path: 'Daily/replaced.md', title: 'After a rename' };
-    view.render();
+    view.update(entries, {});
     const cell = host.querySelector<HTMLButtonElement>('[data-date="2026-03-15"]')!;
     // A clone has no directly bound listeners and must still activate its date.
     const clone = cell.cloneNode(true) as HTMLButtonElement;
     cell.replaceWith(clone);
     clone.createSpan().click();
     expect(open).toHaveBeenCalledOnce();
-    expect(open).toHaveBeenCalledWith(entries[0].path);
-    expect(registered.mock.calls.filter(([type]) => type === 'click')).toHaveLength(1);
-    view.onClose();
+    expect(open).toHaveBeenCalledWith(entries[0]);
+    view.destroy();
     expect(host.childElementCount).toBe(0);
-    for (const [type, handler] of registered.mock.calls) {
-      expect(removed).toHaveBeenCalledWith(type, handler);
-    }
+    expect(removed.mock.calls.some(([type]) => type === 'click')).toBe(true);
   });
 
   it('exposes day details on hover and focus, with one tab stop and keyboard navigation across months', () => {
@@ -277,5 +267,35 @@ describe('journal insights in the timeline', () => {
     host.querySelector<HTMLButtonElement>('button[data-month=""]')!.click();
     expect(document.activeElement).toBe(month());
     view.destroy();
+  });
+});
+
+describe('standalone journal insights page', () => {
+  it('opens as its own workspace view, updates from the index, and cleans up on close', async () => {
+    const entries = [entry('2026-03-15', 'First draft', 1, 'hopeful')];
+    const plugin = pluginFor(entries);
+    let notify: (() => void) | undefined;
+    const unsubscribe = vi.fn();
+    plugin.journalIndex.subscribe = vi.fn((listener: () => void) => {
+      notify = listener;
+      return unsubscribe;
+    }) as never;
+    const page = new JournalInsightsPage({} as WorkspaceLeaf, plugin);
+
+    expect(page.getViewType()).toBe(JOURNAL_INSIGHTS_VIEW);
+    await page.onOpen();
+    await Promise.resolve();
+    expect(page.containerEl.classList.contains('dayline-journal-insights-page')).toBe(true);
+    expect(page.contentEl.querySelector('.dayline-journal-insights-page-panel')).not.toBeNull();
+    expect(page.contentEl.querySelector('svg')).not.toBeNull();
+
+    entries.push(entry('2026-03-16', 'Second draft', 2, 'joyful'));
+    notify?.();
+    expect(page.contentEl.querySelector('[data-label="joyful"]')).not.toBeNull();
+
+    page.onClose();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(page.containerEl.classList.contains('dayline-journal-insights-page')).toBe(false);
+    expect(page.contentEl.querySelector<HTMLElement>('.dayline-journal-insights-page-panel')?.childElementCount).toBe(0);
   });
 });
