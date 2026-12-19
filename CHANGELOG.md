@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.16.0 (2026-12-19)
+
+Open **Insights** from the timeline’s stats row or run **Open journal insights** to explore your writing and moods in a dedicated tab.
+
+### Added
+- **Year in pixels.** Choose a year to see five mood levels, days you wrote without logging a mood, and blank days. Open a journal entry from its date. On touch screens, tap a month first to expand it.
+- **Writing and mood trends.** See writing days, entry and favorite counts, current and longest streaks, and the mood distribution. Compare average mood with the number of records by week, month or year. Gaps show periods with no mood records.
+- **Explore the entries behind the numbers.** Insights follows timeline searches and filters. Select a mood level or a frequent feeling label to return to the matching entries.
+
+### Also included since 2.13.1
+- Browse monthly photo albums, swipe through photos in the Lightbox, choose covers, star entries and revisit random memories.
+- Faster journal indexing and filtering, clearer tablet icons, and more room above the floating toolbar on phones.
+
+### Release assets
+- For a manual installation, download `dayline.zip` and extract its contents into `.obsidian/plugins/dayline-journal/` in your vault.
+- Individual files are also available: `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+在时间线统计栏点击「洞察」，或从命令面板运行「打开日记洞察」，就能在独立标签页里回顾写作与心情变化。
+
+### 新增
+- **年度心情像素墙**。按年份查看五档心情、写了日记但没有记录心情的日子，以及留白的日子。点选日期即可打开日记，触屏设备上先点月份展开。
+- **写作与心情趋势**。查看写作天数、日记篇数、收藏数、当前和最长连续写作天数，以及心情分布。按周、月或年对照心情均分和记录次数，缺少心情记录的时段会留空。
+- **从统计回到日记**。洞察会沿用时间线的搜索和筛选条件。点选心情档位或高频心情标签，即可回到列表查看匹配的日记。
+
+### 从 2.13.1 升级还可体验
+- 按月浏览照片墙，在大图预览中滑动切换照片、设置封面，给日记加星收藏，或随机重温往事。
+- 日记索引与筛选提速，平板图标更清晰，手机底部为浮动工具栏预留了更多空间。
+
+### 发布资源
+- 手动安装请下载 `dayline.zip`，将其中的文件解压到仓库的 `.obsidian/plugins/dayline-journal/` 目录。
+- 也可单独下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.15.0 (2026-12-14)
 
 Browse your journal through photos, revisit a random entry or pick a cover without leaving the timeline.
