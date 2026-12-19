@@ -138,13 +138,29 @@ describe('tablet vs phone layout routing', () => {
     expect(guard.slice(0, guard.indexOf('onOpen:'))).not.toContain('openMoodPicker');
   });
 
-  it('squares the tablet icon buttons that Obsidian pads as text buttons', () => {
+  it.each([
+    '.cal-icon-button',
+    '.cal-weather-refresh',
+    '.cal-otd-nav-btn',
+    '.cal-otd-close',
+    '.dayline-note-media-info',
+    '.dayline-card-favorite',
+    '.dayline-lightbox-nav button',
+    '.dayline-mobile-mode-button',
+    '.journal-timeline-actions button',
+    '.journal-timeline-filter-row > button',
+  ])('protects the tablet icon and touch target for %s', selector => {
     // Obsidian's `.is-tablet button:not(.clickable-icon) { padding: 4px 20px }`
     // outranks `.cal-icon-button`, collapsing a 44px button's glyph to ~4px.
-    expect(stylesSource).toContain('body.dayline-tablet .cal-icon-button,');
-    const rule = stylesSource.slice(stylesSource.indexOf('body.dayline-tablet .cal-icon-button,'));
-    expect(rule).toContain('padding: 8px');
-    expect(rule).toContain('min-width: 44px');
+    const target = `body.dayline-tablet ${selector}`;
+    const button = sliceBetween(stylesSource, target, '}');
+    expect(button).toContain('padding: 8px');
+    expect(button).toContain('min-width: 44px');
+    expect(button).toContain('min-height: 44px');
+    const icon = sliceBetween(stylesSource, `${target} > svg`, '}');
+    expect(icon).toContain('flex: 0 0 auto');
+    expect(icon).toContain('width: 18px');
+    expect(icon).toContain('height: 18px');
   });
 
   it('scopes the coarse-pointer in-cell CSS to the phone layout, not all mobile hosts', () => {

@@ -2005,32 +2005,33 @@ input.cal-wt-value:focus-visible {
    keep their glyph at a touch-legible size. */
 body.dayline-tablet .cal-icon-button,
 body.dayline-tablet .cal-weather-refresh,
-body.dayline-tablet .cal-nav,
-body.dayline-tablet .cal-otd-header-button,
+body.dayline-tablet .cal-otd-nav-btn,
+body.dayline-tablet .cal-otd-close,
+body.dayline-tablet .dayline-note-media-info,
+body.dayline-tablet .dayline-card-favorite,
+body.dayline-tablet .dayline-lightbox-nav button,
 body.dayline-tablet .dayline-mobile-mode-button,
 body.dayline-tablet .journal-timeline-actions button,
 body.dayline-tablet .journal-timeline-filter-row > button {
+  min-width: 44px;
+  min-height: 44px;
   padding: 8px;
   box-sizing: border-box;
 }
 body.dayline-tablet .cal-icon-button > svg,
 body.dayline-tablet .cal-weather-refresh > svg,
-body.dayline-tablet .cal-otd-header-button > svg,
+body.dayline-tablet .cal-otd-nav-btn > svg,
+body.dayline-tablet .cal-otd-close > svg,
+body.dayline-tablet .dayline-note-media-info > svg,
+body.dayline-tablet .dayline-card-favorite > svg,
+body.dayline-tablet .dayline-lightbox-nav button > svg,
+body.dayline-tablet .dayline-mobile-mode-button > svg,
 body.dayline-tablet .journal-timeline-actions button > svg,
 body.dayline-tablet .journal-timeline-filter-row > button > svg {
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
   max-width: none;
-}
-/* A 44px touch box around the glyph, without letting the box double as a
-   full-width text button. */
-body.dayline-tablet .cal-icon-button,
-body.dayline-tablet .cal-weather-refresh,
-body.dayline-tablet .journal-timeline-actions button,
-body.dayline-tablet .journal-timeline-filter-row > button {
-  min-width: 44px;
-  min-height: 44px;
 }
 
 /* A sidebar or main-area view dragged very wide must not inflate seven date
