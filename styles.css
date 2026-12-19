@@ -1722,8 +1722,42 @@ input.cal-wt-value:focus-visible {
 .journal-filter-chip > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .journal-filter-chip-remove { display: flex; flex: 0 0 12px; }
 .journal-filter-chip-remove svg { width: 12px; height: 12px; }
-.journal-timeline-stats-details { margin: 4px 0 12px; border-bottom: 1px solid var(--background-modifier-border); }
-.journal-timeline-stats-details > summary { padding: 8px 0; color: var(--text-muted); font-size: 12px; cursor: pointer; overflow-wrap: anywhere; }
+.dayline-timeline-stats-row {
+  display: flow-root;
+  margin: 4px 0 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.dayline-timeline-stats-row button.dayline-open-insights {
+  float: inline-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 8px;
+  padding: 0 5px;
+  height: auto;
+  min-height: 32px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.dayline-timeline-stats-row button.dayline-open-insights:hover { background: var(--background-modifier-hover); }
+.dayline-open-insights svg { display: block; width: 14px; height: 14px; }
+.journal-timeline-stats-details > summary {
+  padding: 8px 0;
+  line-height: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.journal-timeline-stats-details > .journal-timeline-stats { clear: both; }
+:is(.dayline-tablet, .dayline-mobile, .is-mobile) .dayline-timeline-stats-row button.dayline-open-insights {
+  min-width: 44px;
+  min-height: 44px;
+}
+:is(.dayline-tablet, .dayline-mobile, .is-mobile) .journal-timeline-stats-details > summary { padding-block: 14px; }
 .journal-timeline-stats-summary { margin-inline-start: 10px; }
 /* Open, the third card already says how many days were written. */
 .journal-timeline-stats-details[open] .journal-timeline-stats-summary { display: none; }
@@ -2055,6 +2089,7 @@ body.dayline-phone .cal-sidebar .cal-mood-empty {
   }
 }
 @media (pointer: coarse) {
+  .dayline-timeline-stats-row button.dayline-open-insights,
   .dayline-timeline-modes button, .dayline-gallery-toolbar button, .dayline-lightbox-nav button, .dayline-modal-actions button, .dayline-card-favorite,
   .cal-icon-button, .cal-weather-refresh, .dayline-note-media-info,
   .cal-otd-button, .cal-otd-header-button, .cal-otd-strip, .cal-filter-field input, .cal-filter-field select,

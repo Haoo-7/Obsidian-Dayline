@@ -83,13 +83,8 @@ function timeline(entries: JournalEntry[]) {
   const view = new JournalTimelineView({} as WorkspaceLeaf, plugin);
   view.render();
   const root = view.contentEl;
-  const switchMode = (mode: 'list' | 'gallery' | 'insights') => {
+  const switchMode = (mode: 'list' | 'gallery') => {
     root.querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)!.click();
-    if (mode === 'insights') {
-      expect(plugin.openJournalInsights).toHaveBeenCalledWith(view.filter);
-      expect(root.querySelector('.dayline-journal-insights')).toBeNull();
-      return;
-    }
     expect(root.querySelector('.dayline-timeline-modes [aria-pressed=true]')?.getAttribute('data-mode')).toBe(mode);
     expect(root.querySelector<HTMLElement>('.journal-timeline-list')!.hidden).toBe(mode !== 'list');
     expect(root.querySelector<HTMLElement>('.dayline-photo-gallery')!.hidden).toBe(mode !== 'gallery');
@@ -111,12 +106,13 @@ describe('journal insights in the timeline', () => {
     const projection = vi.spyOn(insights, 'buildJournalInsights');
     const fullStats = vi.spyOn(stats, 'calculateJournalStats');
     const moodReports = vi.spyOn(reports, 'buildMoodReports');
-    const { view, plugin, switchMode } = timeline([entry('2026-01-03', 'Lake', 1, 'grateful')]);
+    const { view, root, plugin, switchMode } = timeline([entry('2026-01-03', 'Lake', 1, 'grateful')]);
     switchMode('gallery');
     view.render();
     switchMode('list');
     for (const spy of [projection, fullStats, moodReports]) expect(spy).not.toHaveBeenCalled();
-    switchMode('insights');
+    root.querySelector<HTMLButtonElement>('.dayline-open-insights')!.click();
+    expect(root.querySelector('.dayline-journal-insights')).toBeNull();
     expect(plugin.openJournalInsights).toHaveBeenCalledOnce();
     expect(projection).not.toHaveBeenCalled();
 
@@ -132,7 +128,27 @@ describe('journal insights in the timeline', () => {
     view.onClose();
   });
 
-  it('updates insights on search, drills into a feeling, and lets the user remove just that filter', () => {
+  it('opens insights with pending search text while preserving the gallery and disclosure', () => {
+    const { view, root, plugin, switchMode } = timeline([entry('2026-03-01', 'Lake', 0)]);
+    view.filter = { moodScore: 0 };
+    switchMode('gallery');
+    const trigger = root.querySelector<HTMLButtonElement>('.dayline-open-insights')!;
+    expect(trigger.closest('.dayline-timeline-modes, details')).toBeNull();
+    expect(trigger.hasAttribute('aria-pressed')).toBe(false);
+    expect(trigger.getAttribute('aria-label')).toBe('Open journal insights');
+    const query = root.querySelector<HTMLInputElement>('input[type=search]')!;
+    query.value = 'Lake';
+    query.dispatchEvent(new Event('input'));
+    trigger.click();
+    expect(plugin.openJournalInsights).toHaveBeenCalledWith({ query: 'Lake', moodScore: 0 });
+    expect(view.viewMode).toBe('gallery');
+    expect(root.querySelector('details')!.open).toBe(false);
+    vi.advanceTimersByTime(200);
+    expect(view.filter.query).toBe('Lake');
+    view.onClose();
+  });
+
+  it('drills into a feeling within the filtered results', () => {
     const first = entry('2026-03-01', 'Lake walk', 1, 'grateful');
     const second = entry('2026-03-02', 'Lake reading', 0, 'focused');
     const all = [first, second, entry('2026-03-03', 'Town', 2, 'joyful'), entry('2025-03-01', 'Lake', 1, 'grateful')];

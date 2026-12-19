@@ -31002,10 +31002,6 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.updateResults();
   }
   setViewMode(mode) {
-    if (mode === "insights") {
-      void this.plugin.openJournalInsights(this.filter);
-      return;
-    }
     this.viewMode = mode;
     this.updateResults(false);
   }
@@ -31097,8 +31093,9 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       if (stats) {
         const open = stats.open;
         const focused = stats.contains(document.activeElement);
+        const statsRow2 = stats.parentElement;
         stats.remove();
-        this.renderStats(root, root.querySelector(".journal-timeline-pending-edit") || root.querySelector(".journal-timeline-list"));
+        this.renderStats(statsRow2);
         const replacement = root.querySelector(".journal-timeline-stats-details");
         replacement.open = open;
         if (focused) replacement.querySelector("summary").focus();
@@ -31149,14 +31146,27 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       void this.plugin.createDailyNoteForToday();
     });
     const modes = root.createDiv({ cls: "dayline-timeline-modes", attr: { role: "group", "aria-label": t(this.plugin.settings, "timelineTitle") } });
-    for (const [mode, key] of [["list", "timelineList"], ["gallery", "photoGallery"], ["insights", "journalInsights"]]) {
+    for (const [mode, key] of [["list", "timelineList"], ["gallery", "photoGallery"]]) {
       const button = modes.createEl("button", { attr: { type: "button", "data-mode": mode } });
-      (0, import_obsidian2.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), mode === "gallery" ? "layout-grid" : mode === "insights" ? "chart-line" : "list");
+      (0, import_obsidian2.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), mode === "gallery" ? "layout-grid" : "list");
       button.createSpan({ text: t(this.plugin.settings, key) });
       button.onclick = () => this.setViewMode(mode);
     }
-    this.renderFilters(root);
-    this.renderStats(root);
+    const search = this.renderFilters(root);
+    const statsRow = root.createDiv({ cls: "dayline-timeline-stats-row" });
+    const openLabel = t(this.plugin.settings, "openJournalInsights");
+    const insights = statsRow.createEl("button", {
+      cls: "dayline-open-insights",
+      text: t(this.plugin.settings, "journalInsights"),
+      attr: { type: "button", "aria-label": openLabel, title: openLabel }
+    });
+    (0, import_obsidian2.setIcon)(insights.createSpan({ attr: { "aria-hidden": "true" } }), "arrow-up-right");
+    insights.onclick = () => {
+      const filter = { ...this.filter };
+      if (this.searchDebounceTimer !== null) filter.query = search.value || void 0;
+      void this.plugin.openJournalInsights(filter);
+    };
+    this.renderStats(statsRow);
     root.createDiv({ cls: "journal-timeline-list" });
     root.createDiv({ cls: "dayline-photo-gallery" });
     this.renderMode(entries);
@@ -31183,11 +31193,10 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       this.renderList(list, entries);
     }
   }
-  renderStats(root, before = null) {
+  renderStats(root) {
     const entries = this.index.getEntries();
     const stats = this._journalStats(entries);
     const details = root.createEl("details", { cls: "journal-timeline-stats-details" });
-    if (before) root.insertBefore(details, before);
     const summary = details.createEl("summary");
     summary.createSpan({ text: t(this.plugin.settings, "allJournalStats") });
     const written = stats.monthRecordedDays;
@@ -31403,6 +31412,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       select.addEventListener("blur", () => this.updateFilterOptions());
     }
     this.renderFilterSummary(filters);
+    return query;
   }
   syncFilterControls() {
     for (const [key, control] of Object.entries(this.filterControls || {})) {

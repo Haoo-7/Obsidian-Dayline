@@ -213,11 +213,7 @@ export class JournalTimelineView extends ItemView {
     this.updateResults();
   }
 
-  setViewMode(mode: 'list' | 'gallery' | 'insights') {
-    if (mode === 'insights') {
-      void this.plugin.openJournalInsights(this.filter);
-      return;
-    }
+  setViewMode(mode: 'list' | 'gallery') {
     this.viewMode = mode;
     this.updateResults(false);
   }
@@ -323,8 +319,9 @@ export class JournalTimelineView extends ItemView {
       if (stats) {
         const open = stats.open;
         const focused = stats.contains(document.activeElement);
+        const statsRow = stats.parentElement;
         stats.remove();
-        this.renderStats(root, root.querySelector('.journal-timeline-pending-edit') || root.querySelector('.journal-timeline-list'));
+        this.renderStats(statsRow);
         const replacement = root.querySelector('.journal-timeline-stats-details');
         replacement.open = open;
         if (focused) replacement.querySelector('summary').focus();
@@ -371,14 +368,28 @@ export class JournalTimelineView extends ItemView {
     setIcon(newButton, 'file-plus-2');
     newButton.addEventListener('click', () => { void this.plugin.createDailyNoteForToday(); });
     const modes = root.createDiv({ cls: 'dayline-timeline-modes', attr: { role: 'group', 'aria-label': t(this.plugin.settings, 'timelineTitle') } });
-    for (const [mode, key] of [['list', 'timelineList'], ['gallery', 'photoGallery'], ['insights', 'journalInsights']] as const) {
+    for (const [mode, key] of [['list', 'timelineList'], ['gallery', 'photoGallery']] as const) {
       const button = modes.createEl('button', { attr: { type: 'button', 'data-mode': mode } });
-      setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), mode === 'gallery' ? 'layout-grid' : mode === 'insights' ? 'chart-line' : 'list');
+      setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), mode === 'gallery' ? 'layout-grid' : 'list');
       button.createSpan({ text: t(this.plugin.settings, key) });
       button.onclick = () => this.setViewMode(mode);
     }
-    this.renderFilters(root);
-    this.renderStats(root);
+    const search = this.renderFilters(root);
+    const statsRow = root.createDiv({ cls: 'dayline-timeline-stats-row' });
+    const openLabel = t(this.plugin.settings, 'openJournalInsights');
+    const insights = statsRow.createEl('button', {
+      cls: 'dayline-open-insights',
+      text: t(this.plugin.settings, 'journalInsights'),
+      attr: { type: 'button', 'aria-label': openLabel, title: openLabel },
+    });
+    setIcon(insights.createSpan({ attr: { 'aria-hidden': 'true' } }), 'arrow-up-right');
+    insights.onclick = () => {
+      const filter = { ...this.filter };
+      // A click can precede the debounced timeline search.
+      if (this.searchDebounceTimer !== null) filter.query = search.value || undefined;
+      void this.plugin.openJournalInsights(filter);
+    };
+    this.renderStats(statsRow);
     root.createDiv({ cls: 'journal-timeline-list' });
     root.createDiv({ cls: 'dayline-photo-gallery' });
     this.renderMode(entries);
@@ -407,13 +418,12 @@ export class JournalTimelineView extends ItemView {
     }
   }
 
-  renderStats(root, before = null) {
+  renderStats(root) {
     const entries = this.index.getEntries();
     // `today` and the week start come from the configured timezone/settings so the
     // streak and month figures match the dates the rest of the plugin shows.
     const stats = this._journalStats(entries);
     const details = root.createEl('details', { cls: 'journal-timeline-stats-details' });
-    if (before) root.insertBefore(details, before);
     const summary = details.createEl('summary');
     summary.createSpan({ text: t(this.plugin.settings, 'allJournalStats') });
     // A count, not "this month 10%": a percentage read like a goal the user was
@@ -515,7 +525,7 @@ export class JournalTimelineView extends ItemView {
     this.searchDebounceTimer = null;
   }
 
-  renderFilters(root) {
+  renderFilters(root: HTMLElement): HTMLInputElement {
     const filters = root.createDiv({ cls: 'journal-timeline-filter-area' });
     const row = filters.createDiv({ cls: 'journal-timeline-filter-row' });
     const query = row.createEl('input', {
@@ -622,6 +632,7 @@ export class JournalTimelineView extends ItemView {
       select.addEventListener('blur', () => this.updateFilterOptions());
     }
     this.renderFilterSummary(filters);
+    return query;
   }
 
   syncFilterControls() {
