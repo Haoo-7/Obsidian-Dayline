@@ -214,7 +214,7 @@ describe('nine-language key parity and count plurals', () => {
     // Independent daily-note settings also provide a live path preview.
     // Following shows the core configuration under its own heading.
     // Gallery, memory, journal actions and navigation add 26 labels.
-    expect(englishKeys).toHaveLength(405);
+    expect(englishKeys).toHaveLength(427);
     expect(englishKeys).not.toContain('reminderHourPrompt');
     expect(englishKeys).not.toContain('thisMonth');
 

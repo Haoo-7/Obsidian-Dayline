@@ -167,6 +167,7 @@ export interface JournalFilter {
   to?: string;
   sourceId?: string;
   moodScore?: number;
+  moodLabel?: string;
   favoriteOnly?: boolean;
   media?: JournalMediaFilter;
   /** Stable location key returned by the timeline location option helper. */

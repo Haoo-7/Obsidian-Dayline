@@ -436,6 +436,9 @@ class DaylinePlugin extends Plugin {
       openPhotoGallery: this.addCommand({
         id: 'open-photo-gallery', name: t(this.settings, 'openPhotoGallery'), callback: () => this.openTimelineGallery(),
       }),
+      openJournalInsights: this.addCommand({
+        id: 'open-journal-insights', name: t(this.settings, 'openJournalInsights'), callback: () => this.openJournalInsights(),
+      }),
       randomMemory: this.addCommand({
         id: 'open-random-memory', name: t(this.settings, 'randomMemory'), callback: () => this.openRandomMemory(),
       }),
@@ -966,6 +969,18 @@ class DaylinePlugin extends Plugin {
     const open = (leaf?: WorkspaceLeaf) => {
       const view = leaf?.view as JournalTimelineView | undefined;
       view?.setViewMode?.('gallery');
+    };
+    if (this._usesPhoneDaylineMode()) {
+      await this._activateMobileMode('timeline', ({ leaf }: { leaf: WorkspaceLeaf }) => open(leaf));
+    } else if (await this.activateTimeline()) {
+      open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]);
+    }
+  }
+
+  async openJournalInsights() {
+    const open = (leaf?: WorkspaceLeaf) => {
+      const view = leaf?.view as JournalTimelineView | undefined;
+      view?.setViewMode?.('insights');
     };
     if (this._usesPhoneDaylineMode()) {
       await this._activateMobileMode('timeline', ({ leaf }: { leaf: WorkspaceLeaf }) => open(leaf));

@@ -1218,7 +1218,29 @@ var init_i18n = __esm({
         weekStartSystem: "\u8DDF\u968F\u7CFB\u7EDF",
         weekly: "\u6309\u5468",
         year: "\u5E74\u4EFD",
-        yearly: "\u6309\u5E74"
+        yearly: "\u6309\u5E74",
+        journalInsights: "\u6D1E\u5BDF",
+        openJournalInsights: "\u6253\u5F00\u65E5\u8BB0\u6D1E\u5BDF",
+        insightsEntries: "\u65E5\u8BB0\u7BC7\u6570",
+        insightsDays: "\u5199\u4F5C\u5929\u6570",
+        insightsYear: "\u5E74\u5EA6\u5FC3\u60C5",
+        insightsWritten: "\u5DF2\u5199",
+        insightsBlank: "\u672A\u5199",
+        insightsTrend: "\u5FC3\u60C5\u8D8B\u52BF",
+        insightsDistribution: "\u5FC3\u60C5\u5206\u5E03",
+        insightsLabels: "\u5FC3\u60C5\u6807\u7B7E",
+        insightsFrequency: "\u8BB0\u5F55\u6B21\u6570",
+        insightsFiltered: "\u5F53\u524D\u7B5B\u9009",
+        insightsAll: "\u5168\u90E8\u65E5\u8BB0",
+        insightsPixels: "\u5E74\u5386",
+        insightsTrends: "\u8D8B\u52BF",
+        insightsTags: "\u6807\u7B7E",
+        insightsWeek: "\u5468",
+        insightsMonth: "\u6708",
+        insightsAnnual: "\u5E74",
+        insightsEmpty: "\u8FD9\u4E00\u5E74\u8FD8\u6CA1\u6709\u65E5\u8BB0",
+        insightsNoLabels: "\u6682\u65E0\u5FC3\u60C5\u6807\u7B7E",
+        insightsAllYears: "\u5168\u90E8\u5E74\u4EFD"
       },
       "zh-tw": {
         timelineList: "\u5217\u8868",
@@ -1625,7 +1647,29 @@ var init_i18n = __esm({
         weekStartSystem: "\u4F9D\u7167\u7CFB\u7D71",
         weekly: "\u6309\u9031",
         year: "\u5E74\u4EFD",
-        yearly: "\u6309\u5E74"
+        yearly: "\u6309\u5E74",
+        journalInsights: "\u6D1E\u5BDF",
+        openJournalInsights: "\u958B\u555F\u65E5\u8A18\u6D1E\u5BDF",
+        insightsEntries: "\u65E5\u8A18\u7BC7\u6578",
+        insightsDays: "\u5BEB\u4F5C\u5929\u6578",
+        insightsYear: "\u5E74\u5EA6\u5FC3\u60C5",
+        insightsWritten: "\u5DF2\u5BEB",
+        insightsBlank: "\u672A\u5BEB",
+        insightsTrend: "\u5FC3\u60C5\u8DA8\u52E2",
+        insightsDistribution: "\u5FC3\u60C5\u5206\u5E03",
+        insightsLabels: "\u5FC3\u60C5\u6A19\u7C64",
+        insightsFrequency: "\u8A18\u9304\u6B21\u6578",
+        insightsFiltered: "\u76EE\u524D\u7BE9\u9078",
+        insightsAll: "\u5168\u90E8\u65E5\u8A18",
+        insightsPixels: "\u5E74\u66C6",
+        insightsTrends: "\u8DA8\u52E2",
+        insightsTags: "\u6A19\u7C64",
+        insightsWeek: "\u9031",
+        insightsMonth: "\u6708",
+        insightsAnnual: "\u5E74",
+        insightsEmpty: "\u9019\u4E00\u5E74\u9084\u6C92\u6709\u65E5\u8A18",
+        insightsNoLabels: "\u66AB\u7121\u5FC3\u60C5\u6A19\u7C64",
+        insightsAllYears: "\u5168\u90E8\u5E74\u4EFD"
       },
       "en": {
         timelineList: "List",
@@ -2032,7 +2076,29 @@ var init_i18n = __esm({
         weekStartSystem: "System",
         weekly: "Weekly",
         year: "Year",
-        yearly: "Yearly"
+        yearly: "Yearly",
+        journalInsights: "Insights",
+        openJournalInsights: "Open journal insights",
+        insightsEntries: "Entries",
+        insightsDays: "Days written",
+        insightsYear: "Year in pixels",
+        insightsWritten: "Written",
+        insightsBlank: "Unwritten",
+        insightsTrend: "Mood trend",
+        insightsDistribution: "Mood distribution",
+        insightsLabels: "Mood labels",
+        insightsFrequency: "Records",
+        insightsFiltered: "Filtered results",
+        insightsAll: "All entries",
+        insightsPixels: "Calendar",
+        insightsTrends: "Trends",
+        insightsTags: "Labels",
+        insightsWeek: "Week",
+        insightsMonth: "Month",
+        insightsAnnual: "Year",
+        insightsEmpty: "No entries this year",
+        insightsNoLabels: "No mood labels yet",
+        insightsAllYears: "All years"
       },
       "ja": {
         timelineList: "\u30EA\u30B9\u30C8",
@@ -2439,7 +2505,29 @@ var init_i18n = __esm({
         weekStartSystem: "\u30B7\u30B9\u30C6\u30E0\u8A2D\u5B9A",
         weekly: "\u9031\u5225",
         year: "\u5E74",
-        yearly: "\u5E74\u5225"
+        yearly: "\u5E74\u5225",
+        journalInsights: "\u30A4\u30F3\u30B5\u30A4\u30C8",
+        openJournalInsights: "\u65E5\u8A18\u30A4\u30F3\u30B5\u30A4\u30C8\u3092\u958B\u304F",
+        insightsEntries: "\u65E5\u8A18\u6570",
+        insightsDays: "\u57F7\u7B46\u65E5\u6570",
+        insightsYear: "\u5E74\u9593\u306E\u6C17\u5206",
+        insightsWritten: "\u8A18\u9332\u6E08",
+        insightsBlank: "\u672A\u8A18\u9332",
+        insightsTrend: "\u6C17\u5206\u306E\u63A8\u79FB",
+        insightsDistribution: "\u6C17\u5206\u306E\u5206\u5E03",
+        insightsLabels: "\u6C17\u5206\u30BF\u30B0",
+        insightsFrequency: "\u8A18\u9332\u56DE\u6570",
+        insightsFiltered: "\u7D5E\u8FBC\u7D50\u679C",
+        insightsAll: "\u5168\u65E5\u8A18",
+        insightsPixels: "\u5E74\u66A6",
+        insightsTrends: "\u63A8\u79FB",
+        insightsTags: "\u30BF\u30B0",
+        insightsWeek: "\u9031",
+        insightsMonth: "\u6708",
+        insightsAnnual: "\u5E74",
+        insightsEmpty: "\u3053\u306E\u5E74\u306E\u65E5\u8A18\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093",
+        insightsNoLabels: "\u6C17\u5206\u30BF\u30B0\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093",
+        insightsAllYears: "\u3059\u3079\u3066\u306E\u5E74"
       },
       "ko": {
         timelineList: "\uBAA9\uB85D",
@@ -2846,7 +2934,29 @@ var init_i18n = __esm({
         weekStartSystem: "\uC2DC\uC2A4\uD15C \uC124\uC815",
         weekly: "\uC8FC\uBCC4",
         year: "\uC5F0\uB3C4",
-        yearly: "\uC5F0\uBCC4"
+        yearly: "\uC5F0\uBCC4",
+        journalInsights: "\uC778\uC0AC\uC774\uD2B8",
+        openJournalInsights: "\uC800\uB110 \uC778\uC0AC\uC774\uD2B8 \uC5F4\uAE30",
+        insightsEntries: "\uC800\uB110 \uC218",
+        insightsDays: "\uC791\uC131 \uC77C\uC218",
+        insightsYear: "\uC5F0\uAC04 \uAE30\uBD84",
+        insightsWritten: "\uC791\uC131",
+        insightsBlank: "\uBBF8\uC791\uC131",
+        insightsTrend: "\uAE30\uBD84 \uCD94\uC774",
+        insightsDistribution: "\uAE30\uBD84 \uBD84\uD3EC",
+        insightsLabels: "\uAE30\uBD84 \uD0DC\uADF8",
+        insightsFrequency: "\uAE30\uB85D \uD69F\uC218",
+        insightsFiltered: "\uD544\uD130 \uACB0\uACFC",
+        insightsAll: "\uC804\uCCB4 \uC800\uB110",
+        insightsPixels: "\uB2EC\uB825",
+        insightsTrends: "\uCD94\uC774",
+        insightsTags: "\uD0DC\uADF8",
+        insightsWeek: "\uC8FC",
+        insightsMonth: "\uC6D4",
+        insightsAnnual: "\uC5F0",
+        insightsEmpty: "\uD574\uB2F9 \uC5F0\uB3C4\uC5D0 \uC800\uB110\uC774 \uC5C6\uC2B5\uB2C8\uB2E4",
+        insightsNoLabels: "\uAE30\uBD84 \uD0DC\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4",
+        insightsAllYears: "\uC804\uCCB4 \uC5F0\uB3C4"
       },
       "fr": {
         timelineList: "Liste",
@@ -3253,7 +3363,29 @@ var init_i18n = __esm({
         weekStartSystem: "Syst\xE8me",
         weekly: "Hebdomadaire",
         year: "Ann\xE9e",
-        yearly: "Annuel"
+        yearly: "Annuel",
+        journalInsights: "Analyses",
+        openJournalInsights: "Ouvrir les analyses du journal",
+        insightsEntries: "Entr\xE9es",
+        insightsDays: "Jours \xE9crits",
+        insightsYear: "Ann\xE9e en pixels",
+        insightsWritten: "\xC9crit",
+        insightsBlank: "Non \xE9crit",
+        insightsTrend: "Tendance d'humeur",
+        insightsDistribution: "R\xE9partition d'humeur",
+        insightsLabels: "\xC9tiquettes d'humeur",
+        insightsFrequency: "Relev\xE9s",
+        insightsFiltered: "R\xE9sultats filtr\xE9s",
+        insightsAll: "Toutes les entr\xE9es",
+        insightsPixels: "Calendrier",
+        insightsTrends: "Tendances",
+        insightsTags: "\xC9tiquettes",
+        insightsWeek: "Sem.",
+        insightsMonth: "Mois",
+        insightsAnnual: "An",
+        insightsEmpty: "Aucune entr\xE9e cette ann\xE9e",
+        insightsNoLabels: "Aucune \xE9tiquette d'humeur",
+        insightsAllYears: "Toutes les ann\xE9es"
       },
       "de": {
         timelineList: "Liste",
@@ -3660,7 +3792,29 @@ var init_i18n = __esm({
         weekStartSystem: "Systemstandard",
         weekly: "W\xF6chentlich",
         year: "Jahr",
-        yearly: "J\xE4hrlich"
+        yearly: "J\xE4hrlich",
+        journalInsights: "Einblicke",
+        openJournalInsights: "Journal-Einblicke \xF6ffnen",
+        insightsEntries: "Eintr\xE4ge",
+        insightsDays: "Schreibtage",
+        insightsYear: "Jahr in Pixeln",
+        insightsWritten: "Geschrieben",
+        insightsBlank: "Leer",
+        insightsTrend: "Stimmungstrend",
+        insightsDistribution: "Stimmungsverteilung",
+        insightsLabels: "Stimmungs-Tags",
+        insightsFrequency: "Erfassungen",
+        insightsFiltered: "Gefiltert",
+        insightsAll: "Alle Eintr\xE4ge",
+        insightsPixels: "Kalender",
+        insightsTrends: "Trends",
+        insightsTags: "Tags",
+        insightsWeek: "Woche",
+        insightsMonth: "Monat",
+        insightsAnnual: "Jahr",
+        insightsEmpty: "Noch keine Eintr\xE4ge in diesem Jahr",
+        insightsNoLabels: "Noch keine Stimmungs-Tags",
+        insightsAllYears: "Alle Jahre"
       },
       "es": {
         timelineList: "Lista",
@@ -4067,7 +4221,29 @@ var init_i18n = __esm({
         weekStartSystem: "Predeterminado del sistema",
         weekly: "Semanal",
         year: "A\xF1o",
-        yearly: "Anual"
+        yearly: "Anual",
+        journalInsights: "An\xE1lisis",
+        openJournalInsights: "Abrir an\xE1lisis del diario",
+        insightsEntries: "Entradas",
+        insightsDays: "D\xEDas escritos",
+        insightsYear: "A\xF1o en p\xEDxeles",
+        insightsWritten: "Escrito",
+        insightsBlank: "Sin escribir",
+        insightsTrend: "Tendencia de \xE1nimo",
+        insightsDistribution: "Distribuci\xF3n de \xE1nimo",
+        insightsLabels: "Etiquetas de \xE1nimo",
+        insightsFrequency: "Registros",
+        insightsFiltered: "Filtrados",
+        insightsAll: "Todas las entradas",
+        insightsPixels: "Calendario",
+        insightsTrends: "Tendencias",
+        insightsTags: "Etiquetas",
+        insightsWeek: "Sem.",
+        insightsMonth: "Mes",
+        insightsAnnual: "A\xF1o",
+        insightsEmpty: "A\xFAn no hay entradas este a\xF1o",
+        insightsNoLabels: "A\xFAn no hay etiquetas de \xE1nimo",
+        insightsAllYears: "Todos los a\xF1os"
       },
       "ru": {
         timelineList: "\u0421\u043F\u0438\u0441\u043E\u043A",
@@ -4474,7 +4650,29 @@ var init_i18n = __esm({
         weekStartSystem: "\u0421\u0438\u0441\u0442\u0435\u043C\u043D\u044B\u0439",
         weekly: "\u041F\u043E \u043D\u0435\u0434\u0435\u043B\u044F\u043C",
         year: "\u0413\u043E\u0434",
-        yearly: "\u041F\u043E \u0433\u043E\u0434\u0430\u043C"
+        yearly: "\u041F\u043E \u0433\u043E\u0434\u0430\u043C",
+        journalInsights: "\u0410\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u0430",
+        openJournalInsights: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u0443 \u0434\u043D\u0435\u0432\u043D\u0438\u043A\u0430",
+        insightsEntries: "\u0417\u0430\u043F\u0438\u0441\u0438",
+        insightsDays: "\u0414\u043D\u0435\u0439 \u0437\u0430\u043F\u0438\u0441\u0435\u0439",
+        insightsYear: "\u0413\u043E\u0434 \u0432 \u043F\u0438\u043A\u0441\u0435\u043B\u044F\u0445",
+        insightsWritten: "\u0417\u0430\u043F\u0438\u0441\u0430\u043D\u043E",
+        insightsBlank: "\u041F\u0443\u0441\u0442\u043E",
+        insightsTrend: "\u0422\u0440\u0435\u043D\u0434 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u0438\u044F",
+        insightsDistribution: "\u0420\u0430\u0441\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438\u0435",
+        insightsLabels: "\u0422\u0435\u0433\u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u0438\u044F",
+        insightsFrequency: "\u041E\u0442\u043C\u0435\u0442\u043E\u043A",
+        insightsFiltered: "\u041F\u043E \u0444\u0438\u043B\u044C\u0442\u0440\u0443",
+        insightsAll: "\u0412\u0441\u0435 \u0437\u0430\u043F\u0438\u0441\u0438",
+        insightsPixels: "\u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C",
+        insightsTrends: "\u0422\u0440\u0435\u043D\u0434\u044B",
+        insightsTags: "\u0422\u0435\u0433\u0438",
+        insightsWeek: "\u041D\u0435\u0434.",
+        insightsMonth: "\u041C\u0435\u0441.",
+        insightsAnnual: "\u0413\u043E\u0434",
+        insightsEmpty: "\u0412 \u044D\u0442\u043E\u043C \u0433\u043E\u0434\u0443 \u0435\u0449\u0451 \u043D\u0435\u0442 \u0437\u0430\u043F\u0438\u0441\u0435\u0439",
+        insightsNoLabels: "\u0422\u0435\u0433\u043E\u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u0438\u044F \u043F\u043E\u043A\u0430 \u043D\u0435\u0442",
+        insightsAllYears: "\u0412\u0441\u0435 \u0433\u043E\u0434\u044B"
       }
     };
     DISPLAY_LANGUAGE_OPTIONS = ["system", ...SUPPORTED_DISPLAY_LANGUAGES];
@@ -24399,7 +24597,7 @@ __export(calendar_keyboard_exports, {
   shouldHandleCalendarMonthShortcut: () => shouldHandleCalendarMonthShortcut
 });
 function calendarDayFocusStep(event) {
-  const step2 = event.key ? DAY_STEPS[event.key] : void 0;
+  const step2 = event.key ? DAY_STEPS2[event.key] : void 0;
   if (step2 === void 0) return null;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
   const focusKey = event.target?.getAttribute?.("data-calendar-focus");
@@ -24416,12 +24614,12 @@ function shouldHandleCalendarMonthShortcut(event) {
   if (typeof target.closest === "function" && target.closest(INTERACTIVE_SELECTOR)) return false;
   return true;
 }
-var INTERACTIVE_SELECTOR, DAY_STEPS;
+var INTERACTIVE_SELECTOR, DAY_STEPS2;
 var init_calendar_keyboard = __esm({
   "src/calendar-keyboard.ts"() {
     "use strict";
     INTERACTIVE_SELECTOR = 'button, a, input, select, textarea, [contenteditable], [role="button"]';
-    DAY_STEPS = {
+    DAY_STEPS2 = {
       ArrowLeft: -1,
       ArrowRight: 1,
       ArrowUp: -7,
@@ -27676,6 +27874,7 @@ function compileJournalFilter(filter = {}) {
   if (filter.to) compiled.to = filter.to;
   if (filter.sourceId) compiled.sourceId = filter.sourceId;
   if (filter.moodScore !== void 0) compiled.moodScore = filter.moodScore;
+  if (filter.moodLabel) compiled.moodLabel = filter.moodLabel;
   if (filter.media) compiled.media = filter.media;
   if (filter.location) compiled.location = filter.location;
   if (filter.tag) compiled.tag = normalizeJournalTag(filter.tag);
@@ -27686,6 +27885,7 @@ function journalEntryMatchesCompiledFilter(entry, filter) {
   if (filter.to && entry.date > filter.to) return false;
   if (filter.sourceId && entry.sourceId !== filter.sourceId) return false;
   if (filter.moodScore !== void 0 && entry.mood?.score !== filter.moodScore) return false;
+  if (filter.moodLabel && !entry.mood?.labels?.includes(filter.moodLabel)) return false;
   if (filter.favoriteOnly && !entry.favorite) return false;
   if (filter.location && locationFor(entry) !== filter.location) return false;
   if (filter.tag !== void 0 && !tagsFor(entry).has(filter.tag)) return false;
@@ -29985,6 +30185,704 @@ var JournalGalleryView = class {
   }
 };
 
+// src/journal-insights.ts
+init_date_utils();
+init_i18n();
+
+// src/mood-reports.ts
+init_date_utils();
+init_mood();
+function dateValue(date) {
+  return /* @__PURE__ */ new Date(`${date}T12:00:00Z`);
+}
+function dateString(date) {
+  return formatDateParts(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}
+function shiftDays(date, days) {
+  const value = dateValue(date);
+  value.setUTCDate(value.getUTCDate() + days);
+  return dateString(value);
+}
+function startOfWeek(date, weekStartsOn = 1) {
+  const value = dateValue(date);
+  const day = value.getUTCDay();
+  value.setUTCDate(value.getUTCDate() - (day - weekStartsOn + 7) % 7);
+  return dateString(value);
+}
+function periodInfo(date, period, weekStartsOn = 1) {
+  if (period === "year") {
+    const key = date.slice(0, 4);
+    return { key, startDate: `${key}-01-01`, endDate: `${key}-12-31` };
+  }
+  if (period === "month") {
+    const key = date.slice(0, 7);
+    const value = dateValue(`${key}-01`);
+    value.setUTCMonth(value.getUTCMonth() + 1, 0);
+    return { key, startDate: `${key}-01`, endDate: dateString(value) };
+  }
+  const startDate = startOfWeek(date, weekStartsOn);
+  return { key: startDate, startDate, endDate: shiftDays(startDate, 6) };
+}
+function emptyScoreCounts() {
+  return { "-2": 0, "-1": 0, "0": 0, "1": 0, "2": 0 };
+}
+var DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+function dateFromNotePath(path) {
+  if (typeof path !== "string") return void 0;
+  for (const part of path.split(/[\\/]/u)) {
+    const candidate = part.slice(0, 10);
+    if (DATE_PATTERN.test(candidate)) return candidate;
+  }
+  const match = /(\d{4}-\d{2}-\d{2})/u.exec(path);
+  return match?.[1];
+}
+function localDateFromTimestamp(value) {
+  if (typeof value !== "string" || !value.trim()) return void 0;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return void 0;
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+}
+function entryDate(record, path) {
+  const explicit = record.date;
+  if (typeof explicit === "string" && DATE_PATTERN.test(explicit.slice(0, 10))) return explicit.slice(0, 10);
+  const fromPath = dateFromNotePath(path);
+  if (fromPath) return fromPath;
+  return localDateFromTimestamp(record.recordedAt) ?? "";
+}
+var NORMALIZED_ENTRIES = /* @__PURE__ */ new WeakSet();
+function normalizeEntries(input) {
+  if (Array.isArray(input)) {
+    if (NORMALIZED_ENTRIES.has(input)) return input;
+    const normalized = input.map((value, index) => {
+      if ("date" in value) {
+        const item = value;
+        return { ...item, mood: item.mood || item.record };
+      }
+      const record = value;
+      const path = typeof record.path === "string" ? record.path : String(index);
+      return { date: entryDate(record, path), path, mood: record };
+    }).filter((item) => DATE_PATTERN.test(item.date) && Boolean(item.mood));
+    NORMALIZED_ENTRIES.add(normalized);
+    return normalized;
+  }
+  return Object.entries(input || {}).map(([path, mood]) => ({
+    path,
+    date: entryDate(mood, path),
+    mood
+  })).filter((item) => DATE_PATTERN.test(item.date));
+}
+function makeReport(info, entries) {
+  const scoreCounts = emptyScoreCounts();
+  const labelCounts = /* @__PURE__ */ new Map();
+  let total = 0;
+  let validCount = 0;
+  let minScore = null;
+  let maxScore = null;
+  for (const entry of entries) {
+    const score = parseMoodScore(entry.mood?.score);
+    if (score === void 0) continue;
+    validCount++;
+    scoreCounts[String(score)]++;
+    total += score;
+    minScore = minScore === null ? score : Math.min(minScore, score);
+    maxScore = maxScore === null ? score : Math.max(maxScore, score);
+    for (const label of entry.mood?.labels || []) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+  }
+  return {
+    ...info,
+    recordCount: validCount,
+    averageScore: validCount ? Math.round(total / validCount * 100) / 100 : null,
+    minScore,
+    maxScore,
+    scoreCounts,
+    labelCounts: Object.fromEntries(Array.from(labelCounts.entries()).sort(([a], [b]) => a.localeCompare(b)))
+  };
+}
+function expandPeriodKeys(from, to, period, weekStartsOn) {
+  const result = [];
+  let cursor = period === "week" ? startOfWeek(from, weekStartsOn) : period === "month" ? `${from.slice(0, 7)}-01` : `${from.slice(0, 4)}-01-01`;
+  const end = period === "week" ? startOfWeek(to, weekStartsOn) : period === "month" ? `${to.slice(0, 7)}-01` : `${to.slice(0, 4)}-01-01`;
+  while (cursor <= end) {
+    result.push(periodInfo(cursor, period, weekStartsOn));
+    if (cursor === end) break;
+    if (period === "week") cursor = shiftDays(cursor, 7);
+    else if (period === "month") cursor = dateString(new Date(Date.UTC(Number(cursor.slice(0, 4)), Number(cursor.slice(5, 7)), 1)));
+    else cursor = formatDateParts(Number(cursor.slice(0, 4)) + 1, 1, 1);
+  }
+  return result;
+}
+function buildMoodPeriodReport(input, period, options = {}) {
+  const entries = normalizeEntries(input).sort((a, b) => a.date.localeCompare(b.date) || String(a.path || "").localeCompare(String(b.path || "")));
+  const grouped = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    if (options.from && entry.date < options.from) continue;
+    if (options.to && entry.date > options.to) continue;
+    const info = periodInfo(entry.date, period, options.weekStartsOn ?? 1);
+    const list = grouped.get(info.key) || [];
+    list.push(entry);
+    grouped.set(info.key, list);
+  }
+  let infos = Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b)).map((key) => periodInfo(key.length === 4 ? `${key}-01-01` : key.length === 7 ? `${key}-01` : key, period, options.weekStartsOn ?? 1));
+  if (options.includeEmpty && options.from && options.to) infos = expandPeriodKeys(options.from, options.to, period, options.weekStartsOn ?? 1);
+  return infos.map((info) => makeReport(info, grouped.get(info.key) || []));
+}
+function summarizeMoodLabelTrends(input, period = "month", options = {}) {
+  const entries = normalizeEntries(input);
+  const totals = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    if (options.from && entry.date < options.from) continue;
+    if (options.to && entry.date > options.to) continue;
+    const mood = entry.mood;
+    if (!mood) continue;
+    const score = parseMoodScore(mood.score);
+    if (score === void 0) continue;
+    const key = periodInfo(entry.date, period, options.weekStartsOn ?? 1).key;
+    for (const label of mood.labels) {
+      const current = totals.get(label) || { count: 0, score: 0, trend: /* @__PURE__ */ new Map() };
+      current.count++;
+      current.score += score;
+      const point = current.trend.get(key) || { count: 0, score: 0 };
+      point.count++;
+      point.score += score;
+      current.trend.set(key, point);
+      totals.set(label, current);
+    }
+  }
+  return Array.from(totals.keys()).sort((a, b) => a.localeCompare(b)).map((label) => {
+    const total = totals.get(label);
+    const trend = Array.from(total.trend.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([key, point]) => ({
+      key,
+      count: point.count,
+      averageScore: Math.round(point.score / point.count * 100) / 100
+    }));
+    return { label, count: total.count, averageScore: Math.round(total.score / total.count * 100) / 100, trend };
+  });
+}
+function buildMoodReports(input, options = {}) {
+  const entries = normalizeEntries(input);
+  return {
+    weekly: buildMoodPeriodReport(entries, "week", options),
+    monthly: buildMoodPeriodReport(entries, "month", options),
+    yearly: buildMoodPeriodReport(entries, "year", options),
+    labelTrends: summarizeMoodLabelTrends(entries, "month", options)
+  };
+}
+
+// src/journal-stats.ts
+init_i18n();
+init_date_utils();
+function dateOnly(value) {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+}
+function shiftDate(date, days) {
+  const value = /* @__PURE__ */ new Date(`${date}T12:00:00`);
+  value.setDate(value.getDate() + days);
+  return dateOnly(value);
+}
+function dayNumber(date) {
+  return Math.round(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 864e5);
+}
+function uniqueDates(entries) {
+  return Array.from(new Set(entries.map((entry) => entry.date))).sort();
+}
+function periodKey(date, period) {
+  const year = date.slice(0, 4);
+  if (period === "year") return year;
+  const month = Number(date.slice(5, 7));
+  if (period === "month") return `${year}-${String(month).padStart(2, "0")}`;
+  return `${year}-Q${Math.floor((month - 1) / 3) + 1}`;
+}
+function buildRecentMoodTrend(entries, today = /* @__PURE__ */ new Date(), days = 7, timezone = "auto") {
+  const count = Math.max(0, Math.floor(days));
+  const start = shiftDate(getTodayDate(timezone, today), -(count - 1));
+  const dates = Array.from({ length: count }, (_, index) => shiftDate(start, index));
+  const selected = new Map(dates.map((date) => [date, void 0]));
+  for (const entry of entries) {
+    if (!selected.has(entry.date) || !entry.mood) continue;
+    const previous = selected.get(entry.date);
+    if (!previous || (String(entry.mood.updatedAt || "").localeCompare(String(previous.mood?.updatedAt || "")) || entry.path.localeCompare(previous.path)) >= 0) selected.set(entry.date, entry);
+  }
+  return dates.map((date) => ({ date, score: selected.get(date)?.mood?.score }));
+}
+function aggregateJournalPeriods(entries, period) {
+  const buckets = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    const key = periodKey(entry.date, period);
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { entries: 0, dates: /* @__PURE__ */ new Set(), favoriteCount: 0, moodTotal: 0, moodCount: 0 };
+      buckets.set(key, bucket);
+    }
+    bucket.entries++;
+    bucket.dates.add(entry.date);
+    if (entry.favorite) bucket.favoriteCount++;
+    if (entry.mood) {
+      bucket.moodTotal += entry.mood.score;
+      bucket.moodCount++;
+    }
+  }
+  return Array.from(buckets.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([key, bucket]) => ({
+    key,
+    entries: bucket.entries,
+    recordedDays: bucket.dates.size,
+    favoriteCount: bucket.favoriteCount,
+    moodAverage: bucket.moodCount > 0 ? Math.round(bucket.moodTotal / bucket.moodCount * 100) / 100 : void 0
+  }));
+}
+function calculateJournalStreakSummary(entries, today = /* @__PURE__ */ new Date(), settings = {}) {
+  const todayString = getTodayDate(settings.weatherTimezone || "auto", today);
+  const dates = uniqueDates(entries);
+  const yesterday = shiftDate(todayString, -1);
+  const monthPrefix = todayString.slice(0, 7);
+  let recordedThisMonth = 0;
+  let currentStreak = 0;
+  let longestStreak = 0;
+  let run = 0;
+  let previousDay;
+  for (const date of dates) {
+    const day = dayNumber(date);
+    run = previousDay !== void 0 && day - previousDay === 1 ? run + 1 : 1;
+    longestStreak = Math.max(longestStreak, run);
+    previousDay = day;
+    if (date === yesterday || date === todayString) currentStreak = run;
+    if (date.startsWith(monthPrefix) && date <= todayString) recordedThisMonth++;
+  }
+  const elapsedDaysThisMonth = Number(todayString.slice(8, 10)) || 1;
+  return {
+    currentStreak,
+    longestStreak,
+    monthRecordedDays: recordedThisMonth,
+    monthCompletionRate: Math.round(recordedThisMonth / elapsedDaysThisMonth * 100)
+  };
+}
+function calculateJournalStats(entries, today = /* @__PURE__ */ new Date(), settings = {}) {
+  const summary = calculateJournalStreakSummary(entries, today, settings);
+  const { currentStreak, longestStreak, monthRecordedDays: recordedThisMonth, monthCompletionRate } = summary;
+  const moodDistribution = {};
+  const labelCounts = {};
+  for (const entry of entries) {
+    if (entry.mood) {
+      const key = String(entry.mood.score);
+      moodDistribution[key] = (moodDistribution[key] ?? 0) + 1;
+      for (const label of entry.mood.labels) labelCounts[label] = (labelCounts[label] ?? 0) + 1;
+    }
+  }
+  const moodInputs = entries.map((entry) => ({ date: entry.date, path: entry.path, mood: entry.mood }));
+  const moodReports = buildMoodReports(moodInputs, { weekStartsOn: resolveWeekStart(settings) });
+  return {
+    currentStreak,
+    longestStreak,
+    monthCompletionRate,
+    monthRecordedDays: recordedThisMonth,
+    moodDistribution,
+    labelCounts,
+    trend: entries.slice().sort((a, b) => a.date.localeCompare(b.date)).slice(-14).map((entry) => ({ date: entry.date, score: entry.mood?.score })),
+    monthly: aggregateJournalPeriods(entries, "month"),
+    quarterly: aggregateJournalPeriods(entries, "quarter"),
+    yearly: aggregateJournalPeriods(entries, "year"),
+    labelTrends: moodReports.labelTrends,
+    weeklyMood: moodReports.weekly,
+    monthlyMood: moodReports.monthly,
+    yearlyMood: moodReports.yearly
+  };
+}
+
+// src/journal-insights.ts
+function compareDayEntries(entry, previous) {
+  return Number(Boolean(entry.mood)) - Number(Boolean(previous.mood)) || (entry.mood?.updatedAt || "").localeCompare(previous.mood?.updatedAt || "") || entry.path.localeCompare(previous.path);
+}
+function projectDays(entries, year) {
+  const byDate = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    const previous = byDate.get(entry.date);
+    if (!previous || compareDayEntries(entry, previous) >= 0) byDate.set(entry.date, entry);
+  }
+  const days = [];
+  for (let month = 1; month <= 12; month++) {
+    const length = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    for (let day = 1; day <= length; day++) {
+      const date = formatDateParts(year, month, day);
+      days.push({ date, entry: byDate.get(date) });
+    }
+  }
+  return days;
+}
+function fillGaps(reports, period, firstYear, lastYear, weekStartsOn) {
+  const byKey = new Map(reports.map((report) => [report.key, report]));
+  const slots = buildMoodPeriodReport([], period, {
+    from: formatDateParts(firstYear, 1, 1),
+    to: formatDateParts(lastYear, 12, 31),
+    includeEmpty: true,
+    weekStartsOn
+  });
+  return slots.map((slot) => byKey.get(slot.key) ?? slot);
+}
+function buildJournalInsights(entries, selectedYear, today = /* @__PURE__ */ new Date(), settings = {}) {
+  const currentYear = Number(getTodayDate(settings.weatherTimezone, today).slice(0, 4));
+  const available = /* @__PURE__ */ new Set([currentYear]);
+  for (const entry of entries) available.add(Number(entry.date.slice(0, 4)));
+  const years = [...available].sort((a, b) => b - a);
+  const year = selectedYear !== void 0 && available.has(selectedYear) ? selectedYear : currentYear;
+  const key = String(year).padStart(4, "0");
+  const selected = [];
+  const otherMoods = [];
+  for (const entry of entries) {
+    if (entry.date.slice(0, 4) === key) selected.push(entry);
+    else if (entry.mood) otherMoods.push({ date: entry.date, path: entry.path, mood: entry.mood });
+  }
+  const stats = calculateJournalStats(selected, today, settings);
+  const yearly = [...stats.yearlyMood, ...buildMoodPeriodReport(otherMoods, "year")];
+  const weekStart = resolveWeekStart(settings);
+  return {
+    year,
+    years,
+    days: projectDays(selected, year),
+    stats,
+    summary: stats.yearly[0] ?? { key, recordedDays: 0, entries: 0, favoriteCount: 0 },
+    labels: [...stats.labelTrends].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+    periods: {
+      week: fillGaps(stats.weeklyMood, "week", year, year, weekStart),
+      month: fillGaps(stats.monthlyMood, "month", year, year, weekStart),
+      year: fillGaps(yearly, "year", years[years.length - 1], years[0], weekStart)
+    }
+  };
+}
+
+// src/journal-insights-view.ts
+init_i18n();
+init_mood();
+var PANELS = [["calendar", "insightsPixels"], ["trend", "insightsTrends"], ["labels", "insightsTags"]];
+var PERIODS = [["week", "insightsWeek"], ["month", "insightsMonth"], ["year", "insightsAnnual"]];
+var DAY_STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 };
+var JournalInsightsView = class {
+  constructor(host, plugin, onFilter, onOpen) {
+    this.host = host;
+    this.plugin = plugin;
+    this.onFilter = onFilter;
+    this.onOpen = onOpen;
+    __publicField(this, "entries", []);
+    __publicField(this, "filter", {});
+    __publicField(this, "model");
+    __publicField(this, "year");
+    __publicField(this, "month");
+    __publicField(this, "period", "month");
+    __publicField(this, "panel", "trend");
+    __publicField(this, "byDate", /* @__PURE__ */ new Map());
+    __publicField(this, "change", (event) => {
+      const select = this.host.querySelector("select");
+      if (!select || event.target !== select || !this.model) return;
+      this.year = Number(select.value);
+      this.month = void 0;
+      this.update(this.entries, this.filter);
+      this.host.querySelector("select")?.focus({ preventScroll: true });
+    });
+    __publicField(this, "click", (event) => {
+      const button = event.target.closest("button");
+      if (!button || !this.model || !this.host.contains(button)) return;
+      const { date, month, panel, period, score, label } = button.dataset;
+      if (date) {
+        const entry = this.byDate.get(date);
+        if (entry) this.onOpen(entry);
+      } else if (month !== void 0) {
+        const previous = this.month;
+        this.month = month ? Number(month) : void 0;
+        this.renderCalendar(this.model);
+        const focus = month ? '[data-date][tabindex="0"]' : `[data-month="${previous}"]`;
+        this.host.querySelector(focus)?.focus();
+      } else if (panel) {
+        this.panel = panel;
+        this.host.dataset.currentPanel = panel;
+        for (const item of this.host.querySelectorAll("[data-panel]")) {
+          item.setAttribute("aria-pressed", String(item === button));
+        }
+      } else if (period === "week" || period === "month" || period === "year") {
+        this.period = period;
+        this.renderTrend(this.model);
+        this.host.querySelector(`[data-period="${period}"]`)?.focus({ preventScroll: true });
+      } else if (label || score !== void 0) {
+        const year = String(this.model.year).padStart(4, "0");
+        const from = `${year}-01-01`;
+        const to = `${year}-12-31`;
+        this.onFilter({
+          ...this.filter,
+          from: this.filter.from && this.filter.from > from ? this.filter.from : from,
+          to: this.filter.to && this.filter.to < to ? this.filter.to : to,
+          ...label ? { moodLabel: label } : { moodScore: Number(score) }
+        });
+      }
+    });
+    __publicField(this, "keydown", (event) => {
+      const button = event.target.closest("button[data-date]");
+      if (!button || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        button.click();
+        return;
+      }
+      const step2 = DAY_STEPS[event.key];
+      if (!step2) return;
+      event.preventDefault();
+      const cells = Array.from(this.host.querySelectorAll("button[data-date]"));
+      const next = cells[cells.indexOf(button) + step2];
+      if (!next) return;
+      button.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus();
+    });
+    __publicField(this, "showDay", (event) => {
+      const button = event.target.closest("button[data-date]");
+      const tip = this.host.querySelector('[role="tooltip"]');
+      if (!button || !tip || !tip.parentElement) return;
+      const grid = tip.parentElement.getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
+      tip.textContent = button.getAttribute("aria-label");
+      tip.hidden = false;
+      const left = Math.min(grid.width - tip.offsetWidth, rect.left + rect.width / 2 - grid.left - tip.offsetWidth / 2);
+      tip.style.setProperty("--insight-left", `${Math.max(0, left)}px`);
+      tip.style.setProperty("--insight-top", `${rect.top - grid.top}px`);
+    });
+    __publicField(this, "hideDay", () => {
+      const tip = this.host.querySelector('[role="tooltip"]');
+      if (tip) tip.hidden = true;
+    });
+    host.addEventListener("click", this.click);
+    host.addEventListener("change", this.change);
+    host.addEventListener("keydown", this.keydown);
+    host.addEventListener("focusin", this.showDay);
+    host.addEventListener("focusout", this.hideDay);
+    host.addEventListener("pointerover", this.showDay);
+    host.addEventListener("pointerout", this.hideDay);
+  }
+  update(entries, filter) {
+    this.entries = entries;
+    this.filter = { ...filter };
+    this.model = buildJournalInsights(entries, this.year, /* @__PURE__ */ new Date(), this.plugin.settings);
+    if (this.year !== void 0) this.year = this.model.year;
+    this.byDate.clear();
+    for (const day of this.model.days) {
+      if (day.entry) this.byDate.set(day.date, day.entry);
+    }
+    this.paint(this.model);
+  }
+  hide() {
+    this.model = void 0;
+    this.month = void 0;
+    this.entries = [];
+    this.byDate.clear();
+    this.host.empty();
+  }
+  destroy() {
+    this.host.removeEventListener("click", this.click);
+    this.host.removeEventListener("change", this.change);
+    this.host.removeEventListener("keydown", this.keydown);
+    this.host.removeEventListener("focusin", this.showDay);
+    this.host.removeEventListener("focusout", this.hideDay);
+    this.host.removeEventListener("pointerover", this.showDay);
+    this.host.removeEventListener("pointerout", this.hideDay);
+    this.hide();
+  }
+  get locale() {
+    return LOCALE_TAGS[getDisplayLanguage(this.plugin.settings)];
+  }
+  text(key) {
+    return t(this.plugin.settings, key);
+  }
+  renderCalendar(model) {
+    const calendar = this.host.querySelector(".dayline-insights-calendar");
+    if (!calendar) return;
+    calendar.empty();
+    const { settings, capabilities } = this.plugin;
+    const touch = capabilities?.coarsePointer || capabilities?.isMobile || capabilities?.isTablet || capabilities?.isPhone;
+    const heading = calendar.createDiv({ cls: "dayline-insights-heading" });
+    const expanded = this.month !== void 0;
+    const title = this.month === void 0 ? this.text("insightsYear") : formatCalendarMonth(model.year, this.month, settings);
+    heading.createEl("h3", { text: title });
+    if (expanded) {
+      heading.createEl("button", { text: this.text("back"), attr: { type: "button", "data-month": "" } });
+    } else {
+      for (const [key, state] of [["insightsWritten", "written"], ["insightsBlank", "blank"]]) {
+        heading.createSpan({ cls: `dayline-insights-key is-${state}`, text: this.text(key) });
+      }
+    }
+    const grid = calendar.createDiv({ cls: "dayline-insights-months" });
+    grid.classList.toggle("is-expanded", expanded);
+    const tip = grid.createDiv({ cls: "dayline-insights-tip", attr: { role: "tooltip" } });
+    tip.hidden = true;
+    const monthFormat = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
+    const first = model.days.find((day) => day.entry && (!expanded || Number(day.date.slice(5, 7)) === this.month));
+    let cells;
+    for (const { date, entry } of model.days) {
+      const month = Number(date.slice(5, 7));
+      if (expanded && month !== this.month) continue;
+      if (date.endsWith("-01")) {
+        const group = touch && !expanded ? grid.createEl("button", { cls: "dayline-insights-month", attr: { type: "button", "data-month": month, "aria-label": formatCalendarMonth(model.year, month, settings) } }) : grid.createDiv({ cls: "dayline-insights-month" });
+        if (!expanded) group.createSpan({ text: monthFormat.format(/* @__PURE__ */ new Date(`${date}T12:00:00Z`)) });
+        cells = group.createSpan({ cls: "dayline-insights-days" });
+        const offset = getCalendarGridOffset(model.year, month - 1, settings);
+        for (let index = 0; index < offset; index++) cells.createSpan({ cls: "dayline-insights-pad" });
+      }
+      if (!cells) continue;
+      const mood = entry?.mood;
+      const state = mood ? `mood-${mood.score}` : entry ? "is-written" : "is-blank";
+      const cls = `dayline-insights-day ${state}`;
+      if (touch && !expanded) {
+        cells.createSpan({ cls, attr: { "aria-hidden": "true", "data-date": date } });
+        continue;
+      }
+      const level = mood ? `${moodLabel(settings, mood.score)} (${mood.score})` : this.text(entry ? "insightsWritten" : "insightsBlank");
+      const labels = mood?.labels.map((id) => feelingLabel(settings, id)).join(", ");
+      const name = [formatMemoryDate(date, settings), level, labels, entry?.title || entry?.path].filter(Boolean).join(" \xB7 ");
+      cells.createEl("button", {
+        cls,
+        text: expanded ? String(Number(date.slice(8))) : "",
+        attr: {
+          type: "button",
+          "data-date": date,
+          "aria-label": name,
+          "aria-disabled": String(!entry),
+          tabindex: date === (first?.date ?? model.days[0]?.date) ? 0 : -1
+        }
+      });
+    }
+  }
+  renderDistribution(model, section) {
+    const distribution = model.stats.moodDistribution;
+    const total = Object.values(distribution).reduce((sum, count) => sum + count, 0);
+    const heading = section.createDiv({ cls: "dayline-insights-heading" });
+    heading.createEl("h3", { text: this.text("insightsDistribution") });
+    if (!total) {
+      section.createDiv({ cls: "dayline-insights-empty", text: this.text("noMood") });
+      return;
+    }
+    heading.createSpan({ text: `${this.text("insightsFrequency")} ${total}` });
+    const bar = section.createDiv({ cls: "dayline-insights-bar", attr: { "aria-hidden": "true" } });
+    const legend = section.createDiv({ cls: "dayline-insights-legend" });
+    const percent = new Intl.NumberFormat(this.locale, { style: "percent", maximumFractionDigits: 1 });
+    for (const { score, labelKey } of MOOD_LEVELS) {
+      const count = distribution[String(score)] ?? 0;
+      if (count) {
+        const segment = bar.createSpan({ cls: `mood-${score}` });
+        segment.style.setProperty("--insight-count", String(count));
+      }
+      const button = legend.createEl("button", { attr: { type: "button", "data-score": score } });
+      button.createSpan({ cls: `dayline-insights-key mood-${score}`, text: this.text(labelKey) });
+      button.createEl("strong", { text: percent.format(count / total) });
+    }
+  }
+  renderLabels(model, section) {
+    const heading = section.createDiv({ cls: "dayline-insights-heading" });
+    heading.createEl("h3", { text: this.text("insightsLabels") });
+    if (!model.labels.length) {
+      section.createDiv({ cls: "dayline-insights-empty", text: this.text("insightsNoLabels") });
+      return;
+    }
+    heading.createSpan({ text: `${this.text("insightsFrequency")} / ${this.text("moodAverage")}` });
+    const score = new Intl.NumberFormat(this.locale, { signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    for (const { label, count, averageScore } of model.labels.slice(0, 8)) {
+      const value = averageScore ?? 0;
+      const row = section.createEl("button", { cls: `dayline-insights-label mood-${Math.round(value)}`, attr: { type: "button", "data-label": label } });
+      row.createSpan({ cls: "dayline-insights-key", text: feelingLabel(this.plugin.settings, label) });
+      const meter = row.createSpan({ cls: "dayline-insights-meter", attr: { "aria-hidden": "true" } });
+      meter.style.setProperty("--insight-value", `${Math.abs(value) * 25}%`);
+      meter.classList.toggle("is-negative", value < 0);
+      row.createSpan({ text: String(count) });
+      row.createEl("strong", { text: averageScore === null ? "\u2014" : score.format(averageScore) });
+    }
+  }
+  renderTrend(model) {
+    const trend = this.host.querySelector(".dayline-insights-trend");
+    if (!trend) return;
+    trend.empty();
+    const heading = trend.createDiv({ cls: "dayline-insights-heading" });
+    heading.createEl("h3", { text: this.text("insightsTrend") });
+    const periods = heading.createDiv({ cls: "dayline-insights-periods" });
+    for (const [period, key] of PERIODS) {
+      periods.createEl("button", { text: this.text(key), attr: { type: "button", "data-period": period, "aria-pressed": String(period === this.period) } });
+    }
+    const reports = model.periods[this.period];
+    const peak = reports.reduce((max, report) => Math.max(max, report.recordCount), 0);
+    if (!peak) {
+      trend.createDiv({ cls: "dayline-insights-empty", text: this.text("noMood") });
+      return;
+    }
+    const legend = trend.createDiv({ cls: "dayline-insights-series" });
+    legend.createSpan({ text: this.text("moodAverage") });
+    legend.createSpan({ text: this.text("insightsFrequency") });
+    if (this.period === "year") legend.createSpan({ text: this.text("insightsAllYears") });
+    const chart = trend.createDiv({ cls: "dayline-insights-chart" });
+    const left = chart.createDiv({ cls: "dayline-insights-axis" });
+    for (const score of ["+2", "0", "\u22122"]) left.createSpan({ text: score });
+    const plot = chart.createDiv({ cls: "dayline-insights-plot" });
+    const right = chart.createDiv({ cls: "dayline-insights-axis" });
+    for (const count of [peak, 0]) right.createSpan({ text: String(count) });
+    const graph = plot.createSvg("svg", { attr: { viewBox: "0 -5 480 150", preserveAspectRatio: "none", role: "img", "aria-label": this.text("insightsTrend") } });
+    for (const height of [0, 70, 140]) graph.createSvg("line", { attr: { x1: 0, x2: 480, y1: height, y2: height } });
+    const step2 = 480 / reports.length;
+    const width = Math.min(24, step2 * 0.53);
+    const month = new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" });
+    const date = new Intl.DateTimeFormat(this.locale, { month: "numeric", day: "numeric", timeZone: "UTC" });
+    const ticks = plot.createDiv({ cls: "dayline-insights-ticks" });
+    const interval = Math.ceil(reports.length / 6);
+    const bars = graph.createSvg("g");
+    const path = graph.createSvg("path");
+    const dots = graph.createSvg("g");
+    let line = "";
+    for (const [index, report] of reports.entries()) {
+      const stamp = /* @__PURE__ */ new Date(`${report.startDate}T12:00:00Z`);
+      const key = this.period === "year" ? report.key : this.period === "week" ? date.format(stamp) : month.format(stamp);
+      if (index % interval === 0) ticks.createSpan({ text: key });
+      if (report.averageScore === null) continue;
+      const center = step2 * (index + 0.5);
+      const height = 140 * report.recordCount / peak;
+      const top = 70 - report.averageScore * 35;
+      const title = `${report.key} \xB7 ${this.text("moodAverage")} ${report.averageScore} \xB7 ${this.text("insightsFrequency")} ${report.recordCount}`;
+      const bar = bars.createSvg("rect", { attr: { x: center - width / 2, y: 140 - height, width, height, rx: 2 } });
+      bar.createSvg("title").textContent = title;
+      line += `${reports[index - 1]?.recordCount ? "L" : "M"}${center} ${top} `;
+      const dot = dots.createSvg("circle", { attr: { cx: center, cy: top, r: this.period === "week" ? 2 : 3 } });
+      dot.createSvg("title").textContent = title;
+    }
+    path.setAttribute("d", line);
+  }
+  paint(model) {
+    const { host, filter } = this;
+    host.empty();
+    for (const { score } of MOOD_LEVELS) host.style.setProperty(`--insight-mood-${score}`, getMoodColor(score));
+    host.dataset.currentPanel = this.panel;
+    const row = host.createDiv({ cls: "dayline-insights-heading" });
+    const select = row.createEl("select", { cls: "dayline-insights-year", attr: { "aria-label": this.text("year") } });
+    for (const year of model.years) select.createEl("option", { text: String(year), attr: { value: year } });
+    select.value = String(model.year);
+    const filtered = filter.query?.trim() || filter.from || filter.to || filter.sourceId || filter.moodScore !== void 0 || filter.moodLabel || filter.favoriteOnly || filter.media && filter.media !== "all" || filter.location || filter.tag;
+    row.createSpan({ cls: "dayline-insights-scope", text: this.text(filtered ? "insightsFiltered" : "insightsAll") });
+    const panels = host.createDiv({ cls: "dayline-insights-panels" });
+    for (const [panel, key] of PANELS) {
+      panels.createEl("button", { text: this.text(key), attr: { type: "button", "data-panel": panel, "aria-pressed": String(panel === this.panel) } });
+    }
+    const stats = host.createDiv({ cls: "dayline-insights-stats" });
+    const metrics = [
+      ["insightsDays", model.summary.recordedDays],
+      ["insightsEntries", model.summary.entries],
+      ["favorite", model.summary.favoriteCount],
+      ["currentStreak", model.stats.currentStreak],
+      ["longestStreak", model.stats.longestStreak]
+    ];
+    for (const [key, count] of metrics) {
+      const item = stats.createDiv();
+      item.createEl("strong", { text: String(count) });
+      item.createSpan({ text: this.text(key) });
+    }
+    if (!model.summary.entries) host.createDiv({ cls: "dayline-insights-empty", text: this.text("insightsEmpty") });
+    const grid = host.createDiv({ cls: "dayline-insights-content" });
+    grid.createDiv({ cls: "dayline-insights-trend" });
+    this.renderTrend(model);
+    this.renderDistribution(model, grid.createDiv({ cls: "dayline-insights-distribution" }));
+    grid.createDiv({ cls: "dayline-insights-calendar" });
+    this.renderCalendar(model);
+    this.renderLabels(model, grid.createDiv({ cls: "dayline-insights-labels" }));
+  }
+};
+
 // src/context-menu-actions.ts
 function entryActions(entry, editTitle) {
   const actions = [{ id: "open" }];
@@ -30028,67 +30926,6 @@ function populateJournalMenu(menu, settings, actions, handlers) {
 
 // src/journal-timeline-view.ts
 init_mood();
-
-// src/mood-reports.ts
-init_mood();
-
-// src/journal-stats.ts
-init_i18n();
-init_date_utils();
-function dateOnly(value) {
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-}
-function shiftDate(date, days) {
-  const value = /* @__PURE__ */ new Date(`${date}T12:00:00`);
-  value.setDate(value.getDate() + days);
-  return dateOnly(value);
-}
-function dayNumber(date) {
-  return Math.round(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 864e5);
-}
-function uniqueDates(entries) {
-  return Array.from(new Set(entries.map((entry) => entry.date))).sort();
-}
-function buildRecentMoodTrend(entries, today = /* @__PURE__ */ new Date(), days = 7, timezone = "auto") {
-  const count = Math.max(0, Math.floor(days));
-  const start = shiftDate(getTodayDate(timezone, today), -(count - 1));
-  const dates = Array.from({ length: count }, (_, index) => shiftDate(start, index));
-  const selected = new Map(dates.map((date) => [date, void 0]));
-  for (const entry of entries) {
-    if (!selected.has(entry.date) || !entry.mood) continue;
-    const previous = selected.get(entry.date);
-    if (!previous || (String(entry.mood.updatedAt || "").localeCompare(String(previous.mood?.updatedAt || "")) || entry.path.localeCompare(previous.path)) >= 0) selected.set(entry.date, entry);
-  }
-  return dates.map((date) => ({ date, score: selected.get(date)?.mood?.score }));
-}
-function calculateJournalStreakSummary(entries, today = /* @__PURE__ */ new Date(), settings = {}) {
-  const todayString = getTodayDate(settings.weatherTimezone || "auto", today);
-  const dates = uniqueDates(entries);
-  const yesterday = shiftDate(todayString, -1);
-  const monthPrefix = todayString.slice(0, 7);
-  let recordedThisMonth = 0;
-  let currentStreak = 0;
-  let longestStreak = 0;
-  let run = 0;
-  let previousDay;
-  for (const date of dates) {
-    const day = dayNumber(date);
-    run = previousDay !== void 0 && day - previousDay === 1 ? run + 1 : 1;
-    longestStreak = Math.max(longestStreak, run);
-    previousDay = day;
-    if (date === yesterday || date === todayString) currentStreak = run;
-    if (date.startsWith(monthPrefix) && date <= todayString) recordedThisMonth++;
-  }
-  const elapsedDaysThisMonth = Number(todayString.slice(8, 10)) || 1;
-  return {
-    currentStreak,
-    longestStreak,
-    monthRecordedDays: recordedThisMonth,
-    monthCompletionRate: Math.round(recordedThisMonth / elapsedDaysThisMonth * 100)
-  };
-}
-
-// src/journal-timeline-view.ts
 init_date_utils();
 init_i18n();
 init_media_links();
@@ -30488,6 +31325,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.plugin = plugin;
     this.index = plugin.journalIndex;
     this.viewMode = "list";
+    this.insights = null;
     this.filter = this._getMobileTimelineFilter();
     this.filterMenuOpen = false;
     this.renderToken = 0;
@@ -30616,6 +31454,8 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.renderedCards.clear();
     this.gallery?.destroy();
     this.gallery = null;
+    this.insights?.destroy();
+    this.insights = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (!usesPhoneLayout(this.plugin.capabilities)) {
@@ -30698,9 +31538,9 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       void this.plugin.createDailyNoteForToday();
     });
     const modes = root.createDiv({ cls: "dayline-timeline-modes", attr: { role: "group", "aria-label": t(this.plugin.settings, "timelineTitle") } });
-    for (const [mode, key] of [["list", "timelineList"], ["gallery", "photoGallery"]]) {
+    for (const [mode, key] of [["list", "timelineList"], ["gallery", "photoGallery"], ["insights", "journalInsights"]]) {
       const button = modes.createEl("button", { attr: { type: "button", "data-mode": mode } });
-      (0, import_obsidian2.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), mode === "gallery" ? "layout-grid" : "list");
+      (0, import_obsidian2.setIcon)(button.createSpan({ attr: { "aria-hidden": "true" } }), mode === "gallery" ? "layout-grid" : mode === "insights" ? "chart-line" : "list");
       button.createSpan({ text: t(this.plugin.settings, key) });
       button.onclick = () => this.setViewMode(mode);
     }
@@ -30708,27 +31548,49 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.renderStats(root);
     root.createDiv({ cls: "journal-timeline-list" });
     root.createDiv({ cls: "dayline-photo-gallery" });
+    root.createDiv({ cls: "dayline-journal-insights", hidden: true });
     this.renderMode(entries);
   }
   renderMode(entries) {
     const root = this.contentEl;
     const gallery = root.querySelector(".dayline-photo-gallery");
     const list = root.querySelector(".journal-timeline-list");
+    const insights = root.querySelector(".dayline-journal-insights");
     const showGallery = Boolean(gallery && this.viewMode === "gallery");
+    const showInsights = Boolean(insights && this.viewMode === "insights");
     for (const button of root.querySelectorAll(".dayline-timeline-modes button")) {
-      button.setAttribute("aria-pressed", String(button.dataset.mode === (showGallery ? "gallery" : "list")));
+      button.setAttribute("aria-pressed", String(button.dataset.mode === (showGallery ? "gallery" : showInsights ? "insights" : "list")));
     }
     if (gallery) gallery.hidden = !showGallery;
-    if (list) list.hidden = showGallery;
+    if (list) list.hidden = showGallery || showInsights;
+    if (insights) insights.hidden = !showInsights;
     if (gallery && showGallery) {
       this.delegatedRelease?.cancel();
       this.thumbnailObserver?.disconnect();
       this.thumbnailLoaders.clear();
       this.thumbnailVisibilityChecks.clear();
+      this.insights?.hide();
       this.gallery ?? (this.gallery = new JournalGalleryView(gallery, root, this.plugin));
       this.gallery.update(entries, this.filter, this.mediaRevision);
+    } else if (showInsights && insights) {
+      this.gallery?.hide();
+      this.insights ?? (this.insights = new JournalInsightsView(
+        insights,
+        this.plugin,
+        (filter) => {
+          this.filter = filter;
+          this.viewMode = "list";
+          this.syncFilterControls();
+          this.updateResults();
+        },
+        (entry) => {
+          void this.openEntry(entry.path);
+        }
+      ));
+      this.insights.update(entries, this.filter);
     } else if (list) {
       this.gallery?.hide();
+      this.insights?.hide();
       this.renderList(list, entries);
     }
   }
@@ -31016,6 +31878,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       active.push({ key: "sourceId", label: `${t(this.plugin.settings, "source")}: ${source?.label || this.filter.sourceId}` });
     }
     if (this.filter.moodScore !== void 0) active.push({ key: "moodScore", label: moodLabel(this.plugin.settings, this.filter.moodScore) });
+    if (this.filter.moodLabel) active.push({ key: "moodLabel", label: feelingLabel(this.plugin.settings, this.filter.moodLabel) });
     if (this.filter.media) active.push({ key: "media", label: `${t(this.plugin.settings, "mediaFilter")}: ${this.mediaFilterLabel(this.filter.media)}` });
     if (this.filter.location) {
       const option = buildJournalLocationOptions(this.index.getEntries()).find((item) => item.value === this.filter.location);
@@ -37765,6 +38628,11 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
         name: t(this.settings, "openPhotoGallery"),
         callback: () => this.openTimelineGallery()
       }),
+      openJournalInsights: this.addCommand({
+        id: "open-journal-insights",
+        name: t(this.settings, "openJournalInsights"),
+        callback: () => this.openJournalInsights()
+      }),
       randomMemory: this.addCommand({
         id: "open-random-memory",
         name: t(this.settings, "randomMemory"),
@@ -38197,6 +39065,17 @@ var DaylinePlugin = class extends import_obsidian10.Plugin {
     const open = (leaf) => {
       const view = leaf?.view;
       view?.setViewMode?.("gallery");
+    };
+    if (this._usesPhoneDaylineMode()) {
+      await this._activateMobileMode("timeline", ({ leaf }) => open(leaf));
+    } else if (await this.activateTimeline()) {
+      open(this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)[0]);
+    }
+  }
+  async openJournalInsights() {
+    const open = (leaf) => {
+      const view = leaf?.view;
+      view?.setViewMode?.("insights");
     };
     if (this._usesPhoneDaylineMode()) {
       await this._activateMobileMode("timeline", ({ leaf }) => open(leaf));

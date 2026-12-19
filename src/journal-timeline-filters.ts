@@ -188,6 +188,7 @@ export interface CompiledJournalFilter {
   to?: string;
   sourceId?: string;
   moodScore?: number;
+  moodLabel?: string;
   favoriteOnly: boolean;
   media?: JournalMediaFilter;
   location?: string;
@@ -210,6 +211,7 @@ export function compileJournalFilter(filter: JournalFilter = {}): CompiledJourna
   if (filter.to) compiled.to = filter.to;
   if (filter.sourceId) compiled.sourceId = filter.sourceId;
   if (filter.moodScore !== undefined) compiled.moodScore = filter.moodScore;
+  if (filter.moodLabel) compiled.moodLabel = filter.moodLabel;
   if (filter.media) compiled.media = filter.media;
   if (filter.location) compiled.location = filter.location;
   if (filter.tag) compiled.tag = normalizeJournalTag(filter.tag);
@@ -222,6 +224,7 @@ export function journalEntryMatchesCompiledFilter(entry: JournalEntry, filter: C
   if (filter.to && entry.date > filter.to) return false;
   if (filter.sourceId && entry.sourceId !== filter.sourceId) return false;
   if (filter.moodScore !== undefined && entry.mood?.score !== filter.moodScore) return false;
+  if (filter.moodLabel && !entry.mood?.labels?.includes(filter.moodLabel)) return false;
   if (filter.favoriteOnly && !entry.favorite) return false;
   // Reject on the cheaper option keys before inspecting cover and media.
   if (filter.location && locationFor(entry) !== filter.location) return false;

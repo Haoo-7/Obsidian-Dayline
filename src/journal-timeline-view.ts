@@ -4,12 +4,13 @@ import type DaylinePlugin from './plugin';
 import type { JournalIndex } from './journal-index';
 import type { JournalEntry, JournalFilter, MediaAttachment } from './types';
 import { JournalGalleryView } from './journal-gallery-view';
+import { JournalInsightsView } from './journal-insights-view';
 import { buildTimelineCardMenuSpec } from './context-menu-actions';
 import { populateJournalMenu } from './journal-menu';
 import { MOOD_LEVELS, getMoodColor } from './mood';
 import { buildRecentMoodTrend, calculateJournalStreakSummary } from './journal-stats';
 import { getTodayDate } from './date-utils';
-import { formatJournalDate, getDisplayLanguage, LOCALE_TAGS, moodLabel, resolveWeekStart, t } from './i18n';
+import { feelingLabel, formatJournalDate, getDisplayLanguage, LOCALE_TAGS, moodLabel, resolveWeekStart, t } from './i18n';
 import { isGenericJournalTitle } from './excerpt';
 import { createMediaAttachment } from './media-links';
 import { displayedTimelineTitle, shouldShowTimelineMoodTrend, shouldShowTimelineTitles, timelineDayGroups } from './journal-timeline-display';
@@ -119,7 +120,7 @@ export class JournalTimelineView extends ItemView {
   declare plugin: DaylinePlugin;
   declare index: JournalIndex;
   declare gallery: JournalGalleryView | null;
-  declare viewMode: 'list' | 'gallery';
+  declare viewMode: 'list' | 'gallery' | 'insights';
   declare filter: JournalFilter;
   declare mediaRevision: number;
   declare thumbnailObserver: IntersectionObserver | null;
@@ -127,12 +128,14 @@ export class JournalTimelineView extends ItemView {
   declare thumbnailVisibilityChecks: Map<HTMLElement, (bounds: DOMRect) => void>;
   declare renderedCards: Map<string, { card: HTMLElement; fingerprint: string }>;
   declare delegatedRelease: ((() => void) & { cancel(): void; list: HTMLElement; pending?: HTMLElement; coarsePointer: boolean }) | null;
+  declare insights: JournalInsightsView | null;
 
   constructor(leaf: WorkspaceLeaf, plugin: DaylinePlugin) {
     super(leaf);
     this.plugin = plugin;
     this.index = plugin.journalIndex;
     this.viewMode = 'list';
+    this.insights = null;
     this.filter = this._getMobileTimelineFilter();
     this.filterMenuOpen = false;
     this.renderToken = 0;
@@ -204,7 +207,7 @@ export class JournalTimelineView extends ItemView {
     this.render();
   }
 
-  setViewMode(mode: 'list' | 'gallery') {
+  setViewMode(mode: 'list' | 'gallery' | 'insights') {
     this.viewMode = mode;
     this.updateResults(false);
   }
@@ -275,6 +278,8 @@ export class JournalTimelineView extends ItemView {
     this.renderedCards.clear();
     this.gallery?.destroy();
     this.gallery = null;
+    this.insights?.destroy();
+    this.insights = null;
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (!usesPhoneLayout(this.plugin.capabilities)) {
@@ -358,9 +363,9 @@ export class JournalTimelineView extends ItemView {
     setIcon(newButton, 'file-plus-2');
     newButton.addEventListener('click', () => { void this.plugin.createDailyNoteForToday(); });
     const modes = root.createDiv({ cls: 'dayline-timeline-modes', attr: { role: 'group', 'aria-label': t(this.plugin.settings, 'timelineTitle') } });
-    for (const [mode, key] of [['list', 'timelineList'], ['gallery', 'photoGallery']] as const) {
+    for (const [mode, key] of [['list', 'timelineList'], ['gallery', 'photoGallery'], ['insights', 'journalInsights']] as const) {
       const button = modes.createEl('button', { attr: { type: 'button', 'data-mode': mode } });
-      setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), mode === 'gallery' ? 'layout-grid' : 'list');
+      setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), mode === 'gallery' ? 'layout-grid' : mode === 'insights' ? 'chart-line' : 'list');
       button.createSpan({ text: t(this.plugin.settings, key) });
       button.onclick = () => this.setViewMode(mode);
     }
@@ -368,6 +373,7 @@ export class JournalTimelineView extends ItemView {
     this.renderStats(root);
     root.createDiv({ cls: 'journal-timeline-list' });
     root.createDiv({ cls: 'dayline-photo-gallery' });
+    root.createDiv({ cls: 'dayline-journal-insights', hidden: true });
     this.renderMode(entries);
   }
 
@@ -375,21 +381,40 @@ export class JournalTimelineView extends ItemView {
     const root = this.contentEl;
     const gallery = root.querySelector<HTMLElement>('.dayline-photo-gallery');
     const list = root.querySelector<HTMLElement>('.journal-timeline-list');
+    const insights = root.querySelector<HTMLElement>('.dayline-journal-insights');
     const showGallery = Boolean(gallery && this.viewMode === 'gallery');
+    const showInsights = Boolean(insights && this.viewMode === 'insights');
     for (const button of root.querySelectorAll<HTMLButtonElement>('.dayline-timeline-modes button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.mode === (showGallery ? 'gallery' : 'list')));
+      button.setAttribute('aria-pressed', String(button.dataset.mode === (showGallery ? 'gallery' : showInsights ? 'insights' : 'list')));
     }
     if (gallery) gallery.hidden = !showGallery;
-    if (list) list.hidden = showGallery;
+    if (list) list.hidden = showGallery || showInsights;
+    if (insights) insights.hidden = !showInsights;
     if (gallery && showGallery) {
       this.delegatedRelease?.cancel();
       this.thumbnailObserver?.disconnect();
       this.thumbnailLoaders.clear();
       this.thumbnailVisibilityChecks.clear();
+      this.insights?.hide();
       this.gallery ??= new JournalGalleryView(gallery, root, this.plugin);
       this.gallery.update(entries, this.filter, this.mediaRevision);
+    } else if (showInsights && insights) {
+      this.gallery?.hide();
+      this.insights ??= new JournalInsightsView(
+        insights,
+        this.plugin,
+        (filter) => {
+          this.filter = filter;
+          this.viewMode = 'list';
+          this.syncFilterControls();
+          this.updateResults();
+        },
+        (entry) => { void this.openEntry(entry.path); },
+      );
+      this.insights.update(entries, this.filter);
     } else if (list) {
       this.gallery?.hide();
+      this.insights?.hide();
       this.renderList(list, entries);
     }
   }
@@ -685,6 +710,7 @@ export class JournalTimelineView extends ItemView {
       active.push({ key: 'sourceId', label: `${t(this.plugin.settings, 'source')}: ${source?.label || this.filter.sourceId}` });
     }
     if (this.filter.moodScore !== undefined) active.push({ key: 'moodScore', label: moodLabel(this.plugin.settings, this.filter.moodScore) });
+    if (this.filter.moodLabel) active.push({ key: 'moodLabel', label: feelingLabel(this.plugin.settings, this.filter.moodLabel) });
     if (this.filter.media) active.push({ key: 'media', label: `${t(this.plugin.settings, 'mediaFilter')}: ${this.mediaFilterLabel(this.filter.media)}` });
     if (this.filter.location) {
       const option = buildJournalLocationOptions(this.index.getEntries()).find((item) => item.value === this.filter.location);

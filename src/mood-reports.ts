@@ -1,4 +1,5 @@
 import type { MoodRecord } from './types';
+import { formatDateParts } from './date-utils';
 import { parseMoodScore } from './mood';
 
 export interface MoodReportEntry {
@@ -55,7 +56,7 @@ function dateValue(date: string): Date {
 }
 
 function dateString(date: Date): string {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+  return formatDateParts(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
 function shiftDays(date: string, days: number): string {
@@ -188,7 +189,12 @@ function expandPeriodKeys(from: string, to: string, period: MoodReportPeriod, we
   const end = period === 'week' ? startOfWeek(to, weekStartsOn) : period === 'month' ? `${to.slice(0, 7)}-01` : `${to.slice(0, 4)}-01-01`;
   while (cursor <= end) {
     result.push(periodInfo(cursor, period, weekStartsOn));
-    cursor = period === 'week' ? shiftDays(cursor, 7) : period === 'month' ? dateString(new Date(Date.UTC(Number(cursor.slice(0, 4)), Number(cursor.slice(5, 7)), 1))) : `${Number(cursor.slice(0, 4)) + 1}-01-01`;
+    // Advancing past December 9999 would make a five-digit year sort before
+    // the end key and restart the loop with a truncated year.
+    if (cursor === end) break;
+    if (period === 'week') cursor = shiftDays(cursor, 7);
+    else if (period === 'month') cursor = dateString(new Date(Date.UTC(Number(cursor.slice(0, 4)), Number(cursor.slice(5, 7)), 1)));
+    else cursor = formatDateParts(Number(cursor.slice(0, 4)) + 1, 1, 1);
   }
   return result;
 }

@@ -1,0 +1,281 @@
+// @vitest-environment jsdom
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkspaceLeaf } from 'obsidian';
+import type DaylinePlugin from '../src/plugin';
+import type { JournalEntry, JournalFilter, MoodRecord } from '../src/types';
+import * as reports from '../src/mood-reports';
+import * as stats from '../src/journal-stats';
+import * as insights from '../src/journal-insights';
+import { JournalInsightsView } from '../src/journal-insights-view';
+import { filterJournalEntries } from '../src/journal-timeline-filters';
+import { JournalTimelineView } from '../src/journal-timeline-view';
+
+vi.mock('obsidian', () => ({
+  ItemView: class {
+    containerEl = document.body.createDiv();
+    contentEl = this.containerEl.createDiv();
+  },
+  Notice: class {},
+  TFile: class {},
+  setIcon: vi.fn(),
+}));
+
+// Extend the shared HTML shim for Obsidian's SVG helper in these tests only.
+beforeAll(() => {
+  const createSvgShim = function (this: Node, _tag: keyof SVGElementTagNameMap, options: unknown = {}, callback?: (el: SVGElement) => void): SVGElement {
+    const node = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg"><${String(_tag)}/></svg>`, 'image/svg+xml')
+      .documentElement.firstElementChild as unknown as SVGElement;
+    const info = typeof options === 'string' ? { cls: options } : (options || {}) as { cls?: string | string[]; attr?: Record<string, string | number | boolean | null> };
+    const { cls, attr } = info;
+    if (cls) node.setAttribute('class', Array.isArray(cls) ? cls.join(' ') : cls);
+    for (const [key, value] of Object.entries(attr ?? {})) {
+      if (value !== null) node.setAttribute(key, String(value));
+    }
+    this.appendChild(node);
+    callback?.(node);
+    return node;
+  } as unknown as typeof Node.prototype.createSvg;
+  Node.prototype.createSvg = createSvgShim;
+});
+
+afterAll(() => {
+  Reflect.deleteProperty(Node.prototype, 'createSvg');
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-03-15T12:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+function entry(date: string, title: string, score?: MoodRecord['score'], ...labels: string[]): JournalEntry {
+  return {
+    path: `Daily/${date}.md`, date, title, sourceType: 'daily', sourceId: 'daily', sourcePath: 'Daily',
+    favorite: false, attachments: [], excerpt: '', frontmatter: {},
+    mood: score === undefined ? undefined : { score, labels, recordedAt: date, updatedAt: date },
+  };
+}
+
+function pluginFor(entries: JournalEntry[], coarsePointer = false): DaylinePlugin {
+  return {
+    settings: { displayLanguage: 'en', weatherTimezone: 'UTC' },
+    capabilities: { isMobile: false, coarsePointer },
+    journalIndex: {
+      isReady: true,
+      getEntries: () => entries,
+      filter: (filter: JournalFilter) => filterJournalEntries(entries, filter),
+    },
+  } as unknown as DaylinePlugin;
+}
+
+function timeline(entries: JournalEntry[]) {
+  const view = new JournalTimelineView({} as WorkspaceLeaf, pluginFor(entries));
+  view.render();
+  const root = view.contentEl;
+  const host = root.querySelector<HTMLElement>('.dayline-journal-insights')!;
+  const switchMode = (mode: 'list' | 'gallery' | 'insights') => {
+    root.querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)!.click();
+    expect(root.querySelector('.dayline-timeline-modes [aria-pressed=true]')?.getAttribute('data-mode')).toBe(mode);
+    expect(root.querySelector<HTMLElement>('.journal-timeline-list')!.hidden).toBe(mode !== 'list');
+    expect(root.querySelector<HTMLElement>('.dayline-photo-gallery')!.hidden).toBe(mode !== 'gallery');
+    expect(host.hidden).toBe(mode !== 'insights');
+  };
+  return { view, root, host, switchMode };
+}
+
+function panel(entries: JournalEntry[], touch = false) {
+  const host = document.body.createDiv();
+  const open = vi.fn();
+  const view = new JournalInsightsView(host, pluginFor(entries, touch), vi.fn(), open);
+  view.update(entries, {});
+  return { view, host, open };
+}
+
+describe('journal insights in the timeline', () => {
+  it('only projects the calendar and builds full mood reports while insights are visible', () => {
+    const projection = vi.spyOn(insights, 'buildJournalInsights');
+    const fullStats = vi.spyOn(stats, 'calculateJournalStats');
+    const moodReports = vi.spyOn(reports, 'buildMoodReports');
+    const { view, host, switchMode } = timeline([entry('2026-01-03', 'Lake', 1, 'grateful')]);
+    switchMode('gallery');
+    view.render();
+    switchMode('list');
+    for (const spy of [projection, fullStats, moodReports]) expect(spy).not.toHaveBeenCalled();
+    expect(host.childElementCount).toBe(0);
+
+    switchMode('insights');
+    expect(host.querySelector('svg')).not.toBeNull();
+    for (const spy of [projection, fullStats, moodReports]) {
+      expect(spy).toHaveBeenCalled();
+      spy.mockClear();
+    }
+    switchMode('gallery');
+    expect(host.childElementCount).toBe(0);
+    switchMode('list');
+    view.render();
+    for (const spy of [projection, fullStats, moodReports]) expect(spy).not.toHaveBeenCalled();
+    view.onClose();
+  });
+
+  it('updates insights on search, drills into a feeling, and lets the user remove just that filter', () => {
+    const first = entry('2026-03-01', 'Lake walk', 1, 'grateful');
+    const second = entry('2026-03-02', 'Lake reading', 0, 'focused');
+    const { view, root, host, switchMode } = timeline([
+      first, second, entry('2026-03-03', 'Town', 2, 'joyful'), entry('2025-03-01', 'Lake', 1, 'grateful'),
+    ]);
+    switchMode('insights');
+    const search = root.querySelector<HTMLInputElement>('input[type=search]')!;
+    search.value = 'lake';
+    search.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(200);
+    expect(host.textContent).toContain('Filtered results');
+    expect(host.querySelector('[data-label="joyful"]')).toBeNull();
+    expect(host.querySelector('[data-label="grateful"] strong')?.textContent).toBe('+1.0');
+    host.querySelector<HTMLElement>('[data-label="grateful"] strong')!.click();
+    expect(view.viewMode).toBe('list');
+    expect(view.filter).toMatchObject({ query: 'lake', moodLabel: 'grateful', from: '2026-01-01', to: '2026-12-31' });
+    const paths = () => [...root.querySelectorAll<HTMLElement>('.journal-timeline-entry')].map(card => card.dataset.path);
+    expect(paths()).toEqual([first.path]);
+    root.querySelector<HTMLButtonElement>('[data-filter-key="moodLabel"]')!.click();
+    expect(paths().sort()).toEqual([first.path, second.path]);
+    expect(search.value).toBe('lake');
+    view.onClose();
+  });
+
+  it('keeps narrower date bounds and treats a neutral score as an active filter', () => {
+    const neutral = entry('2026-03-05', 'Still water', 0, 'calm');
+    const { view, root, host, switchMode } = timeline([
+      neutral, entry('2026-03-02', 'Rain', -1, 'tired'), entry('2026-03-10', 'Late', 0),
+    ]);
+    view.filter = { from: '2026-03-02', to: '2026-03-05' };
+    switchMode('insights');
+    expect(host.querySelector('[data-score="0"]')?.textContent).toContain('50%');
+    host.querySelector<HTMLButtonElement>('[data-score="0"]')!.click();
+    expect(view.viewMode).toBe('list');
+    expect(view.filter).toMatchObject({ from: '2026-03-02', to: '2026-03-05', moodScore: 0 });
+    expect(root.querySelectorAll('.journal-timeline-entry')).toHaveLength(1);
+    expect(root.querySelector<HTMLElement>('.journal-timeline-entry')?.dataset.path).toBe(neutral.path);
+    view.onClose();
+  });
+
+  it('delegates clicks to the host, follows the latest entry and releases its listeners when closed', () => {
+    const entries = [entry('2026-03-15', 'First draft', 1, 'hopeful')];
+    const { view, host, switchMode } = timeline(entries);
+    const open = vi.spyOn(view, 'openEntry').mockResolvedValue(undefined);
+    const registered = vi.spyOn(host, 'addEventListener');
+    const removed = vi.spyOn(host, 'removeEventListener');
+    switchMode('insights');
+    entries[0] = { ...entries[0], path: 'Daily/replaced.md', title: 'After a rename' };
+    view.render();
+    const cell = host.querySelector<HTMLButtonElement>('[data-date="2026-03-15"]')!;
+    // A clone has no directly bound listeners and must still activate its date.
+    const clone = cell.cloneNode(true) as HTMLButtonElement;
+    cell.replaceWith(clone);
+    clone.createSpan().click();
+    expect(open).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith(entries[0].path);
+    expect(registered.mock.calls.filter(([type]) => type === 'click')).toHaveLength(1);
+    view.onClose();
+    expect(host.childElementCount).toBe(0);
+    for (const [type, handler] of registered.mock.calls) {
+      expect(removed).toHaveBeenCalledWith(type, handler);
+    }
+  });
+
+  it('exposes day details on hover and focus, with one tab stop and keyboard navigation across months', () => {
+    const first = entry('2026-02-28', '<b>Lake</b>', 0, 'calm');
+    const next = entry('2026-03-01', 'Picnic');
+    const listeners = vi.spyOn(EventTarget.prototype, 'addEventListener');
+    const { host, view, open } = panel([first, next]);
+    const cells = new Set(host.querySelectorAll('button[data-date]'));
+    expect(listeners.mock.contexts.some(target => target instanceof Element && cells.has(target))).toBe(false);
+    const day = (date: string) => host.querySelector<HTMLButtonElement>(`[data-date="${date}"]`)!;
+    const tip = host.querySelector<HTMLElement>('[role=tooltip]')!;
+    const start = day(first.date);
+    expect(host.querySelectorAll('[data-date][tabindex="0"]')).toHaveLength(1);
+    start.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toContain('Calm');
+    expect(tip.textContent).toContain('(0)');
+    expect(tip.textContent).toContain(first.title);
+    expect(tip.querySelector('b')).toBeNull();
+    start.dispatchEvent(new Event('pointerout', { bubbles: true }));
+    expect(tip.hidden).toBe(true);
+    start.focus();
+    expect(tip.hidden).toBe(false);
+    const press = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    press('Enter');
+    expect(open).toHaveBeenCalledWith(first);
+    press('ArrowRight');
+    expect(document.activeElement).toBe(day(next.date));
+    expect(start.tabIndex).toBe(-1);
+    expect(day(next.date).tabIndex).toBe(0);
+    expect(tip.textContent).toContain('Written');
+    press(' ');
+    expect(open).toHaveBeenLastCalledWith(next);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(day('2026-03-08'));
+    press('Enter');
+    expect(open).toHaveBeenCalledTimes(2);
+    view.destroy();
+  });
+
+  it('switches years and periods without filling missing moods with zero', () => {
+    const { host, view } = panel([
+      entry('2024-02-29', 'Leap day', 2), entry('2026-01-01', 'Tea', 1), entry('2026-03-01', 'Walk', -1),
+    ]);
+    const select = host.querySelector('select')!;
+    expect([...select.options].map(option => option.value)).toEqual(['2026', '2024']);
+    expect(select.value).toBe('2026');
+    expect(host.querySelectorAll('[data-date]')).toHaveLength(365);
+    const points = () => [...host.querySelectorAll('svg circle title')].map(item => item.textContent);
+    expect(points()).toEqual([expect.stringContaining('2026-01'), expect.stringContaining('2026-03')]);
+    const period = (name: string) => host.querySelector<HTMLButtonElement>(`[data-period="${name}"]`)!;
+    period('week').click();
+    expect(period('week').getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(period('week'));
+    period('year').click();
+    expect(points()).toEqual([expect.stringContaining('2024'), expect.stringContaining('2026')]);
+    select.value = '2024';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(host.querySelectorAll('[data-date]')).toHaveLength(366);
+    expect(host.querySelector('[data-date="2024-02-29"]')?.getAttribute('aria-label')).toContain('Leap day');
+    period('month').click();
+    expect(points()).toEqual([expect.stringContaining('2024-02')]);
+    view.destroy();
+  });
+
+  it('clears stale chart and label actions when a filter leaves no mood records', () => {
+    const { host, view } = panel([entry('2026-03-11', 'Lunch', 2, 'joyful')]);
+    const withoutMood = entry('2026-03-12', 'Dinner');
+    view.update([withoutMood], { query: 'dinner' });
+    expect(host.querySelector('[data-label], [data-score], svg')).toBeNull();
+    expect(host.querySelector('[data-date="2026-03-12"]')?.getAttribute('aria-label')).toContain('Dinner');
+    view.update([], { query: 'nothing' });
+    expect(host.textContent).toContain('No entries this year');
+    expect(host.querySelector('[data-date][aria-disabled="false"]')).toBeNull();
+    view.destroy();
+  });
+
+  it('lets touch users drill into a month and return to it after opening a journal', () => {
+    const note = entry('2026-02-03', 'Night market');
+    const { host, view, open } = panel([note], true);
+    host.querySelector<HTMLButtonElement>('[data-panel="calendar"]')!.click();
+    const month = () => host.querySelector<HTMLButtonElement>('button[data-month="2"]')!;
+    expect(host.querySelectorAll('button[data-month]')).toHaveLength(12);
+    month().click();
+    expect(host.querySelectorAll('button[data-date]')).toHaveLength(28);
+    const day = host.querySelector<HTMLButtonElement>('button[data-date="2026-02-03"]')!;
+    expect(document.activeElement).toBe(day);
+    day.click();
+    expect(open).toHaveBeenCalledWith(note);
+    host.querySelector<HTMLButtonElement>('button[data-month=""]')!.click();
+    expect(document.activeElement).toBe(month());
+    view.destroy();
+  });
+});
