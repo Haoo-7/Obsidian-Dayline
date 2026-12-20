@@ -1,7 +1,7 @@
 {
   "name": "dayline",
   "private": true,
-  "version": "2.17.0",
+  "version": "2.17.1",
   "description": "Dayline Obsidian plugin source and test tooling",
   "author": "Haoo",
   "scripts": {

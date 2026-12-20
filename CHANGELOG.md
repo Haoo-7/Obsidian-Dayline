@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.17.1 (2026-12-20)
+
+Open **Year in review** directly from the timeline. Your current filters carry over, so you can revisit the whole year or focus on a selection of entries.
+
+### Added
+
+- Use the arrows to switch years, or select the year to compare entry totals and monthly activity across years.
+- Monthly memories show the month, entry count and a photo when available. Select the photo or card to open the original note. If a cover is missing, Dayline tries other photos from the same month.
+
+### Changed
+
+- Find **Create Markdown report** in the **···** menu in the upper right. The review shows a filter label only when filters are active.
+- Switching languages refreshes the open review and keeps the selected year and filters.
+
+### Release assets
+
+For manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+现在可以从时间线直接打开**年度回顾**。回顾会沿用当前筛选，既可以重温一整年，也可以只看选中的一组日记。
+
+### 新增
+
+- 用左右箭头切换年份，或点击年份，对比各年的日记篇数和每月分布。
+- 每月回忆卡片顶部显示月份和日记篇数。有照片时，点击缩略图或卡片都能打开原日记。封面失效时，Dayline 会尝试同月的其他照片。
+
+### 改进
+
+- **生成 Markdown 年报**已移至右上角的「···」菜单。只有启用筛选时，回顾页才显示筛选提示。
+- 切换语言后，已打开的回顾会立即刷新，并保留选中的年份和筛选条件。
+
+### 发布资源
+
+手动安装时将 `dayline.zip` 解压到笔记库的 `.obsidian/plugins/dayline-journal/`。也可分别下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.17.0 (2026-12-20)
 
 Open **Year in review** from the command palette or Insights to revisit a year of writing, one month at a time.
