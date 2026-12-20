@@ -1756,6 +1756,7 @@ class DaylinePlugin extends Plugin {
   refreshJournalViews() {
     this.refreshJournalBlocks?.();
     for (const leaf of this.app.workspace.getLeavesOfType(JOURNAL_TIMELINE_VIEW)) leaf.view?.render?.();
+    for (const leaf of this.app.workspace.getLeavesOfType(JOURNAL_INSIGHTS_VIEW)) leaf.view?.refresh?.();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       const refresh = leaf.view?.refresh?.();
       if (refresh?.catch) refresh.catch((error) => console.warn('[Dayline] Calendar refresh failed:', error?.message || error));

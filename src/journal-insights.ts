@@ -57,6 +57,20 @@ function fillGaps(
   return slots.map(slot => byKey.get(slot.key) ?? slot);
 }
 
+// Compute the archive on demand from exactly the entries visible to this view.
+export function buildYearArchive(entries: JournalEntry[], years: number[]): { months: Map<number, number[]>; peak: number } {
+  const months = new Map(years.map(year => [year, Array<number>(12).fill(0)]));
+  let peak = 0;
+  for (const entry of entries) {
+    const counts = months.get(Number(entry.date.slice(0, 4)));
+    if (!counts) continue;
+    const month = Number(entry.date.slice(5, 7)) - 1;
+    counts[month]++;
+    peak = Math.max(peak, counts[month]);
+  }
+  return { months, peak };
+}
+
 /** The timeline supplies its filtered entries. Only the yearly trend spans years. */
 export function buildJournalInsights(
   entries: JournalEntry[],
