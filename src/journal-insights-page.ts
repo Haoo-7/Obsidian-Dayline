@@ -38,6 +38,10 @@ export class JournalInsightsPage extends ItemView {
     if (!this.closed) this.render();
   }
 
+  refresh(): void {
+    this.render();
+  }
+
   async onOpen(): Promise<void> {
     this.closed = false;
     this.containerEl.addClass('dayline-journal-insights-page');

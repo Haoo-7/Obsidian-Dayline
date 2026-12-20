@@ -367,29 +367,33 @@ export class JournalTimelineView extends ItemView {
     });
     setIcon(newButton, 'file-plus-2');
     newButton.addEventListener('click', () => { void this.plugin.createDailyNoteForToday(); });
-    const modes = root.createDiv({ cls: 'dayline-timeline-modes', attr: { role: 'group', 'aria-label': t(this.plugin.settings, 'timelineTitle') } });
+    const navigation = root.createDiv({ cls: 'dayline-timeline-navigation' });
+    const modes = navigation.createDiv({ cls: 'dayline-timeline-modes', attr: { role: 'group', 'aria-label': t(this.plugin.settings, 'timelineTitle') } });
     for (const [mode, key] of [['list', 'timelineList'], ['gallery', 'photoGallery']] as const) {
       const button = modes.createEl('button', { attr: { type: 'button', 'data-mode': mode } });
       setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), mode === 'gallery' ? 'layout-grid' : 'list');
       button.createSpan({ text: t(this.plugin.settings, key) });
       button.onclick = () => this.setViewMode(mode);
     }
+    const reports = navigation.createDiv({ cls: 'dayline-timeline-reports' });
     const search = this.renderFilters(root);
-    const statsRow = root.createDiv({ cls: 'dayline-timeline-stats-row' });
-    const openLabel = t(this.plugin.settings, 'openJournalInsights');
-    const insights = statsRow.createEl('button', {
-      cls: 'dayline-open-insights',
-      text: t(this.plugin.settings, 'journalInsights'),
-      attr: { type: 'button', 'aria-label': openLabel, title: openLabel },
-    });
-    setIcon(insights.createSpan({ attr: { 'aria-hidden': 'true' } }), 'arrow-up-right');
-    insights.onclick = () => {
-      const filter = { ...this.filter };
-      // A click can precede the debounced timeline search.
-      if (this.searchDebounceTimer !== null) filter.query = search.value || undefined;
-      void this.plugin.openJournalInsights(filter);
-    };
-    this.renderStats(statsRow);
+    for (const key of ['journalInsights', 'annualReview'] as const) {
+      const annual = key === 'annualReview';
+      const label = t(this.plugin.settings, annual ? 'annualReview' : 'openJournalInsights');
+      const button = reports.createEl('button', {
+        cls: annual ? 'dayline-open-review' : 'dayline-open-insights',
+        text: t(this.plugin.settings, key),
+        attr: { type: 'button', 'aria-label': label, title: label },
+      });
+      setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), 'arrow-up-right');
+      button.onclick = () => {
+        const filter = { ...this.filter };
+        // A click can precede the debounced timeline search.
+        if (this.searchDebounceTimer !== null) filter.query = search.value || undefined;
+        void this.plugin.openJournalInsights(filter, annual);
+      };
+    }
+    this.renderStats(root.createDiv({ cls: 'dayline-timeline-stats-row' }));
     root.createDiv({ cls: 'journal-timeline-list' });
     root.createDiv({ cls: 'dayline-photo-gallery' });
     this.renderMode(entries);

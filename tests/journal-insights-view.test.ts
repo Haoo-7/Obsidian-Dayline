@@ -107,15 +107,20 @@ describe('year in review', () => {
     const image = { ...entry('2024-02-29', 'A walk'), attachments: ['walk.png'] };
     const entries = [entry('2026-01-01', 'Today'), image, entry('2024-03-01', 'March')];
     const plugin = pluginFor(entries);
-    plugin.thumbnailService = { load: vi.fn().mockResolvedValue({ url: 'walk.png' }) } as unknown as DaylinePlugin['thumbnailService'];
+    plugin.mediaService = { loadCover: vi.fn().mockResolvedValue({ url: 'walk.png' }) } as unknown as DaylinePlugin['mediaService'];
     const host = document.body.createDiv();
     const open = vi.fn();
     const view = new JournalInsightsView(host, plugin, vi.fn(), open);
     view.update(entries, {});
-    host.querySelector<HTMLButtonElement>('.dayline-review-toggle')!.click();
-    const select = host.querySelector('select')!;
-    select.value = '2024';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    host.querySelector<HTMLButtonElement>('[data-view="annualReview"]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-step="previous"]')!.click();
+    expect(host.querySelector('[data-view="annualReview"]')?.getAttribute('aria-pressed')).toBe('true');
+    host.querySelector<HTMLButtonElement>('[data-view="journalInsights"]')!.click();
+    expect(host.querySelector('.dayline-insights-year')?.getAttribute('data-year')).toBe('2024');
+    expect(host.querySelector('.dayline-review-memory')).toBeNull();
+    host.querySelector<HTMLButtonElement>('[data-view="annualReview"]')!.click();
+    expect(host.querySelector('.dayline-review-more')).toBeTruthy();
+    expect(host.textContent).not.toContain('Create Markdown report');
     const cards = host.querySelectorAll<HTMLButtonElement>('.dayline-review-memory');
     expect(cards).toHaveLength(2);
     cards[0].click();
@@ -123,11 +128,61 @@ describe('year in review', () => {
     view.update([entries[2]], {});
     await Promise.resolve();
     expect(host.querySelector('img')).toBeNull();
-    expect(host.querySelector('select')?.value).toBe('2024');
+    expect(host.querySelector('.dayline-insights-year')?.getAttribute('data-year')).toBe('2024');
     view.update([], {});
-    expect(host.querySelector('.dayline-review-save')).toBeNull();
+    expect(host.querySelector('.dayline-review-more')).toBeNull();
     expect(host.querySelector('.dayline-insights-empty')).toBeTruthy();
     view.destroy();
+  });
+
+  it('switches the story and its link together when the preferred photo is missing', async () => {
+    const broken = { ...entry('2026-01-20', 'Gone'), attachments: ['gone.jpg'], favorite: true };
+    const lake = { ...entry('2026-01-02', 'Lake'), attachments: ['lake.jpg'], excerpt: 'Lake The water was still.' };
+    const plugin = pluginFor([broken, lake]);
+    const loadCover = vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ url: 'lake.jpg' });
+    plugin.mediaService = { loadCover } as unknown as DaylinePlugin['mediaService'];
+    const open = vi.fn();
+    const host = document.body.createDiv();
+    const view = new JournalInsightsView(host, plugin, vi.fn(), open);
+    view.setAnnualReview(true);
+    view.update([broken, lake], {});
+    const card = host.querySelector<HTMLButtonElement>('.dayline-review-memory')!;
+    const image = card.querySelector('img')!;
+    image.decode = vi.fn().mockResolvedValue(undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(image.hidden).toBe(false);
+    expect(image.getAttribute('src')).toBe('lake.jpg');
+    expect(card.querySelector('.dayline-review-month strong')?.textContent).toBe('January');
+    expect(card.textContent).not.toContain('2026');
+    expect(card.querySelector('.dayline-review-excerpt')?.textContent).toBe('The water was still.');
+    card.click();
+    expect(open).toHaveBeenCalledWith(lake);
+    view.destroy();
+  });
+
+  it('refreshes localized month labels without losing the active review, year or filter', async () => {
+    const plugin = pluginFor([entry('2024-02-29', 'Lake'), entry('2024-03-01', 'Hills')]);
+    const page = new JournalInsightsPage({} as WorkspaceLeaf, plugin);
+    await page.onOpen();
+    page.setFilter({ query: 'Lake' }, true);
+    page.contentEl.querySelector<HTMLButtonElement>('[data-step="previous"]')!.click();
+    expect(page.contentEl.querySelector('.dayline-review-month strong')?.textContent).toBe('February');
+    plugin.settings.displayLanguage = 'zh';
+    page.refresh();
+    expect(page.contentEl.querySelector('.dayline-review-month strong')?.textContent).toBe('2月');
+    expect(page.contentEl.querySelectorAll('.dayline-review-memory')).toHaveLength(1);
+    expect(page.contentEl.querySelector('.dayline-insights-year')?.getAttribute('data-year')).toBe('2024');
+    await page.onClose();
+  });
+
+  it('uses the same scale across the year archive and counts multiple entries on one date', () => {
+    const notes = [entry('2024-02-29', 'Leap day'), entry('2024-02-29', 'Evening'), entry('2023-12-10', 'Snow')];
+    const { months, peak } = insights.buildYearArchive(notes, [2026, 2024, 2023]);
+    expect([...months.keys()]).toEqual([2026, 2024, 2023]);
+    expect(months.get(2026)).toEqual(Array(12).fill(0));
+    expect(months.get(2024)?.[1]).toBe(2);
+    expect(months.get(2023)?.[11]).toBe(1);
+    expect(peak).toBe(2);
   });
 
   it('counts distinct dates, selects gallery favorites and resolves local embeds from their source', () => {
@@ -197,7 +252,11 @@ describe('journal insights in the timeline', () => {
     query.value = 'Lake';
     query.dispatchEvent(new Event('input'));
     trigger.click();
-    expect(plugin.openJournalInsights).toHaveBeenCalledWith({ query: 'Lake', moodScore: 0 });
+    expect(plugin.openJournalInsights).toHaveBeenCalledWith({ query: 'Lake', moodScore: 0 }, false);
+    const review = root.querySelector<HTMLButtonElement>('.dayline-open-review')!;
+    expect(review.closest('.dayline-timeline-modes, details')).toBeNull();
+    review.click();
+    expect(plugin.openJournalInsights).toHaveBeenLastCalledWith({ query: 'Lake', moodScore: 0 }, true);
     expect(view.viewMode).toBe('gallery');
     expect(root.querySelector('details')!.open).toBe(false);
     vi.advanceTimersByTime(200);
@@ -309,9 +368,9 @@ describe('journal insights in the timeline', () => {
     const { host, view } = panel([
       entry('2024-02-29', 'Leap day', 2), entry('2026-01-01', 'Tea', 1), entry('2026-03-01', 'Walk', -1),
     ]);
-    const select = host.querySelector('select')!;
-    expect([...select.options].map(option => option.value)).toEqual(['2026', '2024']);
-    expect(select.value).toBe('2026');
+    const arrow = (direction: string) => host.querySelector<HTMLButtonElement>(`[data-step="${direction}"]`)!;
+    expect(arrow('next').disabled).toBe(true);
+    expect(arrow('previous').disabled).toBe(false);
     expect(host.querySelectorAll('[data-date]')).toHaveLength(365);
     const points = () => [...host.querySelectorAll('svg circle title')].map(item => item.textContent);
     expect(points()).toEqual([expect.stringContaining('2026-01'), expect.stringContaining('2026-03')]);
@@ -321,8 +380,9 @@ describe('journal insights in the timeline', () => {
     expect(document.activeElement).toBe(period('week'));
     period('year').click();
     expect(points()).toEqual([expect.stringContaining('2024'), expect.stringContaining('2026')]);
-    select.value = '2024';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    arrow('previous').click();
+    expect(arrow('previous').disabled).toBe(true);
+    expect(document.activeElement).toBe(host.querySelector('.dayline-insights-year'));
     expect(host.querySelectorAll('[data-date]')).toHaveLength(366);
     expect(host.querySelector('[data-date="2024-02-29"]')?.getAttribute('aria-label')).toContain('Leap day');
     period('month').click();

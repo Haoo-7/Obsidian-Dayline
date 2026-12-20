@@ -40,11 +40,13 @@ The screenshots come from the synthetic, privacy-safe vault in [`showcase/`](sho
 
 ## Year in review
 
-Run **Dayline Journal: Year in review** from the command palette, or select a year in Insights and choose **Year in review**. Reviews opened from Insights follow your timeline filters. Compare entries, writing days, longest streak within the year, favorites, photos and mood distribution. Multiple notes on the same date count as one writing day.
+Choose **Year in review** on the timeline to keep your current filters. You can also switch to **Year in review** from Insights or run **Dayline Journal: Year in review** from the command palette.
+
+Use the arrows to switch years, or select the year to see entry totals and monthly activity for each year. The review shows entries, writing days, the longest streak within the year, favorites, photos and mood distribution. Multiple notes on the same date count as one writing day.
 
 Select a memory to open the original journal entry. Each active month features the note behind its gallery cover. Months without photos show a favorite or the latest entry.
 
-Choose **Create Markdown report** to open an editable snapshot of the statistics, monthly links and local photo embeds in a note such as `Dayline Exports/Dayline 2026.md`. Write your reflections there. A second export creates `Dayline 2026-2.md` and preserves your edits.
+Open the **···** menu in the upper right and choose **Create Markdown report** to open an editable snapshot of the statistics, monthly links and local photo embeds in a note such as `Dayline Exports/Dayline 2026.md`. Write your reflections there. A second export creates `Dayline 2026-2.md` and preserves your edits.
 
 ## Embed Dayline in a homepage or weekly note
 

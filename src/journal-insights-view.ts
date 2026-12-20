@@ -1,7 +1,8 @@
-import { buildAnnualReview, renderAnnualReview } from './annual-review';
+import { Menu, setIcon } from 'obsidian';
+import { buildAnnualReview, exportReport, renderAnnualReview } from './annual-review';
 import type DaylinePlugin from './plugin';
 import type { JournalEntry, JournalFilter } from './types';
-import { buildJournalInsights, projectDays, type JournalInsights } from './journal-insights';
+import { buildJournalInsights, buildYearArchive, projectDays, type JournalInsights } from './journal-insights';
 import { feelingLabel, formatCalendarMonth, formatMemoryDate, getCalendarGridOffset, getDisplayLanguage, LOCALE_TAGS, moodLabel, t } from './i18n';
 import { getMoodColor, MOOD_LEVELS } from './mood';
 import type { MoodReportPeriod } from './mood-reports';
@@ -20,6 +21,7 @@ export class JournalInsightsView {
   private period: MoodReportPeriod = 'month';
   private panel = 'trend';
   private annualReview = false;
+  private menu?: Menu;
   private readonly byDate = new Map<string, JournalEntry>();
 
   constructor(
@@ -30,7 +32,6 @@ export class JournalInsightsView {
   ) {
     for (const { score } of MOOD_LEVELS) host.style.setProperty(`--insight-mood-${score}`, getMoodColor(score));
     host.addEventListener('click', this.click);
-    host.addEventListener('change', this.change);
     host.addEventListener('keydown', this.keydown);
     host.addEventListener('focusin', this.showDay);
     host.addEventListener('focusout', this.hideDay);
@@ -58,6 +59,7 @@ export class JournalInsightsView {
   }
 
   hide(): void {
+    this.menu?.hide();
     this.model = undefined;
     this.calendar = undefined;
     this.month = undefined;
@@ -68,7 +70,6 @@ export class JournalInsightsView {
 
   destroy(): void {
     this.host.removeEventListener('click', this.click);
-    this.host.removeEventListener('change', this.change);
     this.host.removeEventListener('keydown', this.keydown);
     this.host.removeEventListener('focusin', this.showDay);
     this.host.removeEventListener('focusout', this.hideDay);
@@ -77,14 +78,73 @@ export class JournalInsightsView {
     this.hide();
   }
 
-  private readonly change = (event: Event): void => {
-    const select = this.host.querySelector('select');
-    if (!select || event.target !== select || !this.model) return;
-    this.year = Number(select.value);
+  private chooseYear(year: number, focus = '.dayline-insights-year'): void {
+    this.year = year;
     this.month = undefined;
     this.update(this.entries, this.filter);
-    this.host.querySelector('select')?.focus({ preventScroll: true });
-  };
+    const target = this.host.querySelector<HTMLButtonElement>(focus);
+    const button = target?.disabled ? this.host.querySelector<HTMLButtonElement>('.dayline-insights-year') : target;
+    button?.focus({ preventScroll: true });
+  }
+
+  private showMenu(button: HTMLButtonElement, menu: Menu, alignment: 'center' | 'end'): void {
+    this.menu?.hide();
+    this.menu = menu;
+    button.setAttribute('aria-expanded', 'true');
+    menu.onHide(() => {
+      button.setAttribute('aria-expanded', 'false');
+      if (this.menu === menu) this.menu = undefined;
+    });
+    const rect = button.getBoundingClientRect();
+    const doc = button.ownerDocument;
+    const left = alignment === 'end';
+    // Obsidian anchors menus at an edge. Center the roughly 272px archive under its year.
+    const x = left ? rect.right : Math.max(0, rect.left + rect.width / 2 - 136);
+    menu.setUseNativeMenu(false).showAtPosition({ x, y: rect.bottom + 4, left }, doc);
+  }
+
+  private showYears(button: HTMLButtonElement, model: JournalInsights): void {
+    const menu = new Menu();
+    const { months, peak } = buildYearArchive(this.entries, model.years);
+    for (const [year, counts] of months) {
+      const title = createFragment();
+      const row = title.createSpan({ cls: 'dayline-year-option' });
+      row.createSpan({ text: String(year) });
+      const spark = row.createSpan({ cls: 'dayline-year-spark', attr: { 'aria-hidden': 'true' } });
+      for (const count of counts) {
+        const bar = spark.createSpan();
+        if (count) bar.style.setProperty('--dayline-month-height', Math.max(8, count / peak * 100) + '%');
+      }
+      const count = counts.reduce((sum, value) => sum + value, 0);
+      row.createSpan({ text: t(this.plugin.settings, 'calendarEntryCount', { count }) });
+      menu.addItem(item => item.setTitle(title).setChecked(year === model.year).onClick(() => this.chooseYear(year)));
+    }
+    this.showMenu(button, menu, 'center');
+  }
+
+  private renderYear(model: JournalInsights): void {
+    const nav = this.host.createDiv({ cls: 'dayline-year-nav', attr: { role: 'group', 'aria-label': this.text('year') } });
+    const index = model.years.indexOf(model.year);
+    const arrow = (direction: 'previous' | 'next', year: number | undefined) => {
+      const previous = direction === 'previous';
+      const label = this.text(previous ? 'previousYear' : 'nextYear');
+      const button = nav.createEl('button', {
+        attr: { type: 'button', 'aria-label': label, title: label, 'data-step': direction },
+      });
+      setIcon(button, previous ? 'chevron-left' : 'chevron-right');
+      if (year === undefined) button.disabled = true;
+      else button.onclick = () => this.chooseYear(year, '[data-step="' + direction + '"]');
+    };
+    arrow('previous', model.years[index + 1]);
+    const year = new Intl.DateTimeFormat(this.locale, { year: 'numeric' }).format(new Date(model.year, 0, 1));
+    const picker = nav.createEl('button', {
+      cls: 'dayline-insights-year', text: year,
+      attr: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-year': model.year },
+    });
+    setIcon(picker.createSpan({ attr: { 'aria-hidden': 'true' } }), 'chevron-down');
+    picker.onclick = () => this.showYears(picker, model);
+    arrow('next', model.years[index - 1]);
+  }
 
   private readonly click = (event: MouseEvent): void => {
     const button = (event.target as Element).closest('button');
@@ -350,28 +410,45 @@ export class JournalInsightsView {
   }
 
   private paint(model: JournalInsights): void {
+    this.menu?.hide();
     const { host, filter } = this;
     host.empty();
     host.dataset.currentPanel = this.panel;
     const row = host.createDiv({ cls: 'dayline-insights-heading' });
-    const select = row.createEl('select', { cls: 'dayline-insights-year', attr: { 'aria-label': this.text('year') } });
-    for (const year of model.years) select.createEl('option', { text: String(year), attr: { value: year } });
-    select.value = String(model.year);
+    const views = row.createDiv({ cls: 'dayline-insights-views' });
+    for (const key of ['journalInsights', 'annualReview'] as const) {
+      const annual = key === 'annualReview';
+      const button = views.createEl('button', {
+        text: this.text(key),
+        attr: { type: 'button', 'data-view': key, 'aria-pressed': String(this.annualReview === annual) },
+      });
+      button.onclick = () => {
+        if (this.annualReview === annual) return;
+        this.annualReview = annual;
+        this.paint(model);
+        host.querySelector<HTMLElement>('.dayline-insights-views [aria-pressed="true"]')?.focus({ preventScroll: true });
+      };
+    }
     const filtered = filter.query?.trim() || filter.from || filter.to || filter.sourceId || filter.moodScore !== undefined
       || filter.moodLabel || filter.favoriteOnly || (filter.media && filter.media !== 'all') || filter.location || filter.tag;
     const scope = this.text(filtered ? 'insightsFiltered' : 'insightsAll');
-    row.createSpan({ cls: 'dayline-insights-scope', text: scope });
-    const toggle = row.createEl('button', {
-      cls: 'dayline-review-toggle', text: this.text(this.annualReview ? 'journalInsights' : 'annualReview'),
-      attr: { type: 'button' },
-    });
-    toggle.onclick = () => {
-      this.annualReview = !this.annualReview;
-      this.paint(model);
-      host.querySelector<HTMLElement>('.dayline-review-toggle')?.focus({ preventScroll: true });
-    };
+    if (filtered) row.createSpan({ cls: 'dayline-insights-scope', text: scope });
+    this.renderYear(model);
     if (this.annualReview) {
       const review = buildAnnualReview(model, this.entries, this.plugin.settings, scope);
+      if (review.memories.length) {
+        const more = row.createEl('button', {
+          cls: 'dayline-review-more',
+          attr: { type: 'button', 'aria-label': this.text('moreActions'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
+        });
+        setIcon(more, 'more-horizontal');
+        more.onclick = () => {
+          const menu = new Menu();
+          menu.addItem(item => item.setIcon('file-plus-2').setTitle(this.text('createAnnualReport'))
+            .onClick(() => exportReport(this.plugin, review, more)));
+          this.showMenu(more, menu, 'end');
+        };
+      }
       renderAnnualReview(host, this.plugin, review, this.onOpen, section => this.renderDistribution(model, section));
       return;
     }
