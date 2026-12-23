@@ -4,7 +4,11 @@
  * Scans Calendar/Daily/ for notes with images, shows thumbnails in date cells.
  * Click a date to open that day's daily note.
  */
-const { Plugin, ItemView, TFile, Notice, Modal, Menu, setIcon, Platform, normalizePath } = require('obsidian');
+const { Plugin, ItemView, TFile, Notice, Modal, Menu, addIcon, removeIcon, setIcon, Platform, normalizePath } = require('obsidian');
+const { createBrandSvg } = require('./settings-brand');
+const daylineLogoSvg = require('../assets/dayline-logo.svg?raw');
+const RIBBON_LABEL = 'dayline Journal';
+const RIBBON_ICON = 'dayline-journal-logo';
 const { PLUGIN_ID, LEGACY_PLUGIN_IDS } = require('./plugin-identity');
 const { JournalIndex, startJournalIndexLoad, waitForJournalIndexStartup } = require('./journal-index');
 const { subscribeJournalMetadataRefresh } = require('./journal-metadata-refresh');
@@ -323,7 +327,23 @@ class DaylinePlugin extends Plugin {
       },
       onPersist: (kind, visible) => this._persistViewVisibility(kind, visible),
     });
-    this._daylineRibbonEl = this.addRibbonIcon('calendar-range', 'Dayline', (event) => {
+    const logo = createBrandSvg(daylineLogoSvg, {
+      className: 'dayline-ribbon-logo', width: 94, height: 100,
+    }, document);
+    if (logo) {
+      // Leave room for the outline on both sides of the 100-unit icon.
+      logo.setAttribute('x', '3');
+      logo.setAttribute('overflow', 'visible');
+      for (const path of logo.querySelectorAll('path[fill="currentColor"]')) {
+        path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', '0.8');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('vector-effect', 'non-scaling-stroke');
+      }
+      addIcon(RIBBON_ICON, logo.outerHTML);
+      this.register(() => removeIcon(RIBBON_ICON));
+    }
+    this._daylineRibbonEl = this.addRibbonIcon(logo ? RIBBON_ICON : 'calendar-range', RIBBON_LABEL, (event) => {
       if (this._usesPhoneDaylineMode()) void this._activateMobileMode(this._mobileDaylineLastMode || 'calendar');
       else this._showDaylineMenu(event);
     });
@@ -1226,9 +1246,9 @@ class DaylinePlugin extends Plugin {
   _onboardingRibbonAnchor() {
     const ribbon = this._daylineRibbonEl;
     if (ribbon?.isConnected) return () => this._onboardingElementRect(ribbon);
-    const fallback = document.querySelector('.side-dock-ribbon-action[aria-label="Dayline"]');
-    if (!fallback) return null;
-    return () => this._onboardingElementRect(document.querySelector('.side-dock-ribbon-action[aria-label="Dayline"]'));
+    const selector = `.side-dock-ribbon-action[aria-label="${RIBBON_LABEL}"]`;
+    if (!document.querySelector(selector)) return null;
+    return this._onboardingSelectorAnchor(selector);
   }
 
   async _onboardingTimelineAnchor(selector) {
