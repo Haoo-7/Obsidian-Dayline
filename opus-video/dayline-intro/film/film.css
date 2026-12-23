@@ -1,0 +1,233 @@
+html, body { margin: 0; overflow: hidden; background: #F4F6F3; }
+body { font-family: "PingFang SC", -apple-system, "Microsoft YaHei", "Noto Sans SC", sans-serif; color: #17191E; }
+#root { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: #F4F6F3; }
+.layer { position: absolute; inset: 0; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mono-ui { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+/* ---------- World A: bare Obsidian window ---------- */
+.win { position: absolute; width: 1600px; height: 1000px; background: #fff; border-radius: 16px; overflow: hidden;
+  box-shadow: 0 0 0 1px #D9DCD8, 0 40px 100px rgba(23,25,30,.14); }
+.bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; background: #F6F6F6; border-bottom: 1px solid #E4E4E4; }
+.light { position: absolute; top: 16px; width: 12px; height: 12px; border-radius: 50%; }
+.ribbon { position: absolute; left: 0; top: 44px; bottom: 0; width: 48px; background: #F6F6F6; border-right: 1px solid #E4E4E4; }
+.ribbon i { position: absolute; left: 15px; width: 18px; height: 18px; border: 1.6px solid #ABABAB; border-radius: 4px; box-sizing: border-box; }
+.side { position: absolute; left: 48px; top: 44px; bottom: 0; width: 320px; background: #F6F6F6; border-right: 1px solid #E4E4E4; }
+.side i { position: absolute; top: 14px; width: 16px; height: 16px; border: 1.6px solid #B4B4B4; border-radius: 4px; box-sizing: border-box; }
+.row { position: absolute; left: 8px; right: 8px; height: 28px; line-height: 28px; font-size: 14px; color: #5C5C5C; white-space: nowrap; }
+.row.active { background: #E3E3E3; border-radius: 6px; color: #222; }
+.row.folder { color: #3A3A3A; }
+.caret { display: inline-block; width: 16px; color: #9A9A9A; font-size: 10px; }
+.edit { position: absolute; left: 368px; top: 44px; right: 0; bottom: 0; }
+.tab { position: absolute; left: 12px; top: 8px; height: 30px; padding: 0 18px; line-height: 30px; font-size: 13px; color: #333;
+  background: #fff; border: 1px solid #E4E4E4; border-bottom: 0; border-radius: 8px 8px 0 0; }
+.crumb { position: absolute; left: 0; right: 0; top: 56px; text-align: center; font-size: 13px; color: #8A8A8A; }
+.ln { position: absolute; left: 266px; white-space: nowrap; font-size: 16px; line-height: 24px; color: #2E2E2E; }
+.ln.mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 14.5px; color: #7A7A7A; }
+.ln.h1 { font-size: 28px; font-weight: 700; line-height: 40px; color: #222; }
+.dim { color: #B5B5B5; }
+.lnk { color: #7852EE; }
+.embed { position: absolute; left: 266px; width: 700px; overflow: hidden; border-radius: 8px; background: #EDEDED; }
+.embed img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#aWrap { position: absolute; inset: 0; transform-origin: 0 0; }
+#aShadow { position: absolute; inset: 0; }
+
+/* ---------- Captions ---------- */
+.cap { position: absolute; left: 130px; top: 0; }
+.cap-tag { font: 600 22px "SF Mono", ui-monospace, Menlo, monospace; color: #F1694D; letter-spacing: 2px; margin-bottom: 14px; }
+.cap-line { font-size: 68px; font-weight: 760; line-height: 1.24; letter-spacing: 1px; white-space: nowrap; }
+.cap-sub { margin-top: 28px; font-size: 30px; color: #606671; line-height: 1.6; white-space: nowrap; }
+.cap-sub b { color: #17191E; font-weight: 700; }
+.cap-mark svg { width: 64px; height: 41px; color: #0D1318; display: block; margin-bottom: 30px; }
+
+/* ---------- Callout pills (shot 2) ---------- */
+#lines { position: absolute; inset: 0; pointer-events: none; }
+.pill { position: absolute; left: 0; top: 0; padding: 10px 22px; border-radius: 999px; background: #fff; font-size: 23px; font-weight: 600;
+  white-space: nowrap; box-shadow: 0 6px 22px rgba(23,25,30,.16), 0 0 0 1px rgba(23,25,30,.05); }
+.pill i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; vertical-align: 2px; }
+
+/* ---------- Recording placeholders (shots 3, 6, 7) ---------- */
+.rec { position: absolute; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px #DDE0DC, 0 30px 80px rgba(23,25,30,.16); }
+.rec-bar { position: absolute; left: 0; right: 0; top: 0; height: 40px; background: #F6F6F6; border-bottom: 1px solid #E4E4E4; }
+.rec-bar span { position: absolute; top: 14px; width: 12px; height: 12px; border-radius: 50%; }
+.rec-body { position: absolute; left: 18px; right: 18px; top: 58px; bottom: 18px; border: 2px dashed #CBD0CB; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #8A9097; font-size: 26px; text-align: center; line-height: 1.5; }
+.rec-body b { color: #17191E; font-size: 30px; }
+.todo { padding: 6px 16px; border-radius: 999px; background: #FDE7E2; color: #D4533A; font-size: 20px; font-weight: 700; letter-spacing: 1px; }
+.rec-photo { position: absolute; inset: 0; }
+.rec-photo img { width: 100%; height: 100%; object-fit: cover; }
+.rec-photo i { position: absolute; inset: 0; background: #000; opacity: .35; }
+/* ---------- Shot 3: the note window, Dayline's create-note modal, the pointer ---------- */
+.rec-tab { position: absolute; left: 96px; top: 6px; height: 34px; padding: 0 20px; line-height: 34px; font-size: 18px; color: #333;
+  background: #fff; border: 1px solid #E4E4E4; border-bottom: 0; border-radius: 9px 9px 0 0; }
+.note-view { position: absolute; left: 0; right: 0; top: 41px; bottom: 0; overflow: hidden; background: #fff; }
+.note-doc { position: absolute; left: 0; top: 0; width: 100%; }
+.nd-title { position: absolute; left: 80px; top: 44px; font-size: 44px; font-weight: 700; color: #1E1E1E; }
+.nd-ph { position: absolute; left: 80px; top: 122px; font-size: 22px; font-weight: 600; color: #1E1E1E; }
+.nd-row { position: absolute; left: 80px; height: 40px; line-height: 40px; font-size: 21px; white-space: nowrap; }
+.nd-row .ic { position: absolute; left: 0; top: 9px; }
+.nd-row .k { position: absolute; left: 38px; color: #6B6F76; }
+.nd-row .v { position: absolute; left: 260px; color: #222; }
+.nd-pill { display: inline-block; height: 32px; line-height: 32px; padding: 0 14px; margin-right: 8px; border-radius: 16px; background: #EEE9FD; color: #6A4FD8; font-size: 19px; }
+.nd-h1 { position: absolute; left: 80px; top: 500px; font-size: 38px; font-weight: 700; color: #1E1E1E; }
+.nd-p { position: absolute; left: 80px; top: 570px; font-size: 22px; line-height: 1.6; color: #333; white-space: nowrap; }
+.nd-img { position: absolute; left: 80px; top: 660px; width: 900px; height: 600px; border-radius: 10px; object-fit: cover; }
+.nd-caret { position: absolute; left: 80px; top: 130px; width: 3px; height: 34px; background: #7B61FF; }
+.rec-fill { position: absolute; inset: 0; background: #7B61FF; }
+.dl-fill { position: absolute; inset: 0; background: #7B61FF; opacity: 0; }
+.mdl-back { position: absolute; inset: 0; background: rgba(23,25,30,.22); }
+.mdl { position: absolute; left: 1030px; top: 420px; width: 560px; height: 240px; border-radius: 18px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 30px 80px rgba(23,25,30,.25); transform-origin: 50% 50%; }
+.mdl h3 { position: absolute; left: 36px; top: 30px; margin: 0; font-size: 28px; }
+.mdl p { position: absolute; left: 36px; top: 88px; margin: 0; font-size: 22px; color: #4C525A; white-space: nowrap; }
+.mdl .b { position: absolute; top: 162px; height: 48px; line-height: 48px; border-radius: 10px; font-size: 21px; font-weight: 600; text-align: center; }
+.mdl .cancel { left: 302px; width: 110px; background: #F1F2F0; color: #333; }
+.mdl .cta { left: 424px; width: 106px; background: #7B61FF; color: #fff; }
+.ptr { position: absolute; left: 0; top: 0; transform-origin: 2px 2px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.3)); }
+.ptr-ring { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; border: 3px solid #7B61FF; box-sizing: border-box; }
+#pointer { position: absolute; inset: 0; pointer-events: none; }
+
+/* ---------- Shot 6: the journal timeline pane (world B) ---------- */
+.tl-pane { position: absolute; border-radius: 26px; background: #FBFBFA; overflow: hidden; box-shadow: 0 0 0 1px #E3E6E2, 0 30px 80px rgba(23,25,30,.14); }
+.tl-head { position: absolute; left: 32px; top: 26px; font-size: 32px; font-weight: 700; }
+.tl-input { position: absolute; left: 32px; top: 88px; width: 620px; height: 56px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px #DDE0DC; }
+.tl-input.on { box-shadow: inset 0 0 0 2.5px #7B61FF; }
+.tl-input .ph, .tl-input .q { position: absolute; left: 20px; top: 0; line-height: 56px; font-size: 24px; }
+.tl-input .ph { color: #A3A8AE; }
+.tl-input .q { color: #17191E; font-weight: 500; }
+.tl-input i { position: absolute; top: 14px; width: 2.5px; height: 28px; background: #7B61FF; left: calc(22px + var(--qw, 0px)); }
+.tl-fbtn { position: absolute; left: 668px; top: 88px; width: 60px; height: 56px; border-radius: 12px; background: #EEE9FD; display: flex; align-items: center; justify-content: center; }
+.tl-panel { position: absolute; left: 32px; top: 168px; width: 696px; height: 266px; border-radius: 14px; background: #F3F4F2; box-shadow: inset 0 0 0 1px #E6E9E5; }
+.tl-sel { position: absolute; width: 324px; height: 50px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1.5px #E2E5E1;
+  line-height: 50px; padding-left: 18px; box-sizing: border-box; font-size: 21px; color: #4C525A; display: flex; align-items: center; gap: 10px; }
+.tl-sel.on { box-shadow: inset 0 0 0 2.5px #7B61FF; }
+.tl-sel i { width: 14px; height: 14px; border-radius: 50%; }
+.tl-fav { position: absolute; left: 356px; top: 202px; width: 324px; height: 50px; line-height: 50px; font-size: 21px; color: #4C525A; }
+.tl-fav b { display: inline-block; width: 20px; height: 20px; margin: 0 12px -3px 6px; border-radius: 5px; box-shadow: inset 0 0 0 2px #B9BEC4; }
+.tl-fav span { position: absolute; right: 8px; top: 0; width: 50px; text-align: center; border-radius: 10px; background: #E6E8E5; height: 50px; }
+.tl-month { position: absolute; left: 32px; top: 456px; font-size: 26px; font-weight: 700; }
+.tl-list { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.tl-card { position: absolute; left: 32px; width: 696px; overflow: hidden; border-bottom: 1.5px solid #E6E9E5; transform-origin: 50% 0; }
+.tl-card .wd { position: absolute; left: 0; top: 22px; font-size: 18px; font-weight: 600; color: #8A9097; }
+.tl-card .dd { position: absolute; left: 0; top: 48px; font-size: 36px; font-weight: 700; }
+.tl-card > i { position: absolute; left: 4px; top: 102px; width: 13px; height: 13px; border-radius: 50%; }
+.tl-card .tt { position: absolute; left: 64px; top: 20px; font-size: 25px; font-weight: 700; white-space: nowrap; }
+.tl-card .fv { position: absolute; left: 64px; top: 58px; font-size: 18px; color: #7B61FF; }
+.tl-card .ex { position: absolute; left: 64px; top: 60px; width: 420px; font-size: 20px; line-height: 30px; color: #737984;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tl-card .ex.f { top: 88px; }
+.tl-card .up { position: absolute; left: 64px; bottom: 18px; font-size: 18px; color: #A3A8AE; }
+.tl-card img { position: absolute; right: 0; top: 20px; width: 150px; height: 120px; border-radius: 12px; object-fit: cover; }
+.tl-card b { position: absolute; right: 8px; top: 108px; padding: 2px 8px; border-radius: 7px; background: rgba(0,0,0,.55); color: #fff; font-size: 16px; }
+.tl-menu { position: absolute; left: 388px; top: 306px; width: 324px; border-radius: 12px; background: #fff; padding: 6px 0; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 18px 40px rgba(23,25,30,.2); }
+.tl-menu div { height: 40px; line-height: 40px; padding-left: 20px; font-size: 20px; color: #333; display: flex; align-items: center; gap: 10px; }
+.tl-menu div.hl { background: #7B61FF; color: #fff; }
+.tl-menu i { width: 12px; height: 12px; border-radius: 50%; }
+
+/* ---------- Shot 7: the phone, redrawn from iPhone screenshots (design units, scaled by Mobile.S) ---------- */
+.m-phone { position: absolute; left: 0; top: 0; width: 430px; height: 880px; transform-origin: 0 0; }
+.m-bezel { position: absolute; inset: 0; border-radius: 64px; background: #16181C; box-shadow: 0 50px 120px rgba(23,25,30,.28); }
+.m-screen { position: absolute; left: 14px; top: 14px; width: 402px; height: 852px; border-radius: 52px; background: #fff; overflow: hidden; }
+.m-island { position: absolute; left: 155px; top: 30px; width: 120px; height: 34px; border-radius: 20px; background: #16181C; }
+.m-ui { position: absolute; left: 0; top: 0; width: 728px; height: 1540px; transform-origin: 0 0; }
+.m-chrome, .m-view { position: absolute; inset: 0; }
+.m-time { position: absolute; left: 60px; top: 30px; font-size: 30px; font-weight: 700; }
+.m-stat { position: absolute; left: 540px; top: 34px; }
+.m-mode { position: absolute; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+.m-mode.on { background: #EEEFED; }
+.m-rule { position: absolute; left: 16px; top: 212px; width: 696px; height: 2px; background: #E4E6E3; }
+.m-btn { position: absolute; width: 84px; height: 84px; border-radius: 10px; background: #EEEFED; display: flex; align-items: center; justify-content: center; }
+.m-month { position: absolute; left: 112px; top: 206px; width: 386px; height: 84px; border-radius: 42px; background: #F1F2F0; text-align: center; line-height: 84px; font-size: 26px; font-weight: 700; }
+.m-wx { position: absolute; left: 20px; top: 314px; width: 684px; height: 278px; border-radius: 16px; background: #F7F7F6; box-shadow: inset 0 0 0 2px #E2E4E1; }
+.m-wx img.ic { position: absolute; left: 18px; top: 22px; width: 84px; height: 84px; object-fit: contain; border-radius: 0; }
+.m-wx > b { position: absolute; left: 106px; top: 36px; font-size: 32px; }
+.m-wx .pen { position: absolute; left: 286px; top: 40px; }
+.m-wx .rf { position: absolute; right: 30px; top: 40px; }
+.m-wx .loc { position: absolute; left: 106px; top: 96px; font-size: 20px; color: #17191E; }
+.m-wx .dt { position: absolute; left: 106px; top: 126px; font-size: 20px; color: #737984; }
+.m-wx .rule { position: absolute; left: 20px; right: 20px; top: 176px; height: 1.5px; background: #E2E4E1; }
+.m-wx img { position: absolute; left: 20px; top: 198px; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
+.m-wx .otd { position: absolute; left: 92px; top: 200px; font-size: 24px; }
+.m-wx .otm { position: absolute; left: 92px; top: 232px; font-size: 19px; color: #737984; }
+.m-week { position: absolute; left: 16px; top: 664px; width: 696px; display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 20px; color: #4C525A; }
+.mc { position: absolute; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: #F6F6F5; transform-origin: 50% 50%; }
+.mc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mc .sh { position: absolute; inset: 0; background: rgba(0,0,0,.18); }
+.mc .rn { position: absolute; right: 4px; top: 4px; width: 25px; height: 25px; filter: drop-shadow(0 0 1.8px rgba(0,0,0,.9)) drop-shadow(0 0 3.5px rgba(0,0,0,.65)); }
+.mc .rn svg { display: block; width: 100%; height: 100%; }
+.mc .md { position: absolute; left: 8px; bottom: 8px; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); }
+.mc .fill { position: absolute; inset: 0; background: #7B61FF; opacity: 0; }
+.mc .n { position: absolute; left: 9px; top: 8px; font-size: 21px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.mc.empty .n { color: #8A8F95; text-shadow: 0 2px 4px rgba(0,0,0,.18); }
+.mc.hero { z-index: 2; }
+.m-scroll { position: absolute; left: 0; top: 0; width: 100%; }
+.m-mh { position: absolute; left: 16px; top: 256px; font-size: 26px; font-weight: 700; }
+.m-row { position: absolute; left: 16px; width: 696px; height: 300px; }
+.m-row .wd { position: absolute; left: 0; top: 0; font-size: 19px; color: #4C525A; }
+.m-row .dd { position: absolute; left: 0; top: 28px; font-size: 36px; font-weight: 600; }
+.m-row > i { position: absolute; left: 0; top: 86px; width: 10px; height: 10px; border-radius: 50%; }
+.m-row .tt { position: absolute; left: 70px; top: 0; font-size: 25px; font-weight: 700; white-space: nowrap; }
+.m-row .fv { position: absolute; left: 70px; top: 44px; font-size: 19px; color: #7B61FF; }
+.m-row .ex { position: absolute; left: 70px; font-size: 21px; line-height: 38px; color: #6B6F76; white-space: nowrap; }
+.m-row .up { position: absolute; left: 70px; font-size: 19px; color: #6B6F76; }
+.m-row img { position: absolute; left: 562px; top: -14px; width: 134px; height: 134px; border-radius: 12px; object-fit: cover; }
+.m-row b { position: absolute; left: 650px; top: 84px; padding: 2px 8px; border-radius: 7px; background: rgba(0,0,0,.5); color: #fff; font-size: 17px; }
+.m-pill { position: absolute; left: 24px; top: 1290px; width: 676px; height: 98px; border-radius: 49px; background: #F2F2F1; }
+.m-pill .ic { position: absolute; left: 36px; top: 32px; }
+.m-pill b { position: absolute; left: 96px; top: 30px; font-size: 26px; }
+.m-pill .ud { position: absolute; right: 44px; top: 24px; font-size: 16px; line-height: 20px; color: #9AA0A8; }
+.m-touch { position: absolute; left: 0; top: 0; width: 80px; height: 80px; border-radius: 50%; background: #8A9097; transform-origin: 50% 50%; }
+
+/* ---------- Shot 8 flip and shot 9 end card ---------- */
+#flip { position: absolute; left: 0; top: 0; width: 560px; height: 560px; transform-origin: 50% 50%; backface-visibility: hidden; }
+#flip .mc { left: 0; top: 0; transform-origin: 0 0; }
+.doc { position: absolute; left: 0; top: 0; width: 150px; height: 190px; border-radius: 18px; background: #fff; transform-origin: 50% 50%;
+  box-shadow: 0 0 0 1px #DDE0DC, 0 24px 60px rgba(23,25,30,.18); overflow: hidden; }
+.doc::after { content: ""; position: absolute; right: 0; top: 0; width: 44px; height: 44px; background: linear-gradient(225deg, #F4F6F3 50%, #E6E9E5 50%); }
+.doc b { position: absolute; left: 22px; bottom: 22px; font: 700 34px "SF Mono", ui-monospace, Menlo, monospace; color: #7852EE; }
+.doc i { position: absolute; left: 22px; height: 8px; border-radius: 4px; background: #E6E9E5; }
+#endLogo { position: absolute; left: 0; top: 0; width: 360px; height: 229px; }
+#endLogo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.end-text { position: absolute; left: 0; top: 0; }
+.end-title { font-size: 86px; font-weight: 760; letter-spacing: 1px; line-height: 1; white-space: nowrap; }
+.end-line { margin-top: 30px; font-size: 32px; color: #606671; white-space: nowrap; }
+.end-line b { color: #17191E; }
+.end-url { margin-top: 18px; font: 500 26px "SF Mono", ui-monospace, Menlo, monospace; color: #8A9097; white-space: nowrap; }
+
+/* ---------- Shot 5: weather card and 去年今日 (inside the calendar's weather slot) ---------- */
+.wx { position: absolute; left: 0; right: 0; top: 14px; height: 324px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1.5px #E6E9E5; }
+.wx-main { position: absolute; left: 34px; right: 34px; top: 30px; height: 140px; }
+.wx-icon { position: absolute; left: -8px; top: 6px; width: 120px; height: 120px; object-fit: contain; }
+.wx-temp { position: absolute; left: 132px; top: 6px; font-size: 44px; font-weight: 700; line-height: 1; }
+.wx-loc { position: absolute; left: 132px; top: 64px; font-size: 24px; font-weight: 600; color: #17191E; }
+.wx-detail { position: absolute; left: 132px; top: 102px; font-size: 22px; color: #737984; }
+.wx-refresh { position: absolute; right: 0; top: 18px; width: 34px; height: 34px; }
+.wx-pen { position: absolute; left: 352px; top: 8px; }
+.wx-rule { position: absolute; left: 34px; right: 34px; top: 190px; height: 1.5px; background: #EBEDEA; }
+.otd-strip { position: absolute; left: 34px; right: 34px; top: 208px; height: 96px; border-radius: 14px; }
+.otd-strip img { position: absolute; left: 0; top: 4px; width: 88px; height: 88px; border-radius: 14px; object-fit: cover; }
+.otd-strip b { position: absolute; left: 112px; top: 14px; font-size: 30px; }
+.otd-strip span { position: absolute; left: 112px; top: 58px; font-size: 22px; color: #737984; }
+.otd-strip svg { position: absolute; right: 6px; top: 34px; }
+.otd-panel { position: absolute; left: 0; top: 0; overflow: hidden; background: rgba(255,255,255,.97);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 30px 80px rgba(23,25,30,.2); }
+.otd-inner { position: absolute; left: 0; top: 0; width: 880px; height: 470px; }
+.otd-head { position: absolute; left: 0; right: 0; top: 0; height: 76px; border-bottom: 1.5px solid #EBEDEA; }
+.otd-head b { position: absolute; left: 32px; top: 22px; font-size: 28px; }
+.otd-head span { position: absolute; right: 32px; top: 22px; padding: 4px 16px; border-radius: 10px; background: #F1F2F0; font-size: 22px; color: #4C525A; }
+.otd-card { position: absolute; top: 102px; width: 256px; height: 340px; border-radius: 16px; overflow: hidden; background: #F5F6F4; box-shadow: 0 0 0 1px #ECEEEB; }
+.otd-card .meta { position: absolute; left: 16px; top: 14px; font-size: 18px; font-weight: 600; color: #8A9097; }
+.otd-card img { position: absolute; left: 0; top: 48px; width: 256px; height: 192px; object-fit: cover; }
+.otd-card .t { position: absolute; left: 16px; top: 254px; font-size: 21px; font-weight: 700; white-space: nowrap; }
+.otd-card .x { position: absolute; left: 16px; top: 290px; font-size: 18px; color: #737984; white-space: nowrap; }
+
+/* ---------- Shot 4: mood chart (world B, under the calendar) ---------- */
+.chart { position: absolute; left: 0; top: 0; width: 1000px; height: 520px; border-radius: 30px; background: #FBFBFA;
+  box-shadow: 0 0 0 1px #E3E6E2, 0 30px 80px rgba(23,25,30,.10); }
+.chart-title { position: absolute; left: 40px; top: 30px; font-size: 36px; font-weight: 700; }
+.chart-date { position: absolute; right: 40px; top: 40px; font-size: 26px; color: #8A9097; }
+.chart svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.mood-dot { position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; box-sizing: border-box;
+  border: 4px solid #fff; box-shadow: 0 2px 8px rgba(23,25,30,.25); }
+.mood-label { position: absolute; left: 0; top: 0; font-size: 30px; font-weight: 600; color: #4C525A; white-space: nowrap; }
+.day-label { position: absolute; left: 0; top: 0; width: 80px; margin-left: -40px; text-align: center; font-size: 27px; color: #8A9097; }

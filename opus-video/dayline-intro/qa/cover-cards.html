@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  /* Mock of a B 站 feed: each cover at card size, with the bottom stats strip and title under it. */
+  body { margin: 0; background: #fff; font-family: "PingFang SC", -apple-system, sans-serif; }
+  .row { display: flex; gap: 24px; padding: 24px; }
+  .card { width: 320px; }
+  .thumb { position: relative; width: 320px; height: 180px; border-radius: 8px; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; display: block; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: linear-gradient(transparent, rgba(0,0,0,.6));
+    color: #fff; font-size: 13px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 8px 7px; box-sizing: border-box; }
+  .title { margin-top: 8px; font-size: 15px; line-height: 22px; color: #18191C; height: 44px; overflow: hidden; }
+  .up { margin-top: 4px; font-size: 13px; color: #9499A0; }
+  .small .card { width: 206px; } .small .thumb { width: 206px; height: 116px; }
+  .small .title { font-size: 13px; line-height: 19px; height: 38px; }
+</style>
+</head>
+<body>
+<div class="row" id="big"></div>
+<div class="row small" id="small"></div>
+<script>
+  for (const id of ['big', 'small']) {
+    for (const v of ['a', 'b', 'c']) {
+      document.getElementById(id).insertAdjacentHTML('beforeend', `<div class="card"><div class="thumb"><img src="../out/cover/cover-${v}.png">
+        <div class="bar"><span>▶ 1.2万　💬 268</span><span>01:22</span></div></div>
+        <div class="title">Obsidian 写日记像住毛坯房？我做了个插件把它装修了</div><div class="up">Haoo · 10-31</div></div>`);
+    }
+  }
+  window.render = () => {};
+  window.ready = false;
+  Promise.all([...document.images].map((i) => i.decode())).then(() => { window.ready = true; });
+</script>
+</body>
+</html>

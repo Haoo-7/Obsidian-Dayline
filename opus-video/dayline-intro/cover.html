@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Dayline · B 站封面</title>
+<link rel="stylesheet" href="film/film.css">
+<style>
+  /* Three cover layouts: ?v=a (装修前/后对比), ?v=b (月历主视觉), ?v=c (照片墙 + 大字). */
+  #root { background: #F4F6F3; }
+  .cv { position: absolute; inset: 0; display: none; overflow: hidden; }
+  .t { position: absolute; font-weight: 800; letter-spacing: 2px; line-height: 1.12; color: #17191E; white-space: nowrap; }
+  .t em { font-style: normal; color: #F1694D; }
+  .brand { position: absolute; display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 760; letter-spacing: 1px; color: #17191E; white-space: nowrap; }
+  .brand svg { width: 86px; height: 55px; color: #0D1318; }
+  .brand span { font-size: 28px; font-weight: 500; color: #606671; letter-spacing: 0; }
+  .clip { position: absolute; overflow: hidden; border-radius: 30px; box-shadow: 0 0 0 1px #DDE0DC, 0 30px 70px rgba(23,25,30,.16); }
+  .clip > .world { transform-origin: 0 0; }
+  .tag { position: absolute; padding: 12px 28px; border-radius: 999px; font-size: 40px; font-weight: 800; letter-spacing: 2px; white-space: nowrap; }
+  .arrow { position: absolute; width: 124px; height: 124px; border-radius: 50%; background: #F1694D; box-shadow: 0 16px 40px rgba(241,105,77,.45);
+    display: flex; align-items: center; justify-content: center; }
+  .grey { filter: grayscale(1) contrast(.92); }
+  .wall { position: absolute; left: -60px; top: -80px; transform: rotate(-6deg); transform-origin: 50% 50%; }
+  .wall .mc { position: absolute; transform-origin: 0 0; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14,16,20,.55), rgba(14,16,20,.15) 70%); }
+  /* A referenced app icon: original pixels, rounded like the source (≈28/274 of its width). */
+  .ref-icon { width: 50px; height: 50px; border-radius: 11px; vertical-align: -12px; margin-right: 14px;
+    box-shadow: 0 2px 6px rgba(23,25,30,.12); }
+  /* Icons that already carry their own rounded shape in the alpha channel keep it untouched. */
+  .ref-icon.own-shape { border-radius: 0; box-shadow: none; filter: drop-shadow(0 2px 3px rgba(23,25,30,.14)); }
+  .panel { position: absolute; border-radius: 36px; background: rgba(255,255,255,.96); box-shadow: 0 40px 100px rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="cv" id="a"></div>
+  <div class="cv" id="b"></div>
+  <div class="cv" id="c"></div>
+</div>
+<script src="film/lib.js"></script>
+<script src="film/icons.js"></script>
+<script src="film/calendar.js"></script>
+<script src="film/bare.js"></script>
+<script src="film/mobile.js"></script>
+<script src="cover.js"></script>
+</body>
+</html>

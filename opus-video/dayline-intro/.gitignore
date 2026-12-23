@@ -1,0 +1,7 @@
+# heavy / derived render artifacts (regenerate with render_final.sh)
+audio/*.wav
+audio/*.mp3
+source/warm-resolve.mp3
+out/seg/
+out/final.mp4
+out/*.mp4

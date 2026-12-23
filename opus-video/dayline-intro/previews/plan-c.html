@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Plan C · 从一格开始 · opening pull-back</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F4F6F3; }
+  body { font-family: "PingFang SC", -apple-system, "Microsoft YaHei", "Noto Sans SC", sans-serif; color: #17191E; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .caption { position: absolute; left: 130px; top: 380px; }
+  .mark { width: 64px; height: 41px; color: #0D1318; margin-bottom: 34px; }
+  .line { font-size: 88px; font-weight: 760; line-height: 1.2; letter-spacing: 2px; }
+  .sub { margin-top: 32px; font-size: 27px; color: #606671; letter-spacing: .5px; }
+  .sub b { color: #17191E; font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world"></div>
+  <div class="caption">
+    <svg class="mark" id="c0" viewBox="0 0 354 225"><g transform="translate(-94 -159)">
+      <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>
+      <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>
+      <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>
+    </g></svg>
+    <div class="line" id="c1">每一天，</div>
+    <div class="line" id="c2">都被看见。</div>
+    <div class="sub" id="c3"><b>Dayline</b> · Obsidian 可视化日记插件</div>
+  </div>
+</div>
+<script src="calendar.js"></script>
+<script>
+window.ready = false;
+const { clamp, lerp, smoothstep, easeInOutCubic, spring } = Motion;
+const world = document.getElementById('world');
+const cal = DaylineCal.build(world, { mediaBase: '../source/media' });
+const C = cal.CELL;
+const focus = cal.cells[18];
+const fx = focus.x + C / 2, fy = focus.y + C / 2;
+const focusChrome = focus.el.querySelectorAll('.dl-num, .dl-cloud, .dl-mood');
+
+// Camera keyframes. Start: cell 18 just overfills the frame. End: whole month on the right.
+const S0 = 1945 / C;                  // ≈15.2
+const SF = 1.02;
+const P0 = [960, 540];
+const PF = [800 + fx * SF, (1080 - cal.H * SF) / 2 + fy * SF];
+const PUSH = 0.04;                    // slow Ken Burns push before the pull, in log-scale units
+
+function camera(t) {
+  const e = easeInOutCubic(clamp((t - 0.45) / 2.8));
+  const push = PUSH * smoothstep(0, 0.8, t);
+  const logS = Math.log(S0) + push + e * (Math.log(SF) - Math.log(S0) - PUSH);
+  const s = Math.exp(logS);
+  // The cell holds the centre while it is big, then the month drifts right.
+  const m = smoothstep(0.3, 1, e);
+  const px = lerp(P0[0], PF[0], m), py = lerp(P0[1], PF[1], m);
+  return { s, e, tx: px - fx * s, ty: py - fy * s };
+}
+
+window.render = function (t) {
+  const cam = camera(t);
+  world.style.transform = `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.s})`;
+  // The opening photo starts clean; the cell's overlay, labels and lift arrive with the pull.
+  focus.shade.style.opacity = 0.35 * smoothstep(0.15, 0.55, cam.e);
+  const chrome = smoothstep(0.08, 0.3, cam.e);
+  for (const node of focusChrome) node.style.opacity = chrome;
+  const lift = smoothstep(0.6, 1, cam.e);
+  focus.el.style.zIndex = 3;
+  focus.el.style.boxShadow = `0 0 0 ${3 * lift}px #7B61FF, 0 ${14 * lift}px ${36 * lift}px rgba(23,25,30,${0.22 * lift})`;
+
+  ['c0', 'c1', 'c2', 'c3'].forEach((id, i) => {
+    const k = spring(t - (2.35 + i * 0.16), 10, 0.9);
+    const node = document.getElementById(id);
+    node.style.opacity = clamp(k * 1.3);
+    node.style.transform = `translateY(${(1 - k) * 26}px)`;
+  });
+};
+
+Promise.all([document.fonts.ready, cal.loaded]).then(() => { window.render(0); window.ready = true; });
+</script>
+</body>
+</html>
