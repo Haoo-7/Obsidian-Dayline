@@ -5150,10 +5150,10 @@ var init_weather_manual = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js
 var Bitstream;
 var init_bitstream = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js"() {
     Bitstream = class _Bitstream {
       constructor(bytes) {
         this.bytes = bytes;
@@ -5217,10 +5217,10 @@ var init_bitstream = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js
 var aacFrequencyTable, aacChannelMap, parseAacAudioSpecificConfig;
 var init_aac_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js"() {
     init_bitstream();
     aacFrequencyTable = [
       96e3,
@@ -5272,10 +5272,10 @@ var init_aac_misc = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js
 var LogLevel, Logging;
 var init_logging = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js"() {
     init_misc();
     (function(LogLevel2) {
       LogLevel2[LogLevel2["Silent"] = 0] = "Silent";
@@ -5331,7 +5331,7 @@ var init_logging = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js
 function assert(x) {
   if (!x) {
     throw new Error("Assertion failed.");
@@ -5339,7 +5339,7 @@ function assert(x) {
 }
 var normalizeRotation, last, readExpGolomb, readSignedExpGolomb, toUint8Array, toDataView, textDecoder, invertObject, COLOR_PRIMARIES_MAP, COLOR_PRIMARIES_MAP_INVERSE, TRANSFER_CHARACTERISTICS_MAP, TRANSFER_CHARACTERISTICS_MAP_INVERSE, MATRIX_COEFFICIENTS_MAP, MATRIX_COEFFICIENTS_MAP_INVERSE, AsyncMutex, HEX_STRING_REGEX, bytesToHexString, hexStringToBytes, reverseBitsU32, binarySearchExact, binarySearchLessOrEqual, promiseWithResolvers, removeItem, findLast, findLastIndex, assertNever, getUint24, clamp, UNDETERMINED_LANGUAGE, roundIfAlmostInteger, roundToMultiple, roundToDivisor, ilog, ISO_639_2_REGEX, isIso639Dash2LanguageCode, SECOND_TO_MICROSECOND_FACTOR, mergeRequestInit, normalizeHeaders, retriedFetch, isChromiumCache, isChromium, chromiumVersionCache, getChromiumVersion, coalesceIndex, closedIntervalsOverlap, base64ToBytes, uint8ArraysAreEqual, polyfillSymbolDispose, isNumber, arrayCount, arrayArgmin, simplifyRational, wait, EventEmitter;
 var init_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js"() {
     init_logging();
     normalizeRotation = (rotation) => {
       const mappedRotation = (rotation % 360 + 360) % 360;
@@ -5775,10 +5775,10 @@ var init_misc = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js
 var PCM_AUDIO_CODECS, NON_PCM_AUDIO_CODECS, AUDIO_CODECS, AVC_LEVEL_TABLE, VP9_LEVEL_TABLE, VP9_DEFAULT_SUFFIX, AV1_DEFAULT_SUFFIX, PRORES_FOURCCS, extractVideoCodecString, extractAudioCodecString, OPUS_SAMPLE_RATE, PCM_CODEC_REGEX, parsePcmCodec, VALID_VIDEO_CODEC_STRING_PREFIXES;
 var init_codec = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js"() {
     init_aac_misc();
     init_misc();
     PCM_AUDIO_CODECS = [
@@ -6088,19 +6088,19 @@ var init_codec = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js
 var AC3_SAMPLE_RATES, EAC3_REDUCED_SAMPLE_RATES;
 var init_ac3_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js"() {
     AC3_SAMPLE_RATES = [48e3, 44100, 32e3];
     EAC3_REDUCED_SAMPLE_RATES = [24e3, 22050, 16e3];
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js
 var AvcNalUnitType, HevcNalUnitType, iterateNalUnitsInAnnexB, iterateNalUnitsInLengthPrefixed, iterateAvcNalUnits, extractNalUnitTypeForAvc, removeEmulationPreventionBytes, ANNEX_B_START_CODE, extractAvcDecoderConfigurationRecord, AVC_HEVC_ASPECT_RATIO_IDC_TABLE, parseAvcSps, skipAvcHrdParameters, iterateHevcNalUnits, extractNalUnitTypeForHevc, parseHevcSps, extractHevcDecoderConfigurationRecord, parseProfileTierLevel, skipScalingListData, skipAllStRefPicSets, skipStRefPicSet, parseHevcVui, skipHevcHrdParameters, skipSubLayerHrdParameters, HevcNaluOrderState, extractVp9CodecInfoFromPacket, iterateAv1PacketObus, extractAv1CodecInfoFromPacket, parseOpusIdentificationHeader, OPUS_FRAME_DURATION_TABLE, parseOpusTocByte, parseModesFromVorbisSetupPacket, determineVideoPacketType, FlacBlockType, readVorbisComments, AC3_ACMOD_CHANNEL_COUNTS, AC3_FRAME_SIZES, AC3_REGISTRATION_DESCRIPTOR, EAC3_REGISTRATION_DESCRIPTOR, parseEac3Config, getEac3SampleRate, getEac3ChannelCount;
 var init_codec_data = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js"() {
     init_codec();
     init_misc();
     init_logging();
@@ -7887,10 +7887,10 @@ var init_codec_data = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js
 var Demuxer;
 var init_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js"() {
     Demuxer = class {
       constructor(input) {
         this.input = input;
@@ -7901,10 +7901,10 @@ var init_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js
 var PLACEHOLDER_DATA, EncodedPacket;
 var init_packet = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js"() {
     init_misc();
     PLACEHOLDER_DATA = /* @__PURE__ */ new Uint8Array(0);
     EncodedPacket = class _EncodedPacket {
@@ -8068,10 +8068,10 @@ var init_packet = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js
 var buildIsobmffMimeType, parsePsshBoxContents, psshBoxesAreEqual;
 var init_isobmff_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js"() {
     init_misc();
     buildIsobmffMimeType = (info) => {
       const base = info.hasVideo ? "video/" : info.hasAudio ? "audio/" : "application/";
@@ -8114,10 +8114,10 @@ var init_isobmff_misc = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js
 var RichImageData, AttachedFile, DEFAULT_TRACK_DISPOSITION;
 var init_metadata = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js"() {
     RichImageData = class {
       /** Creates a new {@link RichImageData}. */
       constructor(data, mimeType) {
@@ -8164,10 +8164,10 @@ var init_metadata = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js
 var DEFAULT_MIN_READ_POSITION, DEFAULT_MAX_READ_POSITION, sourceFinalizationRegistry, Source, SourceRef, PathedSource, sourceRequestsAreEqual, URL_SOURCE_MIN_LOAD_AMOUNT, DEFAULT_RETRY_DELAY, warnedOrigins, UrlSource, BYTE_RANGE_REGEX, parseByteRangeHeader, PREFETCH_PROFILES, ReadOrchestrator, RangedSource;
 var init_source = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js"() {
     init_misc();
     init_input();
     init_logging();
@@ -9167,10 +9167,10 @@ var init_source = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js
 var Reader, FileSlice, checkIsInRange, readBytes, readU8, readU16, readU16Be, readU24Be, readI16Be, readU32, readU32Be, readU32Le, readI32Be, readI32Le, readU64, readU64Be, readI64Be, readI64Le, readF32Be, readF64Be, readAscii;
 var init_reader = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js"() {
     init_input();
     init_misc();
     init_source();
@@ -9430,10 +9430,10 @@ var init_reader = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js
 var MIN_BOX_HEADER_SIZE, MAX_BOX_HEADER_SIZE, readBoxHeader, readFixed_16_16, readFixed_2_30, readIsomVariableInteger, readMetadataStringShort, readDataBox;
 var init_isobmff_reader = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js"() {
     init_metadata();
     init_misc();
     init_reader();
@@ -9509,10 +9509,10 @@ var init_isobmff_reader = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js
 var AES_128_BLOCK_SIZE, Te4, Td0, Td1, Td2, Td3, Td4, rcon, tablesGenerated, generateAesTables, Aes128CbcContext;
 var init_aes = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js"() {
     init_misc();
     AES_128_BLOCK_SIZE = 16;
     Te4 = new Uint32Array(256);
@@ -9646,10 +9646,10 @@ var init_aes = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js
 var IsobmffDemuxer, IsobmffTrackBacking, IsobmffVideoTrackBacking, IsobmffAudioTrackBacking, getSampleIndexForTimestamp, getKeyframeSampleIndexForTimestamp, getSampleInfo, getNextKeyframeIndexForSample, offsetFragmentTrackDataByTimestamp, extractRotationFromMatrix, sampleTableIsEmpty, getOrCreateEncryptionAuxInfo, resolveEncryptionAuxInfo, decryptSample, decryptCtr, decryptCbcs, collectCryptRanges;
 var init_isobmff_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js"() {
     init_aac_misc();
     init_codec();
     init_codec_data();
@@ -12581,7 +12581,7 @@ var init_isobmff_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js
 function assertDefinedSize(size) {
   if (size === void 0) {
     throw new Error("Undefined element size is used in a place where it is not supported.");
@@ -12589,7 +12589,7 @@ function assertDefinedSize(size) {
 }
 var EBMLId, LEVEL_0_EBML_IDS, LEVEL_1_EBML_IDS, LEVEL_0_AND_1_EBML_IDS, MAX_VAR_INT_SIZE, MIN_HEADER_SIZE, MAX_HEADER_SIZE, readVarIntSize, readVarInt, readUnsignedInt, readUnsignedBigInt, readElementId, readElementSize, readElementHeader, readAsciiString, readUnicodeString, readFloat, searchForNextElementId, resync, CODEC_STRING_MAP;
 var init_ebml = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js"() {
     init_misc();
     init_reader();
     (function(EBMLId2) {
@@ -12925,10 +12925,10 @@ var init_ebml = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js
 var buildMatroskaMimeType;
 var init_matroska_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js"() {
     buildMatroskaMimeType = (info) => {
       const base = info.hasVideo ? "video/" : info.hasAudio ? "audio/" : "application/";
       let string = base + (info.isWebM ? "webm" : "x-matroska");
@@ -12941,10 +12941,10 @@ var init_matroska_misc = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js
 var BlockLacing, ContentEncodingScope, ContentCompAlgo, METADATA_ELEMENTS, MAX_RESYNC_LENGTH, MatroskaDemuxer, MatroskaTrackBacking, MatroskaVideoTrackBacking, MatroskaAudioTrackBacking;
 var init_matroska_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js"() {
     init_codec_data();
     init_codec();
     init_demuxer();
@@ -14992,10 +14992,10 @@ var init_matroska_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js
 var MP3_FRAME_HEADER_SIZE, SAMPLING_RATES, KILOBIT_RATES, XING, INFO, computeMp3FrameSize, computeAverageMp3FrameSize, getXingOffset, readMp3FrameHeader, decodeSynchsafe, XingFlags, getMp3ChannelCount;
 var init_mp3_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js"() {
     MP3_FRAME_HEADER_SIZE = 4;
     SAMPLING_RATES = [44100, 48e3, 32e3];
     KILOBIT_RATES = [
@@ -15262,10 +15262,10 @@ var init_mp3_misc = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js
 var Id3V2HeaderFlags, Id3V2TextEncoding, ID3_V1_TAG_SIZE, ID3_V2_HEADER_SIZE, ID3_V1_GENRES, parseId3V1Tag, readId3V1String, readId3V2Header, parseId3V2Tag, Id3V2Reader;
 var init_id3 = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js"() {
     init_mp3_misc();
     init_logging();
     init_misc();
@@ -15966,10 +15966,10 @@ var init_id3 = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js
 var readNextMp3FrameHeader;
 var init_mp3_reader = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js"() {
     init_mp3_misc();
     init_reader();
     readNextMp3FrameHeader = async (reader, startPos, until, ref = null) => {
@@ -16001,10 +16001,10 @@ var init_mp3_reader = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js
 var Mp3Demuxer, Mp3AudioTrackBacking;
 var init_mp3_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js"() {
     init_demuxer();
     init_metadata();
     init_misc();
@@ -16312,10 +16312,10 @@ var init_mp3_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js
 var OGGS, OGG_CRC_POLYNOMIAL, OGG_CRC_TABLE, computeOggPageCrc, extractSampleMetadata, buildOggMimeType;
 var init_ogg_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js"() {
     init_codec_data();
     init_misc();
     OGGS = 1399285583;
@@ -16383,10 +16383,10 @@ var init_ogg_misc = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js
 var MIN_PAGE_HEADER_SIZE, MAX_PAGE_HEADER_SIZE, MAX_PAGE_SIZE, readPageHeader, findNextPageHeader;
 var init_ogg_reader = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js"() {
     init_reader();
     init_ogg_misc();
     MIN_PAGE_HEADER_SIZE = 27;
@@ -16447,10 +16447,10 @@ var init_ogg_reader = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js
 var OggDemuxer, OggAudioTrackBacking, findPacketStartPosition, findPreviousPacketEndPosition;
 var init_ogg_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js"() {
     init_codec();
     init_codec_data();
     init_demuxer();
@@ -17138,10 +17138,10 @@ var init_ogg_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js
 var WaveFormat, WaveDemuxer, PACKET_SIZE_IN_FRAMES, WaveAudioTrackBacking;
 var init_wave_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js"() {
     init_demuxer();
     init_metadata();
     init_misc();
@@ -17595,10 +17595,10 @@ var init_wave_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js
 var MIN_ADTS_FRAME_HEADER_SIZE, MAX_ADTS_FRAME_HEADER_SIZE, readAdtsFrameHeader;
 var init_adts_reader = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js"() {
     init_bitstream();
     init_reader();
     MIN_ADTS_FRAME_HEADER_SIZE = 7;
@@ -17656,10 +17656,10 @@ var init_adts_reader = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js
 var SAMPLES_PER_AAC_FRAME, AdtsDemuxer, AdtsAudioTrackBacking;
 var init_adts_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js"() {
     init_aac_misc();
     init_demuxer();
     init_id3();
@@ -17928,10 +17928,10 @@ var init_adts_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js
 var getBlockSizeOrUncommon, getSampleRateOrUncommon, readCodedNumber, readBlockSize, readSampleRate, calculateCrc8;
 var init_flac_misc = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js"() {
     init_bitstream();
     init_misc();
     init_reader();
@@ -18064,10 +18064,10 @@ var init_flac_misc = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js
 var FlacDemuxer, FlacAudioTrackBacking;
 var init_flac_demuxer = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js"() {
     init_codec_data();
     init_demuxer();
     init_misc();
@@ -18541,10 +18541,10 @@ var init_flac_demuxer = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js
 var InputFormat, IsobmffInputFormat, Mp4InputFormat, QuickTimeInputFormat, MatroskaInputFormat, Mp3InputFormat, WaveInputFormat, OggInputFormat, FlacInputFormat, AdtsInputFormat, MP4, QTFF, MATROSKA, MP3, WAVE, OGG, ADTS, FLAC, validateInputFormatOptions;
 var init_input_format = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js"() {
     init_isobmff_demuxer();
     init_ebml();
     init_matroska_demuxer();
@@ -18932,19 +18932,19 @@ var init_input_format = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js
 var customVideoDecoders, customAudioDecoders;
 var init_custom_coder = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js"() {
     customVideoDecoders = [];
     customAudioDecoders = [];
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js
 var validatePacketRetrievalOptions, validateTimestamp, maybeFixPacketType, EncodedPacketSink;
 var init_media_sink = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js"() {
     init_input();
     init_input_track();
     init_misc();
@@ -19206,10 +19206,10 @@ var init_media_sink = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js
 var InputTrack, requireSync, toValidatedPredicate, InputVideoTrack, InputAudioTrack, desc, prefer, toValidatedInputTrackQuery, mergeInputTrackQueries, queryInputTracks;
 var init_input_track = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js"() {
     init_codec_data();
     init_custom_coder();
     init_logging();
@@ -19978,10 +19978,10 @@ var init_input_track = __esm({
   }
 });
 
-// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js
+// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js
 var DEFAULT_SOURCE_CACHE_GROUP, Input, UnsupportedInputFormatError, InputDisposedError;
 var init_input = __esm({
-  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js"() {
+  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js"() {
     init_input_format();
     init_input_track();
     init_misc();
@@ -28014,6 +28014,93 @@ function filterJournalEntries(entries, filter = {}) {
 // src/plugin.ts
 var import_obsidian14 = require("obsidian");
 
+// src/settings-brand.ts
+var BRAND_CONTAINER_CLASS = "dayline-settings-brand";
+var BRAND_MARK_CLASS = "dayline-settings-brand-mark";
+var BRAND_WORDMARK_CLASS = "dayline-settings-brand-wordmark";
+var BRAND_FALLBACK_CLASS = "dayline-settings-brand-text";
+var BRAND_DEFAULT_LABEL = "Dayline";
+var BRAND_MARK_SIZE = Object.freeze({ width: 41, height: 26 });
+var BRAND_WORDMARK_SIZE = Object.freeze({ width: 132, height: 32 });
+var URL_ATTRIBUTES = ["href", "xlink:href"];
+var UNSAFE_URL = /^\s*(?:javascript:|data:text\/html)/i;
+var DROPPED_ELEMENTS = "script, foreignObject";
+function sanitizeSvgRoot(parsed) {
+  const root = parsed.documentElement;
+  if (!root || root.tagName.toLowerCase() !== "svg") return null;
+  if (parsed.querySelector("parsererror")) return null;
+  parsed.querySelectorAll(DROPPED_ELEMENTS).forEach((node) => node.remove());
+  parsed.querySelectorAll("*").forEach((node) => {
+    for (const attribute of Array.from(node.attributes)) {
+      const name = attribute.name.toLowerCase();
+      if (name.startsWith("on")) {
+        node.removeAttribute(attribute.name);
+      } else if (URL_ATTRIBUTES.includes(name) && UNSAFE_URL.test(attribute.value)) {
+        node.removeAttribute(attribute.name);
+      }
+    }
+  });
+  return root;
+}
+function resolveDomParser(doc) {
+  const parser = doc.defaultView?.DOMParser;
+  if (typeof parser === "function") return parser;
+  return typeof DOMParser === "function" ? DOMParser : null;
+}
+function createBrandSvg(markup, options, doc) {
+  if (typeof markup !== "string" || markup.trim() === "") return null;
+  const Parser = resolveDomParser(doc);
+  if (!Parser) return null;
+  let root = null;
+  try {
+    root = sanitizeSvgRoot(new Parser().parseFromString(markup, "image/svg+xml"));
+  } catch {
+    return null;
+  }
+  if (!root) return null;
+  const clone2 = doc.importNode(root, true);
+  clone2.setAttribute("class", options.className);
+  clone2.setAttribute("width", String(options.width));
+  clone2.setAttribute("height", String(options.height));
+  clone2.removeAttribute("aria-labelledby");
+  if (options.label) {
+    clone2.setAttribute("role", "img");
+    clone2.setAttribute("aria-label", options.label);
+  } else {
+    clone2.removeAttribute("role");
+    clone2.removeAttribute("aria-label");
+    clone2.setAttribute("aria-hidden", "true");
+    clone2.setAttribute("focusable", "false");
+  }
+  return clone2;
+}
+function renderSettingsBrand(container, options) {
+  const doc = options.doc ?? container.ownerDocument;
+  const label = options.label ?? BRAND_DEFAULT_LABEL;
+  const brand = container.createDiv({ cls: BRAND_CONTAINER_CLASS });
+  const mark = createBrandSvg(options.markSvg, {
+    className: BRAND_MARK_CLASS,
+    width: BRAND_MARK_SIZE.width,
+    height: BRAND_MARK_SIZE.height
+  }, doc);
+  if (mark) brand.appendChild(mark);
+  const wordmark = createBrandSvg(options.wordmarkSvg, {
+    className: BRAND_WORDMARK_CLASS,
+    width: BRAND_WORDMARK_SIZE.width,
+    height: BRAND_WORDMARK_SIZE.height,
+    label
+  }, doc);
+  if (wordmark) {
+    brand.appendChild(wordmark);
+  } else {
+    brand.createSpan({ cls: BRAND_FALLBACK_CLASS, text: label });
+  }
+  return brand;
+}
+
+// assets/dayline-logo.svg?raw
+var dayline_logo_default = '<svg xmlns="http://www.w3.org/2000/svg" width="354" height="225" viewBox="0 0 354 225" role="img" aria-labelledby="dayline-logo-title dayline-logo-desc">\n  <!--\n    In-app Dayline logo mark.\n\n    Geometry is identical to `assets/readme/dayline-mark.svg`; the only\n    difference is that the ring and calendar frame use `currentColor` instead of\n    a baked-in #0D1318. The README asset sits on a fixed light page, but this one\n    is injected into the settings pane, where it has to stay legible on both\n    light and dark themes. The coral lens keeps its brand colour and is the one\n    element that does not follow the theme.\n  -->\n  <title id="dayline-logo-title">Dayline logo</title>\n  <desc id="dayline-logo-desc">An interlocking journal ring and open rounded calendar frame, with a coral lens at their intersection.</desc>\n  <g transform="translate(-94 -159)">\n    <!-- The calendar frame stops short of both crossings. -->\n    <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>\n    <!-- The left counter follows the inner crossing, not a full circle. -->\n    <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>\n    <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>\n  </g>\n</svg>\n';
+
 // src/journal-index.ts
 init_date_utils();
 
@@ -35642,91 +35729,7 @@ init_geolocation();
 var dayline_wordmark_compact_default = '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="36" viewBox="0 0 250 36" role="img" aria-labelledby="dayline-compact-title dayline-compact-desc">\n  <title id="dayline-compact-title">Dayline</title>\n  <desc id="dayline-compact-desc">Dayline wordmark.</desc>\n  <g fill="currentColor" fill-rule="nonzero">\n    <path d="M 35.232 17.088 Q 35.232 12.624 33.576 9.384 Q 31.920 6.144 29.208 4.056 Q 26.496 1.968 23.088 0.984 Q 19.680 0.000 16.176 0.000 L 3.504 0.000 L 3.504 33.984 L 15.792 33.984 Q 19.392 33.984 22.896 33.144 Q 26.400 32.304 29.136 30.360 Q 31.872 28.416 33.552 25.152 Q 35.232 21.888 35.232 17.088 Z M 26.688 17.088 Q 26.688 19.968 25.752 21.864 Q 24.816 23.760 23.256 24.888 Q 21.696 26.016 19.704 26.496 Q 17.712 26.976 15.600 26.976 L 11.520 26.976 L 11.520 7.104 L 15.408 7.104 Q 17.616 7.104 19.656 7.608 Q 21.696 8.112 23.256 9.264 Q 24.816 10.416 25.752 12.336 Q 26.688 14.256 26.688 17.088 Z" transform="translate(14.5 35) scale(1 -1)" />\n    <path d="M 26.544 0.000 L 23.904 6.672 L 10.752 6.672 L 8.256 0.000 L -0.672 0.000 L 13.584 33.984 L 21.552 33.984 L 35.664 0.000 Z M 17.424 24.912 L 13.104 13.248 L 21.648 13.248 Z" transform="translate(52.552 35) scale(1 -1)" />\n    <path d="M 20.016 14.400 L 20.016 0.000 L 11.808 0.000 L 11.808 14.400 L -0.960 33.984 L 8.976 33.984 L 16.224 21.408 L 23.472 33.984 L 33.072 33.984 Z" transform="translate(88.444 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 11.760 33.984 L 11.760 7.152 L 24.912 7.152 L 24.912 0.000 Z" transform="translate(121.456 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 11.760 33.984 L 11.760 0.000 Z" transform="translate(147.604 35) scale(1 -1)" />\n    <path d="M 25.104 0.000 L 11.424 22.224 L 11.280 22.224 L 11.472 0.000 L 3.504 0.000 L 3.504 33.984 L 12.864 33.984 L 26.496 11.808 L 26.640 11.808 L 26.448 33.984 L 34.416 33.984 L 34.416 0.000 Z" transform="translate(163.768 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 26.352 33.984 L 26.352 27.024 L 11.424 27.024 L 11.424 20.640 L 25.536 20.640 L 25.536 14.064 L 11.424 14.064 L 11.424 7.008 L 27.216 7.008 L 27.216 0.000 Z" transform="translate(202.588 35) scale(1 -1)" />\n  </g>\n</svg>\n';
 
 // assets/dayline-logo.svg
-var dayline_logo_default = '<svg xmlns="http://www.w3.org/2000/svg" width="354" height="225" viewBox="0 0 354 225" role="img" aria-labelledby="dayline-logo-title dayline-logo-desc">\n  <!--\n    In-app Dayline logo mark.\n\n    Geometry is identical to `assets/readme/dayline-mark.svg`; the only\n    difference is that the ring and calendar frame use `currentColor` instead of\n    a baked-in #0D1318. The README asset sits on a fixed light page, but this one\n    is injected into the settings pane, where it has to stay legible on both\n    light and dark themes. The coral lens keeps its brand colour and is the one\n    element that does not follow the theme.\n  -->\n  <title id="dayline-logo-title">Dayline logo</title>\n  <desc id="dayline-logo-desc">An interlocking journal ring and open rounded calendar frame, with a coral lens at their intersection.</desc>\n  <g transform="translate(-94 -159)">\n    <!-- The calendar frame stops short of both crossings. -->\n    <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>\n    <!-- The left counter follows the inner crossing, not a full circle. -->\n    <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>\n    <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>\n  </g>\n</svg>\n';
-
-// src/settings-brand.ts
-var BRAND_CONTAINER_CLASS = "dayline-settings-brand";
-var BRAND_MARK_CLASS = "dayline-settings-brand-mark";
-var BRAND_WORDMARK_CLASS = "dayline-settings-brand-wordmark";
-var BRAND_FALLBACK_CLASS = "dayline-settings-brand-text";
-var BRAND_DEFAULT_LABEL = "Dayline";
-var BRAND_MARK_SIZE = Object.freeze({ width: 41, height: 26 });
-var BRAND_WORDMARK_SIZE = Object.freeze({ width: 132, height: 32 });
-var URL_ATTRIBUTES = ["href", "xlink:href"];
-var UNSAFE_URL = /^\s*(?:javascript:|data:text\/html)/i;
-var DROPPED_ELEMENTS = "script, foreignObject";
-function sanitizeSvgRoot(parsed) {
-  const root = parsed.documentElement;
-  if (!root || root.tagName.toLowerCase() !== "svg") return null;
-  if (parsed.querySelector("parsererror")) return null;
-  parsed.querySelectorAll(DROPPED_ELEMENTS).forEach((node) => node.remove());
-  parsed.querySelectorAll("*").forEach((node) => {
-    for (const attribute of Array.from(node.attributes)) {
-      const name = attribute.name.toLowerCase();
-      if (name.startsWith("on")) {
-        node.removeAttribute(attribute.name);
-      } else if (URL_ATTRIBUTES.includes(name) && UNSAFE_URL.test(attribute.value)) {
-        node.removeAttribute(attribute.name);
-      }
-    }
-  });
-  return root;
-}
-function resolveDomParser(doc) {
-  const parser = doc.defaultView?.DOMParser;
-  if (typeof parser === "function") return parser;
-  return typeof DOMParser === "function" ? DOMParser : null;
-}
-function createBrandSvg(markup, options, doc) {
-  if (typeof markup !== "string" || markup.trim() === "") return null;
-  const Parser = resolveDomParser(doc);
-  if (!Parser) return null;
-  let root = null;
-  try {
-    root = sanitizeSvgRoot(new Parser().parseFromString(markup, "image/svg+xml"));
-  } catch {
-    return null;
-  }
-  if (!root) return null;
-  const clone2 = doc.importNode(root, true);
-  clone2.setAttribute("class", options.className);
-  clone2.setAttribute("width", String(options.width));
-  clone2.setAttribute("height", String(options.height));
-  clone2.removeAttribute("aria-labelledby");
-  if (options.label) {
-    clone2.setAttribute("role", "img");
-    clone2.setAttribute("aria-label", options.label);
-  } else {
-    clone2.removeAttribute("role");
-    clone2.removeAttribute("aria-label");
-    clone2.setAttribute("aria-hidden", "true");
-    clone2.setAttribute("focusable", "false");
-  }
-  return clone2;
-}
-function renderSettingsBrand(container, options) {
-  const doc = options.doc ?? container.ownerDocument;
-  const label = options.label ?? BRAND_DEFAULT_LABEL;
-  const brand = container.createDiv({ cls: BRAND_CONTAINER_CLASS });
-  const mark = createBrandSvg(options.markSvg, {
-    className: BRAND_MARK_CLASS,
-    width: BRAND_MARK_SIZE.width,
-    height: BRAND_MARK_SIZE.height
-  }, doc);
-  if (mark) brand.appendChild(mark);
-  const wordmark = createBrandSvg(options.wordmarkSvg, {
-    className: BRAND_WORDMARK_CLASS,
-    width: BRAND_WORDMARK_SIZE.width,
-    height: BRAND_WORDMARK_SIZE.height,
-    label
-  }, doc);
-  if (wordmark) {
-    brand.appendChild(wordmark);
-  } else {
-    brand.createSpan({ cls: BRAND_FALLBACK_CLASS, text: label });
-  }
-  return brand;
-}
+var dayline_logo_default2 = '<svg xmlns="http://www.w3.org/2000/svg" width="354" height="225" viewBox="0 0 354 225" role="img" aria-labelledby="dayline-logo-title dayline-logo-desc">\n  <!--\n    In-app Dayline logo mark.\n\n    Geometry is identical to `assets/readme/dayline-mark.svg`; the only\n    difference is that the ring and calendar frame use `currentColor` instead of\n    a baked-in #0D1318. The README asset sits on a fixed light page, but this one\n    is injected into the settings pane, where it has to stay legible on both\n    light and dark themes. The coral lens keeps its brand colour and is the one\n    element that does not follow the theme.\n  -->\n  <title id="dayline-logo-title">Dayline logo</title>\n  <desc id="dayline-logo-desc">An interlocking journal ring and open rounded calendar frame, with a coral lens at their intersection.</desc>\n  <g transform="translate(-94 -159)">\n    <!-- The calendar frame stops short of both crossings. -->\n    <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>\n    <!-- The left counter follows the inner crossing, not a full circle. -->\n    <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>\n    <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>\n  </g>\n</svg>\n';
 
 // src/settings-support.ts
 var SUPPORT_SECTION_ID = "support";
@@ -37297,7 +37300,7 @@ var DaylineSettingsTab = class extends import_obsidian9.PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("dayline-settings-container");
     const _s = createSettingsLocalizer(this.plugin.settings);
-    renderSettingsBrand(containerEl, { markSvg: dayline_logo_default, wordmarkSvg: dayline_wordmark_compact_default });
+    renderSettingsBrand(containerEl, { markSvg: dayline_logo_default2, wordmarkSvg: dayline_wordmark_compact_default });
     this._addSection(containerEl, "general");
     new import_obsidian9.Setting(containerEl).setName(t(this.plugin.settings, "language")).setDesc(t(this.plugin.settings, "languageDesc")).addDropdown((dd) => {
       fillDisplayLanguageDropdown(dd, this.plugin.settings);
@@ -39577,6 +39580,8 @@ function bindNoteMediaLongPress(target, onOpen, {
 }
 
 // src/plugin.ts
+var RIBBON_LABEL = "dayline Journal";
+var RIBBON_ICON = "dayline-journal-logo";
 var { PLUGIN_ID: PLUGIN_ID3, LEGACY_PLUGIN_IDS: LEGACY_PLUGIN_IDS2 } = (init_plugin_identity(), __toCommonJS(plugin_identity_exports));
 var { subscribeJournalMetadataRefresh: subscribeJournalMetadataRefresh2 } = (init_journal_metadata_refresh(), __toCommonJS(journal_metadata_refresh_exports));
 var { MoodPickerModal: MoodPickerModal2, MoodRecoveryModal: MoodRecoveryModal2 } = (init_mood_picker_modal(), __toCommonJS(mood_picker_modal_exports));
@@ -39803,7 +39808,24 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
       },
       onPersist: (kind, visible) => this._persistViewVisibility(kind, visible)
     });
-    this._daylineRibbonEl = this.addRibbonIcon("calendar-range", "Dayline", (event) => {
+    const logo = createBrandSvg(dayline_logo_default, {
+      className: "dayline-ribbon-logo",
+      width: 94,
+      height: 100
+    }, document);
+    if (logo) {
+      logo.setAttribute("x", "3");
+      logo.setAttribute("overflow", "visible");
+      for (const path of logo.querySelectorAll('path[fill="currentColor"]')) {
+        path.setAttribute("stroke", "currentColor");
+        path.setAttribute("stroke-width", "0.8");
+        path.setAttribute("stroke-linejoin", "round");
+        path.setAttribute("vector-effect", "non-scaling-stroke");
+      }
+      (0, import_obsidian14.addIcon)(RIBBON_ICON, logo.outerHTML);
+      this.register(() => (0, import_obsidian14.removeIcon)(RIBBON_ICON));
+    }
+    this._daylineRibbonEl = this.addRibbonIcon(logo ? RIBBON_ICON : "calendar-range", RIBBON_LABEL, (event) => {
       if (this._usesPhoneDaylineMode()) void this._activateMobileMode(this._mobileDaylineLastMode || "calendar");
       else this._showDaylineMenu(event);
     });
@@ -40666,9 +40688,9 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
   _onboardingRibbonAnchor() {
     const ribbon = this._daylineRibbonEl;
     if (ribbon?.isConnected) return () => this._onboardingElementRect(ribbon);
-    const fallback = document.querySelector('.side-dock-ribbon-action[aria-label="Dayline"]');
-    if (!fallback) return null;
-    return () => this._onboardingElementRect(document.querySelector('.side-dock-ribbon-action[aria-label="Dayline"]'));
+    const selector = `.side-dock-ribbon-action[aria-label="${RIBBON_LABEL}"]`;
+    if (!document.querySelector(selector)) return null;
+    return this._onboardingSelectorAnchor(selector);
   }
   async _onboardingTimelineAnchor(selector) {
     try {
