@@ -7,6 +7,11 @@
 </p>
 
 # Dayline Journal
+<p align="center">
+  <a href="https://github.com/Haoo-7/Obsidian-Dayline/releases"><img src="https://img.shields.io/github/v/release/Haoo-7/Obsidian-Dayline?label=Download&color=0369a1&labelColor=454545&style=flat" alt="Download"></a> <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-0369a1?style=flat&labelColor=454545" alt="Obsidian: 1.5.0+"> <img src="https://img.shields.io/badge/Platforms-Desktop%20%7C%20Mobile-0369a1?style=flat&labelColor=454545" alt="Platforms: Desktop | Mobile">
+  <br>
+  <img src="https://img.shields.io/badge/Install%20via-Community%20%7C%20BRAT%20%7C%20Manual-0369a1?style=flat&labelColor=454545" alt="Install via: Community | BRAT | Manual"> <a href="https://haoo-7.github.io/Obsidian-Dayline/"><img src="https://img.shields.io/badge/UI%20Languages-%E4%B8%AD%E6%96%87%20%7C%20English%20%7C%20%E6%97%A5%E6%9C%AC%E8%AA%9E%20%2B7-0369a1?style=flat&labelColor=454545" alt="UI Languages"></a> <a href="https://github.com/Haoo-7/Obsidian-Dayline/blob/master/LICENSE"><img src="https://img.shields.io/badge/MIT-0369a1?style=flat" alt="MIT"></a>
+</p>
 
 Dayline turns a folder of Markdown daily notes into a visual journal inside Obsidian. Browse a monthly calendar, search a timeline, track mood and weather, and return to past days without moving or rewriting your notes.
 

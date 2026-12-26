@@ -7,6 +7,11 @@
 </p>
 
 # Dayline Journal
+<p align="center">
+  <a href="https://github.com/Haoo-7/Obsidian-Dayline/releases"><img src="https://img.shields.io/github/v/release/Haoo-7/Obsidian-Dayline?label=%E4%B8%8B%E8%BD%BD&color=0369a1&labelColor=454545&style=flat" alt="下载"></a> <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-0369a1?style=flat&labelColor=454545" alt="Obsidian: 1.5.0+"> <img src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%B9%B3%E5%8F%B0-%E6%A1%8C%E9%9D%A2%E7%AB%AF%20%7C%20%E6%89%8B%E6%9C%BA%E7%AB%AF-0369a1?style=flat&labelColor=454545" alt="支持平台: 桌面端 | 手机端">
+  <br>
+  <img src="https://img.shields.io/badge/%E5%AE%89%E8%A3%85%E6%96%B9%E5%BC%8F-%E7%A4%BE%E5%8C%BA%E5%B8%82%E5%9C%BA%20%7C%20BRAT%20%7C%20%E6%89%8B%E5%8A%A8-0369a1?style=flat&labelColor=454545" alt="安装方式: 社区市场 | BRAT | 手动"> <a href="https://haoo-7.github.io/Obsidian-Dayline/"><img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2%E8%AF%AD%E8%A8%80-%E4%B8%AD%E6%96%87%20%7C%20English%20%7C%20%E6%97%A5%E6%9C%AC%E8%AA%9E%20%E7%AD%89-0369a1?style=flat&labelColor=454545" alt="界面语言"></a> <a href="https://github.com/Haoo-7/Obsidian-Dayline/blob/master/LICENSE"><img src="https://img.shields.io/badge/MIT-0369a1?style=flat" alt="MIT"></a>
+</p>
 
 Dayline 把一文件夹的 Markdown 每日笔记变成 Obsidian 里的可视化日记。你可以在月历中查看一天，在时间线里搜索过去，记录心情和天气，同时不必移动或改写原有笔记。
 
