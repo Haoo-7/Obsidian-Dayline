@@ -197,7 +197,8 @@ describe('timeline rendered behavior', () => {
     root.querySelector('[data-gallery-action=back]').click();
     expect(root.scrollTop).toBe(215);
     expect(document.activeElement).toBe(root.querySelector('.dayline-month-cover'));
-    view.filterControls.favoriteOnly.click();
+    view.filterButton.click();
+    view.contentEl.querySelector('.f-quick-dimension[data-dimension="favoriteOnly"]').click();
     expect(root.querySelectorAll('.dayline-photo-tile')).toHaveLength(1);
     root.querySelector('[data-gallery-action=months]').click();
     expect(root.querySelectorAll('.dayline-month-cover')).toHaveLength(1);
@@ -417,6 +418,80 @@ describe('timeline rendered behavior', () => {
     expect(view.filter.query).toBe('second');
   });
 
+  it('keeps an uncommitted search draft when a filter chip is changed before the debounce fires', async () => {
+    const entries = [{ ...makeEntry(1), tags: ['work'] }, { ...makeEntry(2), title: 'Entry coffee', tags: ['work'] }];
+    const { view } = makeView(entries);
+    view.render();
+    const search = view.filterControls.query;
+    search.focus();
+    search.value = 'coffee';
+    search.dispatchEvent(new window.Event('input', { bubbles: true }));
+    view.filterButton.click();
+    view.contentEl.querySelector('.f-quick-dimension[data-dimension="tag"]').click();
+    const tagSelect = view.contentEl.querySelector('[data-picker-select="tag"]');
+    tagSelect.value = 'work';
+    tagSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(search.value).toBe('coffee');
+    expect(view.filter.query).toBe('coffee');
+    expect(view.filter.tag).toBe('work');
+  });
+
+  it('clears the search input even while it is focused when clearing all filters or removing the query chip', () => {
+    const { view } = makeView([{ ...makeEntry(1), title: 'Morning sun' }, makeEntry(2)]);
+    view.render();
+    const search = view.filterControls.query;
+    search.focus();
+    search.value = 'Morning';
+    search.dispatchEvent(new window.Event('input', { bubbles: true }));
+    view.clearFilters();
+    expect(search.value).toBe('');
+    expect(view.filter.query).toBeUndefined();
+
+    search.value = 'Entry';
+    search.dispatchEvent(new window.Event('input', { bubbles: true }));
+    view.removeFilterKey('query');
+    expect(search.value).toBe('');
+    expect(view.filter.query).toBeUndefined();
+    expect(view.contentEl.querySelector('.f-search-clear').hidden).toBe(true);
+  });
+
+  it('defers search while composing Chinese input and clears via the search clear button', async () => {
+    vi.useFakeTimers();
+    try {
+      const { view } = makeView([{ ...makeEntry(1), title: '阳光午后' }, makeEntry(2)]);
+      view.render();
+      const search = view.filterControls.query;
+      const clearBtn = view.contentEl.querySelector('.f-search-clear');
+      expect(clearBtn.hidden).toBe(true);
+
+      search.focus();
+      search.value = 'yang';
+      search.dispatchEvent(new window.CompositionEvent('compositionstart', { bubbles: true, data: 'yang' }));
+      search.dispatchEvent(new window.CompositionEvent('compositionupdate', { bubbles: true, data: 'yang' }));
+      search.dispatchEvent(new window.InputEvent('input', { bubbles: true, isComposing: true, data: 'yang' }));
+      vi.advanceTimersByTime(300);
+      expect(view.filter.query).toBeUndefined();
+      expect(view.contentEl.querySelector('.journal-timeline-count').textContent).toBe('2');
+
+      search.value = '阳光';
+      search.dispatchEvent(new window.CompositionEvent('compositionend', { bubbles: true, data: '阳光' }));
+      expect(clearBtn.hidden).toBe(false);
+      vi.advanceTimersByTime(200);
+      expect(view.filter.query).toBe('阳光');
+      expect(view.contentEl.querySelector('.journal-timeline-count').textContent).toBe('1');
+
+      clearBtn.click();
+      expect(view.filter.query).toBeUndefined();
+      expect(search.value).toBe('');
+      expect(clearBtn.hidden).toBe(true);
+      expect(view.contentEl.querySelector('.journal-timeline-count').textContent).toBe('2');
+      expect(document.activeElement).toBe(search);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders month stats from the configured weather timezone', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-05-03T12:00:00Z'));
@@ -450,12 +525,17 @@ describe('timeline rendered behavior', () => {
     const { view } = makeView([makeEntry(1)]);
     view.render();
     const query = view.contentEl.querySelector('input[type=search]');
-    const trigger = view.contentEl.querySelector('.journal-timeline-filter-row button');
+    const trigger = view.contentEl.querySelector('.journal-timeline-filter-row > button');
+    const strip = view.contentEl.querySelector('.f-quick-strip');
+    expect(strip.hidden).toBe(true);
     trigger.focus();
     trigger.click();
     expect(document.activeElement).toBe(trigger);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(view.contentEl.querySelector('.journal-timeline-filter-menu').hidden).toBe(false);
+    expect(strip.hidden).toBe(false);
+    trigger.click();
+    expect(strip.hidden).toBe(true);
+    expect(view.contentEl.querySelector('.journal-timeline-filter-menu')).toBeNull();
     query.focus();
     query.value = 'draft search';
     query.setSelectionRange(3, 5);
@@ -469,16 +549,19 @@ describe('timeline rendered behavior', () => {
     const { view } = makeView([makeEntry(1)]);
     view.filter = { from: '2026-07-01', to: '2026-07-31' };
     view.render();
-    const trigger = view.contentEl.querySelector('.journal-timeline-filter-row button');
+    const trigger = view.contentEl.querySelector('.journal-timeline-filter-row > button');
+    view.filterButton.click();
     const chip = view.contentEl.querySelector('.journal-filter-chip');
-    chip.focus();
-    chip.click();
+    chip.querySelector('.f-chip-x').click();
     expect(view.filter.from).toBeUndefined();
-    expect(view.contentEl.querySelector('.journal-timeline-filter-row button')).toBe(trigger);
+    expect(view.filter.to).toBe('2026-07-31');
+    expect(view.contentEl.querySelector('.journal-timeline-filter-row > button')).toBe(trigger);
     expect(document.activeElement).toBe(view.contentEl.querySelector('.journal-filter-chip'));
-    document.activeElement.click();
-    expect(document.activeElement).toBe(trigger);
-    expect(view.contentEl.querySelector('input[type=date]').value).toBe('');
+    document.activeElement.querySelector('.f-chip-x').click();
+    expect(document.activeElement).toBe(view.contentEl.querySelector('.f-quick-dimension[data-dimension="dateRange"]'));
+    expect(view.filterMenuOpen).toBe(true);
+    expect(view.filter.from).toBeUndefined();
+    expect(view.filter.to).toBeUndefined();
   });
 
   it('groups cross-year entries by month and labels file modification times', () => {
@@ -608,14 +691,16 @@ describe('timeline rendered behavior', () => {
     ['tag', 'new-tag', { tags: ['new-tag'] }],
     ['location', 'name:paris', { location: { name: 'Paris' } }],
     ['sourceId', 'new-source', { sourceId: 'new-source' }],
-  ])('refreshes deferred %s options on blur', (key, value, change) => {
+  ])('refreshes deferred picker %s options on blur', (key, value, change) => {
     const entries = [makeEntry(1)];
     const { view } = makeView(entries);
     view.render();
     view.filterButton.click();
-    const select = view.filterControls[key];
+    view.contentEl.querySelector(`.f-quick-dimension[data-dimension="${key}"]`).click();
+    const select = view.contentEl.querySelector('[data-picker-select]');
     select.focus();
     entries.push({ ...makeEntry(2), ...change });
+    view.index.version = (view.index.version || 0) + 1;
     view.render();
     expect([...select.options].some(option => option.value === value)).toBe(false);
     view.filterControls.query.focus();
@@ -627,11 +712,234 @@ describe('timeline rendered behavior', () => {
     const { view } = makeView([makeEntry(1)]);
     view.filter = { query: 'Entry', tag: 'work' };
     view.render();
+    view.filterButton.click();
     const chip = view.contentEl.querySelectorAll('.journal-filter-chip')[1];
     chip.focus();
     view.render();
     expect(document.activeElement).toBe(view.contentEl.querySelectorAll('.journal-filter-chip')[1]);
     expect(document.activeElement.textContent).toContain('#work');
+  });
+
+  it('keeps quick filter chips hidden until the filter button opens them', () => {
+    const { view } = makeView([makeEntry(1)]);
+    view.render();
+    const root = view.contentEl;
+    const strip = root.querySelector('.f-quick-strip');
+    const moodTrigger = root.querySelector('.f-quick-dimension[data-dimension="moodScore"]');
+    const tagTrigger = root.querySelector('.f-quick-dimension[data-dimension="tag"]');
+    expect(strip.hidden).toBe(true);
+    expect(root.querySelector('.f-picker').hidden).toBe(true);
+    expect(view.filterMenuOpen).toBe(false);
+    expect(view.filterButton.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('.journal-timeline-filter-menu')).toBeNull();
+
+    view.filterButton.click();
+    expect(view.filterMenuOpen).toBe(true);
+    expect(strip.hidden).toBe(false);
+    expect(view.filterButton.classList.contains('is-active')).toBe(true);
+    expect(root.querySelector('.f-picker').hidden).toBe(true);
+
+    moodTrigger.click();
+    expect(view.filterMenuOpen).toBe(true);
+    expect(root.querySelector('.f-picker').hidden).toBe(false);
+    expect(moodTrigger.classList.contains('is-open')).toBe(true);
+    expect(moodTrigger.getAttribute('aria-expanded')).toBe('true');
+
+    tagTrigger.click();
+    expect(root.querySelector('.f-picker').dataset.dimension).toBe('tag');
+    expect(moodTrigger.classList.contains('is-open')).toBe(false);
+    expect(tagTrigger.classList.contains('is-open')).toBe(true);
+
+    view.filterButton.click();
+    expect(view.filterMenuOpen).toBe(false);
+    expect(strip.hidden).toBe(true);
+    expect(root.querySelector('.f-picker').hidden).toBe(true);
+    expect(view.activeFilterDimension).toBeNull();
+    expect(tagTrigger.classList.contains('is-open')).toBe(false);
+    expect(view.filterButton.classList.contains('is-active')).toBe(false);
+    expect(view.filterButton.getAttribute('aria-expanded')).toBe('false');
+
+    view.filterButton.click();
+    expect(view.filterMenuOpen).toBe(true);
+    expect(strip.hidden).toBe(false);
+    expect(root.querySelector('.f-picker').hidden).toBe(true);
+    view.onClose();
+  });
+
+  it('closes quick filters with Escape and badges active filters while collapsed', () => {
+    const { view } = makeView([makeEntry(1)]);
+    view.filter = { tag: '旅行' };
+    view.render();
+    const root = view.contentEl;
+    const strip = root.querySelector('.f-quick-strip');
+    expect(strip.hidden).toBe(true);
+    expect(view.filterButton.dataset.count).toBe('1');
+
+    view.filterButton.click();
+    root.querySelector('.f-quick-dimension[data-dimension="tag"], .journal-filter-chip[data-filter-key="tag"]').click();
+    expect(view.activeFilterDimension).toBe('tag');
+    root.querySelector('.f-picker').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(view.filterMenuOpen).toBe(true);
+    expect(strip.hidden).toBe(false);
+    expect(root.querySelector('.f-picker').hidden).toBe(true);
+
+    view.filterButton.click();
+    strip.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(view.filterMenuOpen).toBe(false);
+    expect(strip.hidden).toBe(true);
+    expect(document.activeElement).toBe(view.filterButton);
+
+    view.filterButton.click();
+    const search = view.filterControls.query;
+    search.focus();
+    search.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(view.filterMenuOpen).toBe(false);
+    expect(strip.hidden).toBe(true);
+    expect(document.activeElement).toBe(view.filterButton);
+    view.onClose();
+  });
+
+  it('opens the dimension from the selected chip body and removes it only via its close button', () => {
+    const { view } = makeView([makeEntry(1)]);
+    view.filter = { moodScore: 2, tag: '旅行' };
+    view.render();
+    view.filterButton.click();
+    const root = view.contentEl;
+    const moodChip = root.querySelector('.journal-filter-chip[data-filter-key="moodScore"]');
+    const tagChip = root.querySelector('.journal-filter-chip[data-filter-key="tag"]');
+    expect(root.querySelector('.f-quick-dimension[data-dimension="moodScore"]').hidden).toBe(true);
+
+    moodChip.click();
+    expect(view.filter.moodScore).toBe(2);
+    expect(view.activeFilterDimension).toBe('moodScore');
+    expect(root.querySelector('.f-picker').dataset.dimension).toBe('moodScore');
+    expect(root.querySelectorAll('.f-quick-chip.is-open')).toHaveLength(1);
+    expect(root.querySelector('.f-quick-chip.is-open')).toBe(moodChip);
+
+    tagChip.click();
+    expect(view.activeFilterDimension).toBe('tag');
+    expect(root.querySelectorAll('.f-quick-chip.is-open')).toHaveLength(1);
+    expect(root.querySelector('.f-quick-chip.is-open')).toBe(tagChip);
+
+    root.querySelector('.journal-filter-chip[data-filter-key="tag"] .f-chip-x').click();
+    expect(view.filter.tag).toBeUndefined();
+    expect(view.filter.moodScore).toBe(2);
+    expect(root.querySelector('.journal-filter-chip[data-filter-key="tag"]')).toBeNull();
+
+    root.querySelector('.journal-filter-chip[data-filter-key="moodScore"] .f-chip-x').click();
+    expect(view.filter.moodScore).toBeUndefined();
+    expect(root.querySelectorAll('.f-quick-chip.is-open')).toHaveLength(1);
+    expect(root.querySelector('.f-quick-dimension[data-dimension="moodScore"]').hidden).toBe(false);
+    expect(root.querySelector('.f-quick-dimension[data-dimension="tag"]').hidden).toBe(false);
+    expect(root.querySelector('.f-quick-chip.is-open')).toBe(root.querySelector('.f-quick-dimension[data-dimension="tag"]'));
+    view.onClose();
+  });
+
+  it('toggles favorites from its quick chip without opening a picker', () => {
+    const entries = [{ ...makeEntry(1), favorite: true }, { ...makeEntry(2), favorite: false }];
+    const { view } = makeView(entries);
+    view.render();
+    view.filterButton.click();
+    const chip = view.contentEl.querySelector('.f-quick-dimension[data-dimension="favoriteOnly"]');
+    chip.click();
+    expect(view.filter.favoriteOnly).toBe(true);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(chip.classList.contains('is-on')).toBe(true);
+    expect(view.activeFilterDimension).toBeNull();
+    expect(view.contentEl.querySelectorAll('.journal-filter-chip')).toHaveLength(0);
+    expect(view.filterButton.dataset.count).toBe('1');
+
+    chip.click();
+    expect(view.filter.favoriteOnly).toBeUndefined();
+    expect('favoriteOnly' in view.filter).toBe(false);
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    expect(view.contentEl.querySelectorAll('.journal-filter-chip')).toHaveLength(0);
+    view.onClose();
+  });
+
+  it('selects mood via color pills, clears only that dimension, and toggles off on repeat tap', () => {
+    const { view } = makeView([makeEntry(1)]);
+    view.filter = { tag: 'work' };
+    view.render();
+    view.filterButton.click();
+    view.contentEl.querySelector('.f-quick-dimension[data-dimension="moodScore"]').click();
+    const picker = view.contentEl.querySelector('.f-picker');
+    expect(picker.querySelectorAll('.f-mood-pill.is-selected')).toHaveLength(0);
+
+    picker.querySelector('.f-mood-pill[data-mood-value="2"]').click();
+    expect(view.filter.moodScore).toBe(2);
+    expect(view.filter.tag).toBe('work');
+    expect(picker.querySelector('.f-mood-pill[data-mood-value="2"]').getAttribute('aria-pressed')).toBe('true');
+    expect(view.contentEl.querySelector('.journal-filter-chip[data-filter-key="moodScore"]').textContent).toContain('Very good');
+    expect(view.contentEl.querySelector('.f-quick-dimension[data-dimension="moodScore"]').hidden).toBe(true);
+    expect(view.contentEl.querySelector('.journal-filter-chip[data-filter-key="moodScore"]').classList.contains('is-open')).toBe(true);
+
+    picker.querySelector('.f-clear-dimension-btn').click();
+    expect(view.filter.moodScore).toBeUndefined();
+    expect(view.filter.tag).toBe('work');
+    expect(view.contentEl.querySelector('.journal-filter-chip[data-filter-key="moodScore"]')).toBeNull();
+    expect(view.contentEl.querySelector('.journal-filter-chip[data-filter-key="tag"]')).not.toBeNull();
+
+    picker.querySelector('.f-mood-pill[data-mood-value="-2"]').click();
+    expect(view.filter.moodScore).toBe(-2);
+    picker.querySelector('.f-mood-pill[data-mood-value="-2"]').click();
+    expect(view.filter.moodScore).toBeUndefined();
+    view.onClose();
+  });
+
+  it('updates date and select filters from picker controls and syncs summary without losing draft input', async () => {
+    const entries = [
+      { ...makeEntry(1), date: '2026-07-05', tags: ['work'] },
+      { ...makeEntry(2), date: '2026-07-20', tags: ['work'] },
+    ];
+    const { view } = makeView(entries);
+    view.render();
+    const strip = view.contentEl.querySelector('.f-quick-strip');
+    view.filterButton.click();
+    view.contentEl.querySelector('.f-quick-dimension[data-dimension="dateRange"]').click();
+    const pickerFrom = view.contentEl.querySelector('[data-picker-from]');
+    pickerFrom.value = '2026-07-10';
+    pickerFrom.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect(view.filter.from).toBe('2026-07-10');
+    expect(view.contentEl.querySelectorAll('.journal-filter-chip')).toHaveLength(1);
+
+    view.contentEl.querySelector('.f-quick-dimension[data-dimension="tag"]').click();
+    const pickerTag = view.contentEl.querySelector('[data-picker-select="tag"]');
+    pickerTag.value = 'work';
+    pickerTag.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect(view.filter.tag).toBe('work');
+    expect(view.contentEl.querySelectorAll('.journal-filter-chip')).toHaveLength(2);
+    expect(view.contentEl.querySelector('.f-picker-summary-text').textContent).toContain('2');
+
+    const search = view.filterControls.query;
+    search.focus();
+    search.value = 'uncommitted draft';
+    view.render();
+    expect(view.filterQuickStrip).toBe(strip);
+    expect(view.filterControls.query).toBe(search);
+    expect(search.value).toBe('uncommitted draft');
+    expect(strip.hidden).toBe(false);
+    expect(document.activeElement).toBe(search);
+    view.onClose();
+  });
+
+  it('removes the legacy full filter form and all-filters jump, and media filters still apply from quick picker', () => {
+    const { view } = makeView([makeEntry(1), { ...makeEntry(2), media: [createMediaAttachment('a.jpg')] }]);
+    view.render();
+    const root = view.contentEl;
+    expect(root.querySelector('.journal-timeline-filter-menu')).toBeNull();
+    expect(root.querySelector('.f-open-all-btn')).toBeNull();
+
+    view.filterButton.click();
+    root.querySelector('.f-quick-dimension[data-dimension="media"]').click();
+    const select = root.querySelector('[data-picker-select="media"]');
+    select.value = 'image';
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect(view.filter.media).toBe('image');
+    expect(root.querySelector('.f-quick-dimension[data-dimension="media"]').hidden).toBe(true);
+    expect(root.querySelector('.journal-filter-chip[data-filter-key="media"]')).not.toBeNull();
+    expect(root.querySelector('.f-open-all-btn')).toBeNull();
+    view.onClose();
   });
 
   it.each(['resolve', 'reject'])('restores editor focus after disabled input falls to BODY and save %ss', async (outcome) => {

@@ -854,7 +854,6 @@ var init_i18n = __esm({
         addJournalTitle: "\u6DFB\u52A0\u6807\u9898",
         allJournalStats: "\u5168\u90E8\u65E5\u8BB0\u7EDF\u8BA1",
         allLocations: "\u5168\u90E8\u4F4D\u7F6E",
-        allMoods: "\u5168\u90E8\u5FC3\u60C5",
         allSources: "\u5168\u90E8\u6765\u6E90",
         allTags: "\u5168\u90E8\u6807\u7B7E",
         anxious: "\u7126\u8651",
@@ -879,6 +878,8 @@ var init_i18n = __esm({
         cancel: "\u53D6\u6D88",
         chooseFeelings: "\u9009\u62E9\u6240\u6709\u7B26\u5408\u7684\u6807\u7B7E",
         chooseLevel: "\u9009\u62E9\u4E00\u4E2A\u5F3A\u5EA6",
+        clearFilterItem: "\u6E05\u9664\u6B64\u9879",
+        clearSearch: "\u6E05\u9664\u641C\u7D22",
         clearFilters: "\u6E05\u9664\u7B5B\u9009",
         closeFilters: "\u5173\u95ED\u7B5B\u9009",
         content: "\u6EE1\u8DB3",
@@ -918,6 +919,7 @@ var init_i18n = __esm({
         favoritesOnly: "\u4EC5\u6536\u85CF",
         filters: "\u7B5B\u9009",
         focused: "\u4E13\u6CE8",
+        dateRangeFilter: "\u65E5\u671F",
         fromDate: "\u5F00\u59CB\u65E5\u671F",
         frustrated: "\u6CAE\u4E27",
         good: "\u8F83\u597D",
@@ -1077,6 +1079,7 @@ var init_i18n = __esm({
         saving: "\u4FDD\u5B58\u4E2D\u2026",
         searchJournal: "\u641C\u7D22\u65E5\u8BB0",
         selected: "\u5DF2\u9009\u62E9",
+        selectedFiltersCount: "\u5DF2\u9009 {count} \u9879",
         settingsAdvanced: "\u9AD8\u7EA7",
         settingsAdvancedDesc: "\u7F29\u7565\u56FE\u7B5B\u9009\u3001\u5929\u6C14\u65F6\u533A\u4E0E\u7F13\u5B58\u3001HEIC \u7F13\u5B58\u3001\u5FC3\u60C5\u6570\u636E\u7684\u5BFC\u51FA\u4E0E\u7EF4\u62A4",
         settingsCalendarJournal: "\u65E5\u5386\u548C\u65E5\u8BB0",
@@ -1291,7 +1294,6 @@ var init_i18n = __esm({
         addJournalTitle: "\u65B0\u589E\u6A19\u984C",
         allJournalStats: "\u5168\u90E8\u65E5\u8A18\u7D71\u8A08",
         allLocations: "\u5168\u90E8\u4F4D\u7F6E",
-        allMoods: "\u5168\u90E8\u5FC3\u60C5",
         allSources: "\u5168\u90E8\u4F86\u6E90",
         allTags: "\u5168\u90E8\u6A19\u7C64",
         anxious: "\u7126\u616E",
@@ -1316,6 +1318,8 @@ var init_i18n = __esm({
         cancel: "\u53D6\u6D88",
         chooseFeelings: "\u9078\u64C7\u6240\u6709\u7B26\u5408\u7684\u6A19\u7C64",
         chooseLevel: "\u9078\u64C7\u4E00\u500B\u5F37\u5EA6",
+        clearFilterItem: "\u6E05\u9664\u6B64\u9805",
+        clearSearch: "\u6E05\u9664\u641C\u5C0B",
         clearFilters: "\u6E05\u9664\u7BE9\u9078",
         closeFilters: "\u95DC\u9589\u7BE9\u9078",
         content: "\u6EFF\u8DB3",
@@ -1355,6 +1359,7 @@ var init_i18n = __esm({
         favoritesOnly: "\u50C5\u6536\u85CF",
         filters: "\u7BE9\u9078",
         focused: "\u5C08\u6CE8",
+        dateRangeFilter: "\u65E5\u671F",
         fromDate: "\u958B\u59CB\u65E5\u671F",
         frustrated: "\u6CAE\u55AA",
         good: "\u8F03\u597D",
@@ -1514,6 +1519,7 @@ var init_i18n = __esm({
         saving: "\u5132\u5B58\u4E2D\u2026",
         searchJournal: "\u641C\u5C0B\u65E5\u8A18",
         selected: "\u5DF2\u9078\u64C7",
+        selectedFiltersCount: "\u5DF2\u9078 {count} \u9805",
         settingsAdvanced: "\u9032\u968E",
         settingsAdvancedDesc: "\u7E2E\u5716\u7BE9\u9078\u3001\u5929\u6C23\u6642\u5340\u8207\u5FEB\u53D6\u3001HEIC \u5FEB\u53D6\u3001\u5FC3\u60C5\u8CC7\u6599\u7684\u532F\u51FA\u8207\u7DAD\u8B77",
         settingsCalendarJournal: "\u65E5\u66C6\u8207\u65E5\u8A18",
@@ -1728,7 +1734,6 @@ var init_i18n = __esm({
         addJournalTitle: "Add title",
         allJournalStats: "All journal statistics",
         allLocations: "All locations",
-        allMoods: "All moods",
         allSources: "All sources",
         allTags: "All tags",
         anxious: "Anxious",
@@ -1753,6 +1758,8 @@ var init_i18n = __esm({
         cancel: "Cancel",
         chooseFeelings: "Choose any that fit",
         chooseLevel: "Choose a level",
+        clearFilterItem: "Clear item",
+        clearSearch: "Clear search",
         clearFilters: "Clear filters",
         closeFilters: "Close filters",
         content: "Content",
@@ -1792,6 +1799,7 @@ var init_i18n = __esm({
         favoritesOnly: "Favorites only",
         filters: "Filters",
         focused: "Focused",
+        dateRangeFilter: "Date",
         fromDate: "From date",
         frustrated: "Frustrated",
         good: "Good",
@@ -1951,6 +1959,7 @@ var init_i18n = __esm({
         saving: "Saving\u2026",
         searchJournal: "Search journal",
         selected: "Selected",
+        selectedFiltersCount: "Selected: {count}",
         settingsAdvanced: "Advanced",
         settingsAdvancedDesc: "Thumbnail filter, weather timezone and cache, HEIC cache, and mood data export and maintenance",
         settingsCalendarJournal: "Calendar and journal",
@@ -2165,7 +2174,6 @@ var init_i18n = __esm({
         addJournalTitle: "\u30BF\u30A4\u30C8\u30EB\u3092\u8FFD\u52A0",
         allJournalStats: "\u3059\u3079\u3066\u306E\u7D71\u8A08",
         allLocations: "\u3059\u3079\u3066\u306E\u5834\u6240",
-        allMoods: "\u3059\u3079\u3066\u306E\u6C17\u5206",
         allSources: "\u3059\u3079\u3066\u306E\u30BD\u30FC\u30B9",
         allTags: "\u3059\u3079\u3066\u306E\u30BF\u30B0",
         anxious: "\u4E0D\u5B89",
@@ -2190,6 +2198,8 @@ var init_i18n = __esm({
         cancel: "\u30AD\u30E3\u30F3\u30BB\u30EB",
         chooseFeelings: "\u5F53\u3066\u306F\u307E\u308B\u3082\u306E\u3092\u9078\u629E",
         chooseLevel: "\u30EC\u30D9\u30EB\u3092\u9078\u629E",
+        clearFilterItem: "\u3053\u306E\u9805\u76EE\u3092\u30AF\u30EA\u30A2",
+        clearSearch: "\u691C\u7D22\u3092\u30AF\u30EA\u30A2",
         clearFilters: "\u30D5\u30A3\u30EB\u30BF\u30FC\u3092\u30AF\u30EA\u30A2",
         closeFilters: "\u30D5\u30A3\u30EB\u30BF\u30FC\u3092\u9589\u3058\u308B",
         content: "\u6E80\u8DB3",
@@ -2229,6 +2239,7 @@ var init_i18n = __esm({
         favoritesOnly: "\u304A\u6C17\u306B\u5165\u308A\u306E\u307F",
         filters: "\u30D5\u30A3\u30EB\u30BF\u30FC",
         focused: "\u96C6\u4E2D",
+        dateRangeFilter: "\u65E5\u4ED8",
         fromDate: "\u958B\u59CB\u65E5",
         frustrated: "\u6094\u3057\u3044",
         good: "\u826F\u3044",
@@ -2388,6 +2399,7 @@ var init_i18n = __esm({
         saving: "\u4FDD\u5B58\u4E2D\u2026",
         searchJournal: "\u65E5\u8A18\u3092\u691C\u7D22",
         selected: "\u9078\u629E\u4E2D",
+        selectedFiltersCount: "{count} \u4EF6\u9078\u629E\u4E2D",
         settingsAdvanced: "\u8A73\u7D30\u8A2D\u5B9A",
         settingsAdvancedDesc: "\u30B5\u30E0\u30CD\u30A4\u30EB\u306E\u7D5E\u308A\u8FBC\u307F\u3001\u5929\u6C17\u306E\u30BF\u30A4\u30E0\u30BE\u30FC\u30F3\u3068\u30AD\u30E3\u30C3\u30B7\u30E5\u3001HEIC \u30AD\u30E3\u30C3\u30B7\u30E5\u3001\u6C17\u5206\u30C7\u30FC\u30BF\u306E\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8\u3068\u30E1\u30F3\u30C6\u30CA\u30F3\u30B9",
         settingsCalendarJournal: "\u30AB\u30EC\u30F3\u30C0\u30FC\u3068\u65E5\u8A18",
@@ -2602,7 +2614,6 @@ var init_i18n = __esm({
         addJournalTitle: "\uC81C\uBAA9 \uCD94\uAC00",
         allJournalStats: "\uC804\uCCB4 \uD1B5\uACC4",
         allLocations: "\uBAA8\uB4E0 \uC704\uCE58",
-        allMoods: "\uBAA8\uB4E0 \uAE30\uBD84",
         allSources: "\uBAA8\uB4E0 \uCD9C\uCC98",
         allTags: "\uBAA8\uB4E0 \uD0DC\uADF8",
         anxious: "\uBD88\uC548\uD568",
@@ -2627,6 +2638,8 @@ var init_i18n = __esm({
         cancel: "\uCDE8\uC18C",
         chooseFeelings: "\uD574\uB2F9\uD558\uB294 \uAC10\uC815\uC744 \uBAA8\uB450 \uC120\uD0DD\uD558\uC138\uC694",
         chooseLevel: "\uAE30\uBD84 \uB2E8\uACC4 \uC120\uD0DD",
+        clearFilterItem: "\uC774 \uD56D\uBAA9 \uC9C0\uC6B0\uAE30",
+        clearSearch: "\uAC80\uC0C9 \uC9C0\uC6B0\uAE30",
         clearFilters: "\uD544\uD130 \uCD08\uAE30\uD654",
         closeFilters: "\uD544\uD130 \uB2EB\uAE30",
         content: "\uB9CC\uC871\uC2A4\uB7EC\uC6C0",
@@ -2666,6 +2679,7 @@ var init_i18n = __esm({
         favoritesOnly: "\uC990\uACA8\uCC3E\uAE30\uB9CC",
         filters: "\uD544\uD130",
         focused: "\uC9D1\uC911\uB428",
+        dateRangeFilter: "\uB0A0\uC9DC",
         fromDate: "\uC2DC\uC791 \uB0A0\uC9DC",
         frustrated: "\uB2F5\uB2F5\uD568",
         good: "\uC88B\uC74C",
@@ -2825,6 +2839,7 @@ var init_i18n = __esm({
         saving: "\uC800\uC7A5 \uC911\u2026",
         searchJournal: "\uC800\uB110 \uAC80\uC0C9",
         selected: "\uC120\uD0DD\uB428",
+        selectedFiltersCount: "{count}\uAC1C \uC120\uD0DD\uB428",
         settingsAdvanced: "\uACE0\uAE09",
         settingsAdvancedDesc: "\uC378\uB124\uC77C \uD544\uD130, \uB0A0\uC528 \uC2DC\uAC04\uB300 \uBC0F \uCE90\uC2DC, HEIC \uCE90\uC2DC, \uAE30\uBD84 \uB370\uC774\uD130 \uB0B4\uBCF4\uB0B4\uAE30 \uBC0F \uC720\uC9C0\uAD00\uB9AC",
         settingsCalendarJournal: "\uCE98\uB9B0\uB354 \uBC0F \uC800\uB110",
@@ -3039,7 +3054,6 @@ var init_i18n = __esm({
         addJournalTitle: "Ajouter un titre",
         allJournalStats: "Toutes les statistiques",
         allLocations: "Tous les lieux",
-        allMoods: "Toutes les humeurs",
         allSources: "Toutes les sources",
         allTags: "Toutes les \xE9tiquettes",
         anxious: "Anxieux",
@@ -3064,6 +3078,8 @@ var init_i18n = __esm({
         cancel: "Annuler",
         chooseFeelings: "S\xE9lectionnez ce qui correspond",
         chooseLevel: "Choisir un niveau",
+        clearFilterItem: "Effacer cet \xE9l\xE9ment",
+        clearSearch: "Effacer la recherche",
         clearFilters: "Effacer les filtres",
         closeFilters: "Fermer les filtres",
         content: "Content",
@@ -3103,6 +3119,7 @@ var init_i18n = __esm({
         favoritesOnly: "Favoris uniquement",
         filters: "Filtres",
         focused: "Concentr\xE9",
+        dateRangeFilter: "Date",
         fromDate: "Date de d\xE9but",
         frustrated: "Frustr\xE9",
         good: "Bien",
@@ -3262,6 +3279,7 @@ var init_i18n = __esm({
         saving: "Enregistrement\u2026",
         searchJournal: "Rechercher dans le journal",
         selected: "S\xE9lectionn\xE9",
+        selectedFiltersCount: "S\xE9lection : {count}",
         settingsAdvanced: "Avanc\xE9",
         settingsAdvancedDesc: "Filtre des miniatures, fuseau horaire et cache m\xE9t\xE9o, cache HEIC, exportation et maintenance des donn\xE9es d'humeur",
         settingsCalendarJournal: "Calendrier et journal",
@@ -3476,7 +3494,6 @@ var init_i18n = __esm({
         addJournalTitle: "Titel hinzuf\xFCgen",
         allJournalStats: "Alle Statistiken",
         allLocations: "Alle Orte",
-        allMoods: "Alle Stimmungen",
         allSources: "Alle Quellen",
         allTags: "Alle Tags",
         anxious: "\xC4ngstlich",
@@ -3501,6 +3518,8 @@ var init_i18n = __esm({
         cancel: "Abbrechen",
         chooseFeelings: "W\xE4hle alles Zutreffende",
         chooseLevel: "W\xE4hle eine Stufe",
+        clearFilterItem: "Dieses Feld leeren",
+        clearSearch: "Suche l\xF6schen",
         clearFilters: "Filter zur\xFCcksetzen",
         closeFilters: "Filter schlie\xDFen",
         content: "Zufrieden",
@@ -3540,6 +3559,7 @@ var init_i18n = __esm({
         favoritesOnly: "Nur Favoriten",
         filters: "Filter",
         focused: "Fokussiert",
+        dateRangeFilter: "Datum",
         fromDate: "Startdatum",
         frustrated: "Frustriert",
         good: "Gut",
@@ -3699,6 +3719,7 @@ var init_i18n = __esm({
         saving: "Wird gespeichert\u2026",
         searchJournal: "Journal durchsuchen",
         selected: "Ausgew\xE4hlt",
+        selectedFiltersCount: "Ausgew\xE4hlt: {count}",
         settingsAdvanced: "Erweitert",
         settingsAdvancedDesc: "Vorschaubild-Filter, Wetter-Zeitzone und -Cache, HEIC-Cache sowie Export und Wartung der Stimmungsdaten",
         settingsCalendarJournal: "Kalender & Journal",
@@ -3913,7 +3934,6 @@ var init_i18n = __esm({
         addJournalTitle: "A\xF1adir t\xEDtulo",
         allJournalStats: "Todas las estad\xEDsticas",
         allLocations: "Todas las ubicaciones",
-        allMoods: "Todos los estados de \xE1nimo",
         allSources: "Todas las fuentes",
         allTags: "Todas las etiquetas",
         anxious: "Ansioso",
@@ -3938,6 +3958,8 @@ var init_i18n = __esm({
         cancel: "Cancelar",
         chooseFeelings: "Selecciona todo lo que aplique",
         chooseLevel: "Elige un nivel",
+        clearFilterItem: "Borrar este filtro",
+        clearSearch: "Borrar b\xFAsqueda",
         clearFilters: "Borrar filtros",
         closeFilters: "Cerrar filtros",
         content: "Satisfecho",
@@ -3977,6 +3999,7 @@ var init_i18n = __esm({
         favoritesOnly: "Solo favoritos",
         filters: "Filtros",
         focused: "Concentrado",
+        dateRangeFilter: "Fecha",
         fromDate: "Fecha de inicio",
         frustrated: "Frustrado",
         good: "Bien",
@@ -4136,6 +4159,7 @@ var init_i18n = __esm({
         saving: "Guardando\u2026",
         searchJournal: "Buscar en el diario",
         selected: "Seleccionado",
+        selectedFiltersCount: "Seleccionados: {count}",
         settingsAdvanced: "Avanzado",
         settingsAdvancedDesc: "Filtro de miniaturas, zona horaria y cach\xE9 del tiempo, cach\xE9 HEIC, exportaci\xF3n y mantenimiento de los datos de \xE1nimo",
         settingsCalendarJournal: "Calendario y diario",
@@ -4350,7 +4374,6 @@ var init_i18n = __esm({
         addJournalTitle: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043E\u043A",
         allJournalStats: "\u0412\u0441\u044F \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430",
         allLocations: "\u0412\u0441\u0435 \u043C\u0435\u0441\u0442\u0430",
-        allMoods: "\u041B\u044E\u0431\u043E\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u0438\u0435",
         allSources: "\u0412\u0441\u0435 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u0438",
         allTags: "\u0412\u0441\u0435 \u0442\u0435\u0433\u0438",
         anxious: "\u0422\u0440\u0435\u0432\u043E\u0433\u0430",
@@ -4375,6 +4398,8 @@ var init_i18n = __esm({
         cancel: "\u041E\u0442\u043C\u0435\u043D\u0430",
         chooseFeelings: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0432\u0441\u0451 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u0435",
         chooseLevel: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C",
+        clearFilterItem: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u044D\u0442\u043E\u0442 \u0444\u0438\u043B\u044C\u0442\u0440",
+        clearSearch: "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043F\u043E\u0438\u0441\u043A",
         clearFilters: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0444\u0438\u043B\u044C\u0442\u0440\u044B",
         closeFilters: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u0444\u0438\u043B\u044C\u0442\u0440\u044B",
         content: "\u0423\u0434\u043E\u0432\u043B\u0435\u0442\u0432\u043E\u0440\u0435\u043D\u0438\u0435",
@@ -4414,6 +4439,7 @@ var init_i18n = __esm({
         favoritesOnly: "\u0422\u043E\u043B\u044C\u043A\u043E \u0438\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435",
         filters: "\u0424\u0438\u043B\u044C\u0442\u0440\u044B",
         focused: "\u0421\u043E\u0441\u0440\u0435\u0434\u043E\u0442\u043E\u0447\u0435\u043D\u043D\u043E\u0441\u0442\u044C",
+        dateRangeFilter: "\u0414\u0430\u0442\u0430",
         fromDate: "\u0414\u0430\u0442\u0430 \u043D\u0430\u0447\u0430\u043B\u0430",
         frustrated: "\u0420\u0430\u0437\u043E\u0447\u0430\u0440\u043E\u0432\u0430\u043D\u0438\u0435",
         good: "\u0425\u043E\u0440\u043E\u0448\u043E",
@@ -4573,6 +4599,7 @@ var init_i18n = __esm({
         saving: "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435\u2026",
         searchJournal: "\u041F\u043E\u0438\u0441\u043A \u043F\u043E \u0434\u043D\u0435\u0432\u043D\u0438\u043A\u0443",
         selected: "\u0412\u044B\u0431\u0440\u0430\u043D\u043E",
+        selectedFiltersCount: "\u0412\u044B\u0431\u0440\u0430\u043D\u043E: {count}",
         settingsAdvanced: "\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E",
         settingsAdvancedDesc: "\u0424\u0438\u043B\u044C\u0442\u0440 \u043C\u0438\u043D\u0438\u0430\u0442\u044E\u0440, \u0447\u0430\u0441\u043E\u0432\u043E\u0439 \u043F\u043E\u044F\u0441 \u0438 \u043A\u044D\u0448 \u043F\u043E\u0433\u043E\u0434\u044B, \u043A\u044D\u0448 HEIC, \u044D\u043A\u0441\u043F\u043E\u0440\u0442 \u0438 \u043E\u0431\u0441\u043B\u0443\u0436\u0438\u0432\u0430\u043D\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u0438\u044F",
         settingsCalendarJournal: "\u041A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C \u0438 \u0434\u043D\u0435\u0432\u043D\u0438\u043A",
@@ -5123,10 +5150,10 @@ var init_weather_manual = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/shared/bitstream.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js
 var Bitstream;
 var init_bitstream = __esm({
-  "node_modules/mediabunny/dist/modules/shared/bitstream.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js"() {
     Bitstream = class _Bitstream {
       constructor(bytes) {
         this.bytes = bytes;
@@ -5190,10 +5217,10 @@ var init_bitstream = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/shared/aac-misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js
 var aacFrequencyTable, aacChannelMap, parseAacAudioSpecificConfig;
 var init_aac_misc = __esm({
-  "node_modules/mediabunny/dist/modules/shared/aac-misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js"() {
     init_bitstream();
     aacFrequencyTable = [
       96e3,
@@ -5245,10 +5272,10 @@ var init_aac_misc = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/logging.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js
 var LogLevel, Logging;
 var init_logging = __esm({
-  "node_modules/mediabunny/dist/modules/src/logging.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js"() {
     init_misc();
     (function(LogLevel2) {
       LogLevel2[LogLevel2["Silent"] = 0] = "Silent";
@@ -5304,7 +5331,7 @@ var init_logging = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js
 function assert(x) {
   if (!x) {
     throw new Error("Assertion failed.");
@@ -5312,7 +5339,7 @@ function assert(x) {
 }
 var normalizeRotation, last, readExpGolomb, readSignedExpGolomb, toUint8Array, toDataView, textDecoder, invertObject, COLOR_PRIMARIES_MAP, COLOR_PRIMARIES_MAP_INVERSE, TRANSFER_CHARACTERISTICS_MAP, TRANSFER_CHARACTERISTICS_MAP_INVERSE, MATRIX_COEFFICIENTS_MAP, MATRIX_COEFFICIENTS_MAP_INVERSE, AsyncMutex, HEX_STRING_REGEX, bytesToHexString, hexStringToBytes, reverseBitsU32, binarySearchExact, binarySearchLessOrEqual, promiseWithResolvers, removeItem, findLast, findLastIndex, assertNever, getUint24, clamp, UNDETERMINED_LANGUAGE, roundIfAlmostInteger, roundToMultiple, roundToDivisor, ilog, ISO_639_2_REGEX, isIso639Dash2LanguageCode, SECOND_TO_MICROSECOND_FACTOR, mergeRequestInit, normalizeHeaders, retriedFetch, isChromiumCache, isChromium, chromiumVersionCache, getChromiumVersion, coalesceIndex, closedIntervalsOverlap, base64ToBytes, uint8ArraysAreEqual, polyfillSymbolDispose, isNumber, arrayCount, arrayArgmin, simplifyRational, wait, EventEmitter;
 var init_misc = __esm({
-  "node_modules/mediabunny/dist/modules/src/misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js"() {
     init_logging();
     normalizeRotation = (rotation) => {
       const mappedRotation = (rotation % 360 + 360) % 360;
@@ -5748,10 +5775,10 @@ var init_misc = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/codec.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js
 var PCM_AUDIO_CODECS, NON_PCM_AUDIO_CODECS, AUDIO_CODECS, AVC_LEVEL_TABLE, VP9_LEVEL_TABLE, VP9_DEFAULT_SUFFIX, AV1_DEFAULT_SUFFIX, PRORES_FOURCCS, extractVideoCodecString, extractAudioCodecString, OPUS_SAMPLE_RATE, PCM_CODEC_REGEX, parsePcmCodec, VALID_VIDEO_CODEC_STRING_PREFIXES;
 var init_codec = __esm({
-  "node_modules/mediabunny/dist/modules/src/codec.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js"() {
     init_aac_misc();
     init_misc();
     PCM_AUDIO_CODECS = [
@@ -6061,19 +6088,19 @@ var init_codec = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/shared/ac3-misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js
 var AC3_SAMPLE_RATES, EAC3_REDUCED_SAMPLE_RATES;
 var init_ac3_misc = __esm({
-  "node_modules/mediabunny/dist/modules/shared/ac3-misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js"() {
     AC3_SAMPLE_RATES = [48e3, 44100, 32e3];
     EAC3_REDUCED_SAMPLE_RATES = [24e3, 22050, 16e3];
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/codec-data.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js
 var AvcNalUnitType, HevcNalUnitType, iterateNalUnitsInAnnexB, iterateNalUnitsInLengthPrefixed, iterateAvcNalUnits, extractNalUnitTypeForAvc, removeEmulationPreventionBytes, ANNEX_B_START_CODE, extractAvcDecoderConfigurationRecord, AVC_HEVC_ASPECT_RATIO_IDC_TABLE, parseAvcSps, skipAvcHrdParameters, iterateHevcNalUnits, extractNalUnitTypeForHevc, parseHevcSps, extractHevcDecoderConfigurationRecord, parseProfileTierLevel, skipScalingListData, skipAllStRefPicSets, skipStRefPicSet, parseHevcVui, skipHevcHrdParameters, skipSubLayerHrdParameters, HevcNaluOrderState, extractVp9CodecInfoFromPacket, iterateAv1PacketObus, extractAv1CodecInfoFromPacket, parseOpusIdentificationHeader, OPUS_FRAME_DURATION_TABLE, parseOpusTocByte, parseModesFromVorbisSetupPacket, determineVideoPacketType, FlacBlockType, readVorbisComments, AC3_ACMOD_CHANNEL_COUNTS, AC3_FRAME_SIZES, AC3_REGISTRATION_DESCRIPTOR, EAC3_REGISTRATION_DESCRIPTOR, parseEac3Config, getEac3SampleRate, getEac3ChannelCount;
 var init_codec_data = __esm({
-  "node_modules/mediabunny/dist/modules/src/codec-data.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js"() {
     init_codec();
     init_misc();
     init_logging();
@@ -7860,10 +7887,10 @@ var init_codec_data = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js
 var Demuxer;
 var init_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js"() {
     Demuxer = class {
       constructor(input) {
         this.input = input;
@@ -7874,10 +7901,10 @@ var init_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/packet.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js
 var PLACEHOLDER_DATA, EncodedPacket;
 var init_packet = __esm({
-  "node_modules/mediabunny/dist/modules/src/packet.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js"() {
     init_misc();
     PLACEHOLDER_DATA = /* @__PURE__ */ new Uint8Array(0);
     EncodedPacket = class _EncodedPacket {
@@ -8041,10 +8068,10 @@ var init_packet = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js
 var buildIsobmffMimeType, parsePsshBoxContents, psshBoxesAreEqual;
 var init_isobmff_misc = __esm({
-  "node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js"() {
     init_misc();
     buildIsobmffMimeType = (info) => {
       const base = info.hasVideo ? "video/" : info.hasAudio ? "audio/" : "application/";
@@ -8087,10 +8114,10 @@ var init_isobmff_misc = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/metadata.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js
 var RichImageData, AttachedFile, DEFAULT_TRACK_DISPOSITION;
 var init_metadata = __esm({
-  "node_modules/mediabunny/dist/modules/src/metadata.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js"() {
     RichImageData = class {
       /** Creates a new {@link RichImageData}. */
       constructor(data, mimeType) {
@@ -8137,10 +8164,10 @@ var init_metadata = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/source.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js
 var DEFAULT_MIN_READ_POSITION, DEFAULT_MAX_READ_POSITION, sourceFinalizationRegistry, Source, SourceRef, PathedSource, sourceRequestsAreEqual, URL_SOURCE_MIN_LOAD_AMOUNT, DEFAULT_RETRY_DELAY, warnedOrigins, UrlSource, BYTE_RANGE_REGEX, parseByteRangeHeader, PREFETCH_PROFILES, ReadOrchestrator, RangedSource;
 var init_source = __esm({
-  "node_modules/mediabunny/dist/modules/src/source.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js"() {
     init_misc();
     init_input();
     init_logging();
@@ -9140,10 +9167,10 @@ var init_source = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/reader.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js
 var Reader, FileSlice, checkIsInRange, readBytes, readU8, readU16, readU16Be, readU24Be, readI16Be, readU32, readU32Be, readU32Le, readI32Be, readI32Le, readU64, readU64Be, readI64Be, readI64Le, readF32Be, readF64Be, readAscii;
 var init_reader = __esm({
-  "node_modules/mediabunny/dist/modules/src/reader.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js"() {
     init_input();
     init_misc();
     init_source();
@@ -9403,10 +9430,10 @@ var init_reader = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js
 var MIN_BOX_HEADER_SIZE, MAX_BOX_HEADER_SIZE, readBoxHeader, readFixed_16_16, readFixed_2_30, readIsomVariableInteger, readMetadataStringShort, readDataBox;
 var init_isobmff_reader = __esm({
-  "node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js"() {
     init_metadata();
     init_misc();
     init_reader();
@@ -9482,10 +9509,10 @@ var init_isobmff_reader = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/aes.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js
 var AES_128_BLOCK_SIZE, Te4, Td0, Td1, Td2, Td3, Td4, rcon, tablesGenerated, generateAesTables, Aes128CbcContext;
 var init_aes = __esm({
-  "node_modules/mediabunny/dist/modules/src/aes.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js"() {
     init_misc();
     AES_128_BLOCK_SIZE = 16;
     Te4 = new Uint32Array(256);
@@ -9619,10 +9646,10 @@ var init_aes = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js
 var IsobmffDemuxer, IsobmffTrackBacking, IsobmffVideoTrackBacking, IsobmffAudioTrackBacking, getSampleIndexForTimestamp, getKeyframeSampleIndexForTimestamp, getSampleInfo, getNextKeyframeIndexForSample, offsetFragmentTrackDataByTimestamp, extractRotationFromMatrix, sampleTableIsEmpty, getOrCreateEncryptionAuxInfo, resolveEncryptionAuxInfo, decryptSample, decryptCtr, decryptCbcs, collectCryptRanges;
 var init_isobmff_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js"() {
     init_aac_misc();
     init_codec();
     init_codec_data();
@@ -12554,7 +12581,7 @@ var init_isobmff_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/matroska/ebml.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js
 function assertDefinedSize(size) {
   if (size === void 0) {
     throw new Error("Undefined element size is used in a place where it is not supported.");
@@ -12562,7 +12589,7 @@ function assertDefinedSize(size) {
 }
 var EBMLId, LEVEL_0_EBML_IDS, LEVEL_1_EBML_IDS, LEVEL_0_AND_1_EBML_IDS, MAX_VAR_INT_SIZE, MIN_HEADER_SIZE, MAX_HEADER_SIZE, readVarIntSize, readVarInt, readUnsignedInt, readUnsignedBigInt, readElementId, readElementSize, readElementHeader, readAsciiString, readUnicodeString, readFloat, searchForNextElementId, resync, CODEC_STRING_MAP;
 var init_ebml = __esm({
-  "node_modules/mediabunny/dist/modules/src/matroska/ebml.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js"() {
     init_misc();
     init_reader();
     (function(EBMLId2) {
@@ -12898,10 +12925,10 @@ var init_ebml = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js
 var buildMatroskaMimeType;
 var init_matroska_misc = __esm({
-  "node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js"() {
     buildMatroskaMimeType = (info) => {
       const base = info.hasVideo ? "video/" : info.hasAudio ? "audio/" : "application/";
       let string = base + (info.isWebM ? "webm" : "x-matroska");
@@ -12914,10 +12941,10 @@ var init_matroska_misc = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js
 var BlockLacing, ContentEncodingScope, ContentCompAlgo, METADATA_ELEMENTS, MAX_RESYNC_LENGTH, MatroskaDemuxer, MatroskaTrackBacking, MatroskaVideoTrackBacking, MatroskaAudioTrackBacking;
 var init_matroska_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js"() {
     init_codec_data();
     init_codec();
     init_demuxer();
@@ -14965,10 +14992,10 @@ var init_matroska_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/shared/mp3-misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js
 var MP3_FRAME_HEADER_SIZE, SAMPLING_RATES, KILOBIT_RATES, XING, INFO, computeMp3FrameSize, computeAverageMp3FrameSize, getXingOffset, readMp3FrameHeader, decodeSynchsafe, XingFlags, getMp3ChannelCount;
 var init_mp3_misc = __esm({
-  "node_modules/mediabunny/dist/modules/shared/mp3-misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js"() {
     MP3_FRAME_HEADER_SIZE = 4;
     SAMPLING_RATES = [44100, 48e3, 32e3];
     KILOBIT_RATES = [
@@ -15235,10 +15262,10 @@ var init_mp3_misc = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/id3.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js
 var Id3V2HeaderFlags, Id3V2TextEncoding, ID3_V1_TAG_SIZE, ID3_V2_HEADER_SIZE, ID3_V1_GENRES, parseId3V1Tag, readId3V1String, readId3V2Header, parseId3V2Tag, Id3V2Reader;
 var init_id3 = __esm({
-  "node_modules/mediabunny/dist/modules/src/id3.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js"() {
     init_mp3_misc();
     init_logging();
     init_misc();
@@ -15939,10 +15966,10 @@ var init_id3 = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js
 var readNextMp3FrameHeader;
 var init_mp3_reader = __esm({
-  "node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js"() {
     init_mp3_misc();
     init_reader();
     readNextMp3FrameHeader = async (reader, startPos, until, ref = null) => {
@@ -15974,10 +16001,10 @@ var init_mp3_reader = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js
 var Mp3Demuxer, Mp3AudioTrackBacking;
 var init_mp3_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js"() {
     init_demuxer();
     init_metadata();
     init_misc();
@@ -16285,10 +16312,10 @@ var init_mp3_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js
 var OGGS, OGG_CRC_POLYNOMIAL, OGG_CRC_TABLE, computeOggPageCrc, extractSampleMetadata, buildOggMimeType;
 var init_ogg_misc = __esm({
-  "node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js"() {
     init_codec_data();
     init_misc();
     OGGS = 1399285583;
@@ -16356,10 +16383,10 @@ var init_ogg_misc = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js
 var MIN_PAGE_HEADER_SIZE, MAX_PAGE_HEADER_SIZE, MAX_PAGE_SIZE, readPageHeader, findNextPageHeader;
 var init_ogg_reader = __esm({
-  "node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js"() {
     init_reader();
     init_ogg_misc();
     MIN_PAGE_HEADER_SIZE = 27;
@@ -16420,10 +16447,10 @@ var init_ogg_reader = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js
 var OggDemuxer, OggAudioTrackBacking, findPacketStartPosition, findPreviousPacketEndPosition;
 var init_ogg_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js"() {
     init_codec();
     init_codec_data();
     init_demuxer();
@@ -17111,10 +17138,10 @@ var init_ogg_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js
 var WaveFormat, WaveDemuxer, PACKET_SIZE_IN_FRAMES, WaveAudioTrackBacking;
 var init_wave_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js"() {
     init_demuxer();
     init_metadata();
     init_misc();
@@ -17568,10 +17595,10 @@ var init_wave_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/adts/adts-reader.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js
 var MIN_ADTS_FRAME_HEADER_SIZE, MAX_ADTS_FRAME_HEADER_SIZE, readAdtsFrameHeader;
 var init_adts_reader = __esm({
-  "node_modules/mediabunny/dist/modules/src/adts/adts-reader.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js"() {
     init_bitstream();
     init_reader();
     MIN_ADTS_FRAME_HEADER_SIZE = 7;
@@ -17629,10 +17656,10 @@ var init_adts_reader = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js
 var SAMPLES_PER_AAC_FRAME, AdtsDemuxer, AdtsAudioTrackBacking;
 var init_adts_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js"() {
     init_aac_misc();
     init_demuxer();
     init_id3();
@@ -17901,10 +17928,10 @@ var init_adts_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/flac/flac-misc.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js
 var getBlockSizeOrUncommon, getSampleRateOrUncommon, readCodedNumber, readBlockSize, readSampleRate, calculateCrc8;
 var init_flac_misc = __esm({
-  "node_modules/mediabunny/dist/modules/src/flac/flac-misc.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js"() {
     init_bitstream();
     init_misc();
     init_reader();
@@ -18037,10 +18064,10 @@ var init_flac_misc = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js
 var FlacDemuxer, FlacAudioTrackBacking;
 var init_flac_demuxer = __esm({
-  "node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js"() {
     init_codec_data();
     init_demuxer();
     init_misc();
@@ -18514,10 +18541,10 @@ var init_flac_demuxer = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/input-format.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js
 var InputFormat, IsobmffInputFormat, Mp4InputFormat, QuickTimeInputFormat, MatroskaInputFormat, Mp3InputFormat, WaveInputFormat, OggInputFormat, FlacInputFormat, AdtsInputFormat, MP4, QTFF, MATROSKA, MP3, WAVE, OGG, ADTS, FLAC, validateInputFormatOptions;
 var init_input_format = __esm({
-  "node_modules/mediabunny/dist/modules/src/input-format.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js"() {
     init_isobmff_demuxer();
     init_ebml();
     init_matroska_demuxer();
@@ -18905,19 +18932,19 @@ var init_input_format = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/custom-coder.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js
 var customVideoDecoders, customAudioDecoders;
 var init_custom_coder = __esm({
-  "node_modules/mediabunny/dist/modules/src/custom-coder.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js"() {
     customVideoDecoders = [];
     customAudioDecoders = [];
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/media-sink.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js
 var validatePacketRetrievalOptions, validateTimestamp, maybeFixPacketType, EncodedPacketSink;
 var init_media_sink = __esm({
-  "node_modules/mediabunny/dist/modules/src/media-sink.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js"() {
     init_input();
     init_input_track();
     init_misc();
@@ -19179,10 +19206,10 @@ var init_media_sink = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/input-track.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js
 var InputTrack, requireSync, toValidatedPredicate, InputVideoTrack, InputAudioTrack, desc, prefer, toValidatedInputTrackQuery, mergeInputTrackQueries, queryInputTracks;
 var init_input_track = __esm({
-  "node_modules/mediabunny/dist/modules/src/input-track.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js"() {
     init_codec_data();
     init_custom_coder();
     init_logging();
@@ -19951,10 +19978,10 @@ var init_input_track = __esm({
   }
 });
 
-// node_modules/mediabunny/dist/modules/src/input.js
+// ../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js
 var DEFAULT_SOURCE_CACHE_GROUP, Input, UnsupportedInputFormatError, InputDisposedError;
 var init_input = __esm({
-  "node_modules/mediabunny/dist/modules/src/input.js"() {
+  "../../../../Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js"() {
     init_input_format();
     init_input_track();
     init_misc();
@@ -31010,6 +31037,11 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.viewMode = "list";
     this.filter = this._getMobileTimelineFilter();
     this.filterMenuOpen = false;
+    this.activeFilterDimension = null;
+    this.filterShellAnimation = null;
+    this.filterPickerAnimation = null;
+    this.filterShellClosing = false;
+    this.filterPickerClosing = false;
     this.renderToken = 0;
     this.closed = false;
     this.journalIndexError = null;
@@ -31069,16 +31101,20 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
   }
   setDateFilter(date) {
     this.viewMode = "list";
+    this.activeFilterDimension = null;
+    this.filterMenuOpen = false;
     this.filter = { from: date, to: date };
-    this.syncFilterControls();
+    this.syncFilterControls({ forceQuery: true });
     this._persistMobileTimelineFilter();
     this.render();
   }
   setInsightsFilter(filter) {
     this.cancelSearchUpdate();
     this.viewMode = "list";
+    this.activeFilterDimension = null;
+    this.filterMenuOpen = false;
     this.filter = { ...filter };
-    this.syncFilterControls();
+    this.syncFilterControls({ forceQuery: true });
     this._persistMobileTimelineFilter();
     this.updateResults();
   }
@@ -31134,6 +31170,10 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     if (this.mediaRefreshTimer) window.clearTimeout(this.mediaRefreshTimer);
     this.mediaRefreshTimer = null;
     this.cancelSearchUpdate();
+    this.filterShellAnimation?.cancel();
+    this.filterShellAnimation = null;
+    this.filterPickerAnimation?.cancel();
+    this.filterPickerAnimation = null;
     if (this.renderScheduleTimer) window.clearTimeout(this.renderScheduleTimer);
     this.renderScheduleTimer = null;
     this.renderScheduled = false;
@@ -31354,8 +31394,9 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.cancelSearchUpdate();
     this.searchDebounceTimer = window.setTimeout(() => {
       this.searchDebounceTimer = null;
-      if (this.closed) return;
+      if (this.closed || this.filterSearchComposing) return;
       this.filter.query = this.filterControls?.query?.value || void 0;
+      this.syncSearchClearVisibility?.();
       this.updateResults();
     }, SEARCH_DEBOUNCE_MS);
   }
@@ -31363,15 +31404,69 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     if (this.searchDebounceTimer) window.clearTimeout(this.searchDebounceTimer);
     this.searchDebounceTimer = null;
   }
+  /** Apply any pending debounced search text immediately before other filter controls run. */
+  flushSearchDraft() {
+    const query = this.filterControls?.query;
+    if (!query) return;
+    if (this.searchDebounceTimer !== null || query.value !== (this.filter.query || "")) {
+      this.cancelSearchUpdate();
+      this.filter.query = query.value || void 0;
+      this.syncSearchClearVisibility?.();
+    }
+  }
   renderFilters(root) {
+    this.filterShellAnimation?.cancel();
+    this.filterShellAnimation = null;
+    this.filterPickerAnimation?.cancel();
+    this.filterPickerAnimation = null;
     const filters = root.createDiv({ cls: "journal-timeline-filter-area" });
     const row = filters.createDiv({ cls: "journal-timeline-filter-row" });
-    const query = row.createEl("input", {
+    const searchWrap = row.createDiv({ cls: "f-search-wrap" });
+    (0, import_obsidian2.setIcon)(searchWrap.createSpan({ cls: "f-search-icon", attr: { "aria-hidden": "true" } }), "search");
+    const query = searchWrap.createEl("input", {
       attr: { type: "search", placeholder: t(this.plugin.settings, "searchJournal"), "aria-label": t(this.plugin.settings, "searchJournal") }
     });
     query.value = this.filter.query ?? "";
-    query.addEventListener("input", () => {
+    const clearSearch = searchWrap.createEl("button", {
+      cls: "f-search-clear",
+      attr: { type: "button", "aria-label": t(this.plugin.settings, "clearSearch"), title: t(this.plugin.settings, "clearSearch") }
+    });
+    (0, import_obsidian2.setIcon)(clearSearch, "x");
+    const syncSearchClearVisibility = () => {
+      const hasQuery = Boolean(query.value);
+      searchWrap.classList.toggle("has-query", hasQuery);
+      clearSearch.hidden = !hasQuery;
+    };
+    this.syncSearchClearVisibility = syncSearchClearVisibility;
+    syncSearchClearVisibility();
+    clearSearch.addEventListener("click", () => {
+      this.cancelSearchUpdate();
+      this.filterSearchComposing = false;
+      query.value = "";
+      this.filter.query = void 0;
+      syncSearchClearVisibility();
+      this.updateResults();
+      query.focus({ preventScroll: true });
+    });
+    query.addEventListener("compositionstart", () => {
+      this.filterSearchComposing = true;
+    });
+    query.addEventListener("compositionend", () => {
+      this.filterSearchComposing = false;
+      syncSearchClearVisibility();
       this.scheduleSearchUpdate();
+    });
+    query.addEventListener("input", (event) => {
+      syncSearchClearVisibility();
+      if (this.filterSearchComposing || event.isComposing) return;
+      this.scheduleSearchUpdate();
+    });
+    query.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !this.filterMenuOpen && !this.activeFilterDimension) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeFilterPanels();
+      this.filterButton.focus();
     });
     const filterButton = row.createEl("button", {
       attr: {
@@ -31385,142 +31480,555 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.filterButton = filterButton;
     filterButton.addEventListener("click", () => {
       this.filterMenuOpen = !this.filterMenuOpen;
-      menu.hidden = !this.filterMenuOpen;
-      filterButton.setAttribute("aria-expanded", String(this.filterMenuOpen));
-      const label = t(this.plugin.settings, this.filterMenuOpen ? "closeFilters" : "openFilters");
-      filterButton.setAttribute("aria-label", label);
-      filterButton.title = label;
-      if (!this.filterMenuOpen && menu.contains(document.activeElement)) filterButton.focus();
+      if (!this.filterMenuOpen) this.activeFilterDimension = null;
+      this.syncFilterPanelState();
+      if (this.filterMenuOpen) this.revealFirstActiveQuickChip();
+      if (!this.filterMenuOpen && (quickStrip.contains(document.activeElement) || picker.contains(document.activeElement))) {
+        filterButton.focus();
+      }
     });
-    const menu = filters.createDiv({ cls: "journal-timeline-filter-menu" });
-    menu.hidden = !this.filterMenuOpen;
-    menu.addEventListener("keydown", (event) => {
+    const shell = filters.createDiv({ cls: "f-quick-shell" });
+    shell.hidden = !this.filterMenuOpen;
+    this.filterQuickShell = shell;
+    const quickStrip = shell.createDiv({
+      cls: "f-quick-strip",
+      attr: { role: "toolbar", "aria-label": t(this.plugin.settings, "filters"), id: "dayline-filter-quick-strip" }
+    });
+    this.filterQuickStrip = quickStrip;
+    this.renderQuickDimensionButtons(quickStrip);
+    this.syncQuickStripScrollFade();
+    quickStrip.addEventListener("scroll", () => this.syncQuickStripScrollFade(), { passive: true });
+    quickStrip.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      if (this.filterMenuOpen) filterButton.click();
+      this.closeFilterPanels();
       filterButton.focus();
     });
-    const field = (key) => {
-      const label = menu.createEl("label", { cls: "journal-timeline-filter-field" });
-      label.createSpan({ text: t(this.plugin.settings, key) });
-      return label;
-    };
-    const from = field("fromDate").createEl("input", { attr: { type: "date", "aria-label": t(this.plugin.settings, "fromDate"), title: t(this.plugin.settings, "fromDate") } });
-    from.value = this.filter.from ?? "";
-    from.addEventListener("change", () => {
-      this.filter.from = from.value || void 0;
-      this.updateResults();
+    const picker = shell.createDiv({ cls: "f-picker", id: "dayline-filter-picker" });
+    picker.hidden = !(this.filterMenuOpen && this.activeFilterDimension);
+    this.filterPicker = picker;
+    picker.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      const dimension = this.activeFilterDimension;
+      this.activeFilterDimension = null;
+      this.syncFilterPanelState();
+      const trigger = dimension ? quickStrip.querySelector(`.f-quick-dimension[data-dimension="${dimension}"]`) : null;
+      const target = trigger && !trigger.hidden ? trigger : quickStrip.querySelector(".journal-filter-chip.is-open") || filterButton;
+      target.focus();
     });
-    const to = field("toDate").createEl("input", { attr: { type: "date", "aria-label": t(this.plugin.settings, "toDate"), title: t(this.plugin.settings, "toDate") } });
-    to.value = this.filter.to ?? "";
-    to.addEventListener("change", () => {
-      this.filter.to = to.value || void 0;
-      this.updateResults();
-    });
-    const source = field("source").createEl("select", { attr: { "aria-label": t(this.plugin.settings, "source"), title: t(this.plugin.settings, "source") } });
-    source.createEl("option", { text: t(this.plugin.settings, "allSources"), attr: { value: "" } });
-    for (const item of this.sourceOptions()) {
-      const option = source.createEl("option", { text: item.label, attr: { value: item.id } });
-      option.selected = this.filter.sourceId === item.id;
-    }
-    source.value = this.filter.sourceId ?? "";
-    source.addEventListener("change", () => {
-      this.filter.sourceId = source.value || void 0;
-      this.updateResults();
-    });
-    const mood = field("mood").createEl("select", { attr: { "aria-label": t(this.plugin.settings, "allMoods"), title: t(this.plugin.settings, "allMoods") } });
-    mood.createEl("option", { text: t(this.plugin.settings, "allMoods"), attr: { value: "" } });
-    for (const level of MOOD_LEVELS) {
-      const option = mood.createEl("option", { text: moodLabel(this.plugin.settings, level.score), attr: { value: String(level.score) } });
-      option.style.color = level.color;
-    }
-    mood.value = this.filter.moodScore === void 0 ? "" : String(this.filter.moodScore);
-    mood.addEventListener("change", () => {
-      this.filter.moodScore = mood.value === "" ? void 0 : Number(mood.value);
-      this.updateResults();
-    });
-    const media = field("mediaFilter").createEl("select", { attr: { "aria-label": t(this.plugin.settings, "mediaFilter"), title: t(this.plugin.settings, "mediaFilter") } });
-    for (const [value, key] of [
+    this.filterControls = { query };
+    this.syncFilterControls();
+    this.syncFilterPanelState();
+    this.renderFilterSummary(filters);
+    return query;
+  }
+  mediaOptionPairs() {
+    return [
       ["all", "mediaAll"],
       ["any", "mediaAny"],
       ["image", "mediaImage"],
       ["video", "mediaVideo"],
       ["audio", "mediaAudio"],
       ["none", "mediaNone"]
-    ]) {
-      const option = media.createEl("option", { text: t(this.plugin.settings, key), attr: { value } });
-      option.selected = (this.filter.media || "all") === value;
+    ];
+  }
+  closeFilterPanels() {
+    this.filterMenuOpen = false;
+    this.activeFilterDimension = null;
+    this.syncFilterPanelState();
+  }
+  toggleFilterDimension(dimension) {
+    const isOpen = this.filterMenuOpen && this.activeFilterDimension === dimension;
+    this.filterMenuOpen = true;
+    this.activeFilterDimension = isOpen ? null : dimension;
+    this.syncFilterPanelState();
+    if (!isOpen) this.revealQuickDimension(dimension);
+  }
+  syncQuickStripScrollFade() {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const atEnd = strip.scrollWidth - strip.clientWidth <= 4 || strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 6;
+    strip.classList.toggle("is-at-end", atEnd);
+  }
+  revealQuickDimension(dimension) {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const candidates = [...strip.querySelectorAll(`[data-dimension="${dimension}"]`)].filter((el) => !el.hidden);
+    const target = candidates.find((el) => el.classList.contains("journal-filter-chip")) || candidates[0];
+    if (!target) return;
+    this.revealQuickStripElement(target);
+  }
+  revealFirstActiveQuickChip() {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const firstChip = strip.querySelector(".journal-filter-chip");
+    if (firstChip) this.revealQuickStripElement(firstChip);
+    else {
+      strip.scrollLeft = 0;
+      this.syncQuickStripScrollFade();
     }
-    media.value = this.filter.media || "all";
-    media.addEventListener("change", () => {
-      this.filter.media = media.value === "all" ? void 0 : media.value;
-      this.updateResults();
-    });
-    const location = field("locationFilter").createEl("select", { attr: { "aria-label": t(this.plugin.settings, "locationFilter"), title: t(this.plugin.settings, "locationFilter") } });
-    location.createEl("option", { text: t(this.plugin.settings, "allLocations"), attr: { value: "" } });
-    for (const item of buildJournalLocationOptions(this.index.getEntries())) {
-      const option = location.createEl("option", {
-        text: item.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, "noLocation") : item.label,
-        attr: { value: item.value }
+  }
+  revealQuickStripElement(target) {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const stripRect = strip.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const relLeft = targetRect.left - stripRect.left + strip.scrollLeft;
+    if (relLeft < strip.scrollLeft + 4) strip.scrollLeft = Math.max(0, relLeft - 8);
+    else if (relLeft + targetRect.width > strip.scrollLeft + stripRect.width - 8) {
+      strip.scrollLeft = relLeft + targetRect.width - stripRect.width + 8;
+    }
+    this.syncQuickStripScrollFade();
+  }
+  syncFilterPanelState(options = {}) {
+    if (!this.filterQuickShell || !this.filterQuickStrip || !this.filterPicker) return;
+    const allowAnimate = options.animate !== false && this.canAnimateFilterPanels();
+    const dimension = this.filterMenuOpen ? this.activeFilterDimension : null;
+    const shellOpen = !this.filterQuickShell.hidden && !this.filterShellClosing;
+    const animateShell = allowAnimate && (shellOpen !== this.filterMenuOpen || this.filterShellClosing);
+    if (this.filterMenuOpen) {
+      this.filterQuickStrip.hidden = false;
+      this.filterQuickStrip.inert = false;
+    } else {
+      this.filterQuickStrip.inert = true;
+      if (!animateShell) this.filterQuickStrip.hidden = true;
+    }
+    this.syncFilterShellPanel(this.filterMenuOpen, animateShell);
+    if (this.filterMenuOpen) {
+      this.syncFilterPickerPanel(dimension, allowAnimate && !animateShell);
+    }
+    const label = t(this.plugin.settings, this.filterMenuOpen ? "closeFilters" : "openFilters");
+    this.filterButton?.classList.toggle("is-active", this.filterMenuOpen);
+    this.filterButton?.setAttribute("aria-expanded", String(this.filterMenuOpen));
+    this.filterButton?.setAttribute("aria-controls", "dayline-filter-quick-strip");
+    this.filterButton?.setAttribute("aria-label", label);
+    if (this.filterButton) this.filterButton.title = label;
+    this.syncQuickStripOpenState(dimension);
+  }
+  canAnimateFilterPanels() {
+    if (typeof window === "undefined" || typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return false;
+    return !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  }
+  clearFilterPickerContent() {
+    const picker = this.filterPicker;
+    picker.hidden = true;
+    picker.dataset.dimension = "";
+    picker.empty();
+    picker.style.height = "";
+    picker.style.overflow = "";
+    picker.style.opacity = "";
+  }
+  syncFilterPickerPanel(dimension, allowAnimate) {
+    const picker = this.filterPicker;
+    if (!dimension) {
+      const wasClosing = Boolean(this.filterPickerClosing);
+      const fromHeight2 = picker.hidden ? 0 : picker.getBoundingClientRect().height;
+      this.filterPickerAnimation?.cancel();
+      this.filterPickerAnimation = null;
+      this.filterPickerClosing = false;
+      if (!allowAnimate || fromHeight2 <= 1 || !picker.dataset.dimension) {
+        this.clearFilterPickerContent();
+        return;
+      }
+      if (picker.contains(document.activeElement)) this.filterButton?.focus({ preventScroll: true });
+      this.filterPickerClosing = true;
+      picker.inert = true;
+      picker.style.overflow = "hidden";
+      const animation2 = picker.animate(
+        [{ height: `${fromHeight2}px`, opacity: wasClosing ? 0.6 : 1 }, { height: "0px", opacity: 0 }],
+        { duration: 130, easing: "cubic-bezier(0.4, 0, 1, 1)" }
+      );
+      this.filterPickerAnimation = animation2;
+      animation2.onfinish = () => {
+        if (this.filterPickerAnimation !== animation2) return;
+        this.filterPickerAnimation = null;
+        this.filterPickerClosing = false;
+        if (!this.activeFilterDimension || !this.filterMenuOpen) this.clearFilterPickerContent();
+        picker.inert = false;
+      };
+      return;
+    }
+    const isNewDimension = picker.dataset.dimension !== dimension || picker.childElementCount === 0 || this.filterPickerClosing;
+    const fromHeight = picker.hidden ? 0 : picker.getBoundingClientRect().height;
+    const wasVisible = !picker.hidden && fromHeight > 1 && !this.filterPickerClosing;
+    this.filterPickerAnimation?.cancel();
+    this.filterPickerAnimation = null;
+    this.filterPickerClosing = false;
+    picker.inert = false;
+    if (isNewDimension) this.renderFilterPicker(dimension);
+    picker.hidden = false;
+    this.syncFilterPickerState();
+    picker.style.height = "";
+    picker.style.overflow = "";
+    picker.style.opacity = "";
+    if (!allowAnimate) return;
+    const toHeight = picker.getBoundingClientRect().height;
+    const delta = toHeight - fromHeight;
+    if (!wasVisible && toHeight < 4) return;
+    const animateHeight = !wasVisible || Math.abs(delta) >= 2;
+    if (wasVisible && !animateHeight && !isNewDimension) return;
+    picker.style.overflow = animateHeight ? "hidden" : "";
+    const keyframes = wasVisible ? animateHeight ? [{ height: `${fromHeight}px`, opacity: isNewDimension ? 0.45 : 1 }, { height: `${toHeight}px`, opacity: 1 }] : [{ opacity: 0.45 }, { opacity: 1 }] : [{ height: "0px", opacity: 0 }, { height: `${toHeight}px`, opacity: 1 }];
+    const duration = wasVisible && !animateHeight ? 130 : 150;
+    const animation = picker.animate(keyframes, { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    this.filterPickerAnimation = animation;
+    const cleanup = () => {
+      if (this.filterPickerAnimation !== animation) return;
+      this.filterPickerAnimation = null;
+      picker.style.height = "";
+      picker.style.overflow = "";
+      picker.style.opacity = "";
+    };
+    animation.onfinish = cleanup;
+    animation.oncancel = () => {
+      if (this.filterPickerAnimation !== animation) return;
+      this.filterPickerAnimation = null;
+      picker.style.height = "";
+      picker.style.overflow = "";
+      picker.style.opacity = "";
+    };
+  }
+  syncFilterShellPanel(open, allowAnimate) {
+    const shell = this.filterQuickShell;
+    const fromHeight = !shell.hidden ? shell.getBoundingClientRect().height : 0;
+    this.filterShellAnimation?.cancel();
+    this.filterShellAnimation = null;
+    this.filterShellClosing = false;
+    const resetShellStyles = () => {
+      shell.style.height = "";
+      shell.style.overflow = "";
+      shell.style.opacity = "";
+    };
+    if (!open) {
+      if (shell.contains(document.activeElement)) this.filterButton?.focus({ preventScroll: true });
+      this.filterPickerAnimation?.cancel();
+      this.filterPickerAnimation = null;
+      this.filterPickerClosing = false;
+      this.filterPicker.inert = false;
+      this.clearFilterPickerContent();
+      if (!allowAnimate || fromHeight <= 1) {
+        shell.hidden = true;
+        shell.inert = false;
+        resetShellStyles();
+        return;
+      }
+      this.filterShellClosing = true;
+      shell.inert = true;
+      shell.style.overflow = "hidden";
+      const animation2 = shell.animate(
+        [{ height: `${fromHeight}px`, opacity: 1 }, { height: "0px", opacity: 0 }],
+        { duration: 130, easing: "cubic-bezier(0.4, 0, 1, 1)" }
+      );
+      this.filterShellAnimation = animation2;
+      animation2.onfinish = () => {
+        if (this.filterShellAnimation !== animation2) return;
+        this.filterShellAnimation = null;
+        this.filterShellClosing = false;
+        if (!this.filterMenuOpen) {
+          shell.hidden = true;
+          shell.inert = false;
+          this.filterQuickStrip.hidden = true;
+          resetShellStyles();
+        }
+      };
+      animation2.oncancel = () => {
+        if (this.filterShellAnimation !== animation2) return;
+        this.filterShellAnimation = null;
+        this.filterShellClosing = false;
+        resetShellStyles();
+      };
+      return;
+    }
+    shell.hidden = false;
+    shell.inert = false;
+    this.filterShellClosing = false;
+    resetShellStyles();
+    if (!allowAnimate) return;
+    const toHeight = shell.getBoundingClientRect().height;
+    if (toHeight - fromHeight < 2) return;
+    shell.style.overflow = "hidden";
+    const keyframes = fromHeight > 2 ? [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }] : [{ height: "0px", opacity: 0 }, { height: `${toHeight}px`, opacity: 1 }];
+    const animation = shell.animate(keyframes, { duration: 170, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    this.filterShellAnimation = animation;
+    const cleanup = () => {
+      if (this.filterShellAnimation !== animation) return;
+      this.filterShellAnimation = null;
+      resetShellStyles();
+    };
+    animation.onfinish = cleanup;
+    animation.oncancel = cleanup;
+  }
+  syncQuickStripOpenState(dimension = this.filterMenuOpen ? this.activeFilterDimension : null) {
+    for (const button of this.filterQuickStrip?.querySelectorAll(".f-quick-dimension") || []) {
+      const isOpen = !button.hidden && button.dataset.dimension === dimension;
+      button.classList.toggle("is-open", isOpen);
+      if (button.dataset.dimension !== "favoriteOnly") button.setAttribute("aria-expanded", String(button.hidden ? false : isOpen));
+    }
+    for (const chip of this.filterQuickStrip?.querySelectorAll(".journal-filter-chip") || []) {
+      const key = chip.dataset.filterKey;
+      const chipDimension = key === "from" || key === "to" ? "dateRange" : key === "moodLabel" ? "moodScore" : key;
+      const isOpen = chipDimension === dimension;
+      chip.classList.toggle("is-open", isOpen);
+      if (chip.dataset.dimension) chip.setAttribute("aria-expanded", String(isOpen));
+    }
+  }
+  renderQuickDimensionButtons(strip) {
+    const settings = this.plugin.settings;
+    const dimensions = [
+      ["dateRange", "dateRangeFilter"],
+      ["sourceId", "source"],
+      ["moodScore", "mood"],
+      ["media", "mediaFilter"],
+      ["location", "locationFilter"],
+      ["tag", "tagFilter"],
+      ["favoriteOnly", "favoritesOnly"]
+    ];
+    for (const [dimension, key] of dimensions) {
+      const button = strip.createEl("button", {
+        cls: "f-quick-chip f-quick-dimension is-muted",
+        attr: { type: "button", "data-dimension": dimension }
       });
-      option.selected = this.filter.location === item.value;
+      button.createSpan({ cls: "f-quick-label", text: t(settings, key) });
+      if (dimension === "favoriteOnly") {
+        button.setAttribute("aria-pressed", "false");
+        button.addEventListener("click", () => {
+          this.flushSearchDraft();
+          if (this.filter.favoriteOnly) delete this.filter.favoriteOnly;
+          else this.filter.favoriteOnly = true;
+          this.updateResults();
+        });
+      } else {
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-controls", "dayline-filter-picker");
+        (0, import_obsidian2.setIcon)(button.createSpan({ cls: "f-chip-chevron", attr: { "aria-hidden": "true" } }), "chevron-down");
+        button.addEventListener("click", () => this.toggleFilterDimension(dimension));
+      }
     }
-    location.value = this.filter.location || "";
-    location.addEventListener("change", () => {
-      this.filter.location = location.value || void 0;
-      this.updateResults();
-    });
-    const tag = field("tagFilter").createEl("select", { attr: { "aria-label": t(this.plugin.settings, "tagFilter"), title: t(this.plugin.settings, "tagFilter") } });
-    tag.createEl("option", { text: t(this.plugin.settings, "allTags"), attr: { value: "" } });
-    for (const item of buildJournalTagOptions(this.index.getEntries())) {
-      const option = tag.createEl("option", { text: item.label, attr: { value: item.value } });
-      option.selected = this.filter.tag === item.value;
+  }
+  pickerSelectOptions(dimension) {
+    const settings = this.plugin.settings;
+    if (dimension === "sourceId") {
+      return [
+        { value: "", label: t(settings, "allSources") },
+        ...this.sourceOptions().map((item) => ({ value: item.id, label: item.label }))
+      ];
     }
-    tag.value = this.filter.tag || "";
-    tag.addEventListener("change", () => {
-      this.filter.tag = tag.value || void 0;
-      this.updateResults();
+    if (dimension === "media") {
+      return this.mediaOptionPairs().map(([value, key]) => ({ value, label: t(settings, key) }));
+    }
+    if (dimension === "location") {
+      const options = this._filterOptions().locations;
+      return [
+        { value: "", label: t(settings, "allLocations") },
+        ...options.map((item) => ({ value: item.value, label: item.value === MISSING_LOCATION_FILTER ? t(settings, "noLocation") : item.label }))
+      ];
+    }
+    return [
+      { value: "", label: t(settings, "allTags") },
+      ...this._filterOptions().tags.map((item) => ({ value: item.value, label: item.label }))
+    ];
+  }
+  renderFilterPicker(dimension) {
+    const host = this.filterPicker;
+    host.empty();
+    host.dataset.dimension = dimension;
+    const settings = this.plugin.settings;
+    const titleKey = dimension === "dateRange" ? "dateRangeFilter" : dimension === "moodScore" ? "mood" : dimension === "sourceId" ? "source" : dimension === "media" ? "mediaFilter" : dimension === "location" ? "locationFilter" : "tagFilter";
+    const head = host.createDiv({ cls: "f-picker-head" });
+    head.createSpan({ cls: "f-picker-title", text: t(settings, titleKey) });
+    const clearItem = head.createEl("button", {
+      cls: "f-text-btn f-clear-dimension-btn",
+      text: t(settings, "clearFilterItem"),
+      attr: { type: "button" }
     });
-    const favorite = menu.createEl("label", { cls: "journal-timeline-favorite-filter" });
-    const checkbox = favorite.createEl("input", { attr: { type: "checkbox" } });
-    checkbox.checked = Boolean(this.filter.favoriteOnly);
-    favorite.createSpan({ text: t(this.plugin.settings, "favoritesOnly") });
-    checkbox.addEventListener("change", () => {
-      this.filter.favoriteOnly = checkbox.checked;
-      this.updateResults();
+    clearItem.addEventListener("click", () => {
+      this.clearFilterDimension(dimension);
+      const nextClear = this.filterPicker.querySelector(".f-clear-dimension-btn");
+      const entry = this.filterQuickStrip?.querySelector(`.f-quick-dimension[data-dimension="${dimension}"]`);
+      (entry || (nextClear && !nextClear.disabled ? nextClear : this.filterButton)).focus({ preventScroll: true });
     });
-    const clear = menu.createEl("button", { cls: "journal-timeline-clear-filters", text: t(this.plugin.settings, "clearFilters"), attr: { type: "button" } });
-    clear.addEventListener("click", () => this.clearFilters());
-    this.filterControls = { query, from, to, sourceId: source, moodScore: mood, media, location, tag, favoriteOnly: checkbox };
-    for (const select of [source, location, tag]) {
+    const body = host.createDiv({ cls: "f-picker-body" });
+    if (dimension === "moodScore") {
+      const row = body.createDiv({ cls: "f-mood-row", attr: { role: "group", "aria-label": t(settings, "mood") } });
+      for (const level of MOOD_LEVELS) {
+        const pill = row.createEl("button", {
+          cls: "f-mood-pill",
+          attr: { type: "button", "aria-pressed": "false", "data-mood-value": String(level.score) }
+        });
+        pill.style.setProperty("--mood-color", level.color);
+        pill.createSpan({ cls: "f-dot", attr: { "aria-hidden": "true" } }).style.backgroundColor = level.color;
+        pill.createSpan({ text: moodLabel(settings, level.score) });
+        pill.addEventListener("click", () => {
+          this.flushSearchDraft();
+          this.filter.moodScore = this.filter.moodScore === level.score ? void 0 : level.score;
+          this.syncFilterControls();
+          this.updateResults();
+        });
+      }
+    } else if (dimension === "dateRange") {
+      const pair = body.createDiv({ cls: "f-date-pair f-picker-date-pair" });
+      const pickerFrom = pair.createEl("input", { attr: { type: "date", "aria-label": t(settings, "fromDate"), title: t(settings, "fromDate"), "data-picker-from": "true" } });
+      pickerFrom.value = this.filter.from ?? "";
+      pickerFrom.addEventListener("change", () => {
+        this.flushSearchDraft();
+        this.filter.from = pickerFrom.value || void 0;
+        this.syncFilterControls();
+        this.updateResults();
+      });
+      pair.createSpan({ cls: "f-date-sep", text: "\u2013", attr: { "aria-hidden": "true" } });
+      const pickerTo = pair.createEl("input", { attr: { type: "date", "aria-label": t(settings, "toDate"), title: t(settings, "toDate"), "data-picker-to": "true" } });
+      pickerTo.value = this.filter.to ?? "";
+      pickerTo.addEventListener("change", () => {
+        this.flushSearchDraft();
+        this.filter.to = pickerTo.value || void 0;
+        this.syncFilterControls();
+        this.updateResults();
+      });
+    } else {
+      const select = body.createEl("select", {
+        cls: "f-picker-select",
+        attr: { "data-picker-select": dimension, "aria-label": t(settings, titleKey), title: t(settings, titleKey) }
+      });
+      for (const item of this.pickerSelectOptions(dimension)) {
+        select.createEl("option", { text: item.label, attr: { value: item.value } });
+      }
+      select.value = dimension === "media" ? this.filter.media || "all" : this.filter[dimension] || "";
+      select.addEventListener("change", () => {
+        this.flushSearchDraft();
+        const value = select.value;
+        if (dimension === "media") this.filter.media = value === "all" ? void 0 : value;
+        else this.filter[dimension] = value || void 0;
+        this.syncFilterControls();
+        this.updateResults();
+      });
       select.addEventListener("blur", () => this.updateFilterOptions());
     }
-    this.renderFilterSummary(filters);
-    return query;
+    const foot = host.createDiv({ cls: "f-picker-foot" });
+    foot.createSpan({ cls: "f-picker-summary-text" });
   }
-  syncFilterControls() {
+  syncFilterPickerState() {
+    const host = this.filterPicker;
+    if (!host || host.hidden) return;
+    const dimension = host.dataset.dimension;
+    host.querySelector(".f-picker-summary-text")?.setText(this.filterSummaryText());
+    const clearBtn = host.querySelector(".f-clear-dimension-btn");
+    if (clearBtn) clearBtn.disabled = !this.dimensionIsActive(dimension);
+    if (dimension === "moodScore") {
+      for (const pill of host.querySelectorAll(".f-mood-pill")) {
+        const selected = this.filter.moodScore === Number(pill.dataset.moodValue);
+        pill.classList.toggle("is-selected", selected);
+        pill.setAttribute("aria-pressed", String(selected));
+      }
+    } else if (dimension === "dateRange") {
+      const from = host.querySelector("[data-picker-from]");
+      const to = host.querySelector("[data-picker-to]");
+      if (from && from !== document.activeElement) from.value = this.filter.from ?? "";
+      if (to && to !== document.activeElement) to.value = this.filter.to ?? "";
+    } else {
+      const select = host.querySelector("[data-picker-select]");
+      if (select) {
+        if (select !== document.activeElement) {
+          const nextOptions = this.pickerSelectOptions(dimension);
+          if (!optionsMatch(select, nextOptions)) {
+            select.empty();
+            for (const item of nextOptions) select.createEl("option", { text: item.label, attr: { value: item.value } });
+          }
+          const current = dimension === "media" ? this.filter.media || "all" : this.filter[dimension] || "";
+          select.value = current;
+        }
+        select.classList.toggle("is-set", this.dimensionIsActive(dimension));
+      }
+    }
+  }
+  dimensionIsActive(dimension) {
+    if (dimension === "dateRange") return Boolean(this.filter.from || this.filter.to);
+    if (dimension === "moodScore") return this.filter.moodScore !== void 0 || Boolean(this.filter.moodLabel);
+    if (dimension === "media") return Boolean(this.filter.media && this.filter.media !== "all");
+    if (dimension === "favoriteOnly") return Boolean(this.filter.favoriteOnly);
+    return Boolean(this.filter[dimension]);
+  }
+  clearFilterDimension(dimension) {
+    this.flushSearchDraft();
+    if (dimension === "dateRange") {
+      delete this.filter.from;
+      delete this.filter.to;
+    } else if (dimension === "media") {
+      delete this.filter.media;
+    } else if (dimension === "moodScore") {
+      delete this.filter.moodScore;
+      delete this.filter.moodLabel;
+    } else {
+      delete this.filter[dimension];
+    }
+    this.syncFilterControls();
+    this.updateResults();
+  }
+  removeFilterKey(key) {
+    if (key !== "query") {
+      this.flushSearchDraft();
+    } else {
+      this.cancelSearchUpdate();
+      this.filterSearchComposing = false;
+    }
+    delete this.filter[key];
+    this.syncFilterControls({ forceQuery: key === "query" });
+    this.syncSearchClearVisibility?.();
+    this.updateResults();
+  }
+  activeFilterItems() {
+    const active = [];
+    const settings = this.plugin.settings;
+    if (this.filter.query?.trim()) active.push({ key: "query", label: this.filter.query.trim(), title: this.filter.query.trim() });
+    if (this.filter.from) active.push({ key: "from", label: this.filter.from.slice(5), title: `${t(settings, "fromDate")}: ${this.filter.from}` });
+    if (this.filter.to) active.push({ key: "to", label: this.filter.to.slice(5), title: `${t(settings, "toDate")}: ${this.filter.to}` });
+    if (this.filter.sourceId) {
+      const source = this.sourceOptions().find((item) => item.id === this.filter.sourceId);
+      const label = source?.label || this.filter.sourceId;
+      active.push({ key: "sourceId", label, title: `${t(settings, "source")}: ${label}` });
+    }
+    if (this.filter.moodScore !== void 0) {
+      active.push({ key: "moodScore", label: moodLabel(settings, this.filter.moodScore), title: moodLabel(settings, this.filter.moodScore), moodScore: this.filter.moodScore });
+    }
+    if (this.filter.moodLabel) active.push({ key: "moodLabel", label: feelingLabel(settings, this.filter.moodLabel), title: feelingLabel(settings, this.filter.moodLabel) });
+    if (this.filter.media && this.filter.media !== "all") {
+      const label = this.mediaFilterLabel(this.filter.media);
+      active.push({ key: "media", label, title: `${t(settings, "mediaFilter")}: ${label}` });
+    }
+    if (this.filter.location) {
+      const option = buildJournalLocationOptions(this.index.getEntries()).find((item) => item.value === this.filter.location);
+      const name = option?.value === MISSING_LOCATION_FILTER ? t(settings, "noLocation") : option?.label || this.filter.location;
+      active.push({ key: "location", label: name, title: `${t(settings, "locationFilter")}: ${name}` });
+    }
+    if (this.filter.tag) active.push({ key: "tag", label: `#${this.filter.tag}`, title: `${t(settings, "tagFilter")}: #${this.filter.tag}` });
+    if (this.filter.favoriteOnly) active.push({ key: "favoriteOnly", label: t(settings, "favorite"), title: t(settings, "favorite") });
+    return active;
+  }
+  filterSummaryText() {
+    const activeCount = this.activeFilterItems().length;
+    const hitCount = this.index.filter(this.filter).length;
+    const settings = this.plugin.settings;
+    const entriesText = t(settings, "calendarEntryCount", { count: hitCount });
+    if (activeCount === 0) return entriesText;
+    return `${t(settings, "selectedFiltersCount", { count: activeCount })} \xB7 ${entriesText}`;
+  }
+  syncFilterControls(options = {}) {
     for (const [key, control] of Object.entries(this.filterControls || {})) {
-      if (key === "favoriteOnly") control.checked = Boolean(this.filter[key]);
-      else control.value = this.filter[key] ?? (key === "media" ? "all" : "");
+      if (key === "query") {
+        const draftActive = !options.forceQuery && (this.searchDebounceTimer !== null || this.filterSearchComposing || control === document.activeElement);
+        if (!draftActive) {
+          control.value = this.filter[key] ?? "";
+          this.syncSearchClearVisibility?.();
+        }
+        continue;
+      }
+      control.value = this.filter[key] ?? "";
     }
   }
   updateFilterOptions() {
-    const options = this._filterOptions();
-    const sources = options.sources;
-    const locations = options.locations;
-    const tags = options.tags;
-    for (const [key, list] of [["sourceId", sources], ["location", locations], ["tag", tags]]) {
-      const select = this.filterControls?.[key];
-      if (!select || select === document.activeElement) continue;
-      const current = this.filter[key] || "";
-      const nextOptions = [{ value: "", label: select.options[0].textContent }, ...list];
-      if (current && !nextOptions.some((item) => item.value === current)) nextOptions.push({ value: current, label: current });
-      if (optionsMatch(select, nextOptions)) continue;
-      select.empty();
-      for (const item of nextOptions) select.createEl("option", { text: item.label, attr: { value: item.value } });
-      select.value = current;
-    }
+    this.syncFilterPickerState();
   }
   /**
    * Both option lists walk the whole index and normalize every tag and location,
@@ -31547,47 +32055,132 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
   }
   clearFilters() {
     this.cancelSearchUpdate();
+    this.filterSearchComposing = false;
     this.filter = {};
-    this.syncFilterControls();
+    this.activeFilterDimension = null;
+    this.syncFilterControls({ forceQuery: true });
+    this.syncSearchClearVisibility?.();
+    this.syncFilterPanelState();
     this.updateResults();
     this.filterButton?.focus();
   }
+  chipDimensionForKey(key) {
+    if (key === "from" || key === "to") return "dateRange";
+    if (key === "moodLabel") return "moodScore";
+    if (key === "query") return null;
+    return key;
+  }
   renderFilterSummary(root) {
-    const active = [];
-    if (this.filter.query?.trim()) active.push({ key: "query", label: `${t(this.plugin.settings, "searchJournal")}: ${this.filter.query.trim()}` });
-    if (this.filter.from) active.push({ key: "from", label: `${t(this.plugin.settings, "fromDate")}: ${this.filter.from}` });
-    if (this.filter.to) active.push({ key: "to", label: `${t(this.plugin.settings, "toDate")}: ${this.filter.to}` });
-    if (this.filter.sourceId) {
-      const source = this.sourceOptions().find((item) => item.id === this.filter.sourceId);
-      active.push({ key: "sourceId", label: `${t(this.plugin.settings, "source")}: ${source?.label || this.filter.sourceId}` });
+    if (!root) return;
+    const active = this.activeFilterItems().filter((item) => item.key !== "favoriteOnly");
+    const activeCount = this.activeFilterItems().length;
+    const hiddenFilterCount = this.activeFilterItems().filter((item) => item.key !== "query").length;
+    this.filterButton?.classList.toggle("has-filters", hiddenFilterCount > 0);
+    if (this.filterButton) {
+      if (hiddenFilterCount > 0) this.filterButton.dataset.count = String(hiddenFilterCount);
+      else delete this.filterButton.dataset.count;
     }
-    if (this.filter.moodScore !== void 0) active.push({ key: "moodScore", label: moodLabel(this.plugin.settings, this.filter.moodScore) });
-    if (this.filter.moodLabel) active.push({ key: "moodLabel", label: feelingLabel(this.plugin.settings, this.filter.moodLabel) });
-    if (this.filter.media) active.push({ key: "media", label: `${t(this.plugin.settings, "mediaFilter")}: ${this.mediaFilterLabel(this.filter.media)}` });
-    if (this.filter.location) {
-      const option = buildJournalLocationOptions(this.index.getEntries()).find((item) => item.value === this.filter.location);
-      active.push({ key: "location", label: `${t(this.plugin.settings, "locationFilter")}: ${option?.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, "noLocation") : option?.label || this.filter.location}` });
+    const strip = this.filterQuickStrip || root.querySelector(".f-quick-strip");
+    if (strip) {
+      const firstDimension = strip.querySelector(".f-quick-dimension");
+      const byKey = /* @__PURE__ */ new Map();
+      for (const chip of strip.querySelectorAll(".journal-filter-chip")) {
+        byKey.set(chip.dataset.filterKey || "", chip);
+      }
+      const keep = new Set(active.map((item) => item.key));
+      for (const [key, chip] of byKey) {
+        if (!keep.has(key)) chip.remove();
+      }
+      let anchor = strip.firstChild;
+      for (const item of active) {
+        const dimension = this.chipDimensionForKey(item.key);
+        let chip = byKey.get(item.key);
+        if (!chip) {
+          chip = document.createElement("div");
+          chip.className = "f-quick-chip journal-filter-chip is-on";
+          chip.dataset.filterKey = item.key;
+          chip.tabIndex = 0;
+          chip.setAttribute("role", "button");
+          if (item.moodScore !== void 0) {
+            chip.createSpan({ cls: "f-dot f-chip-mood-dot", attr: { "aria-hidden": "true" } }).style.backgroundColor = getMoodColor(item.moodScore);
+          }
+          chip.createSpan({ cls: "f-chip-text" });
+          if (dimension && dimension !== "favoriteOnly") {
+            (0, import_obsidian2.setIcon)(chip.createSpan({ cls: "f-chip-chevron", attr: { "aria-hidden": "true" } }), "chevron-down");
+          }
+          const remove = chip.createSpan({
+            cls: "journal-filter-chip-remove f-chip-x",
+            attr: { role: "button", tabindex: "0", "aria-hidden": "false" }
+          });
+          (0, import_obsidian2.setIcon)(remove, "x");
+          const handleRemove = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const position2 = [...strip.querySelectorAll(".journal-filter-chip")].indexOf(chip);
+            this.removeFilterKey(item.key);
+            const chips = strip.querySelectorAll(".journal-filter-chip");
+            const fallbackEntry = this.filterMenuOpen ? strip.querySelector(".f-quick-dimension:not([hidden])") : null;
+            ((this.filterMenuOpen ? chips[Math.min(position2, chips.length - 1)] : null) || fallbackEntry || this.filterButton)?.focus({ preventScroll: true });
+          };
+          remove.addEventListener("click", handleRemove);
+          remove.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") handleRemove(event);
+          });
+          chip.addEventListener("click", (event) => {
+            if (event.target !== chip && event.target?.closest(".f-chip-x")) return;
+            if (!dimension) {
+              this.filterControls.query.focus({ preventScroll: true });
+              return;
+            }
+            this.toggleFilterDimension(dimension);
+          });
+          chip.addEventListener("keydown", (event) => {
+            if (event.target !== chip) return;
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              if (dimension) this.toggleFilterDimension(dimension);
+              else this.filterControls.query.focus({ preventScroll: true });
+            } else if (event.key === "Backspace" || event.key === "Delete") {
+              event.preventDefault();
+              handleRemove(event);
+            }
+          });
+        }
+        chip.dataset.dimension = dimension || "";
+        const labelNode = chip.querySelector(".f-chip-text");
+        if (labelNode) labelNode.textContent = item.label;
+        const openLabel = dimension ? `${t(this.plugin.settings, "filters")}: ${item.title}` : item.title;
+        chip.title = item.title;
+        chip.setAttribute("aria-label", openLabel);
+        chip.setAttribute("aria-expanded", dimension ? String(this.filterMenuOpen && this.activeFilterDimension === dimension) : "false");
+        const removeLabel = `${t(this.plugin.settings, "clearFilters")}: ${item.title}`;
+        chip.querySelector(".f-chip-x")?.setAttribute("aria-label", removeLabel);
+        if (chip !== anchor) strip.insertBefore(chip, anchor);
+        anchor = chip.nextSibling;
+      }
+      for (const button of strip.querySelectorAll(".f-quick-dimension")) {
+        const dimension = button.dataset.dimension;
+        const isOn = this.dimensionIsActive(dimension);
+        button.hidden = dimension !== "favoriteOnly" && isOn;
+        if (dimension === "favoriteOnly") {
+          button.classList.toggle("is-on", isOn);
+          button.classList.toggle("is-muted", !isOn);
+          button.setAttribute("aria-pressed", String(Boolean(this.filter.favoriteOnly)));
+        } else {
+          button.classList.add("is-muted");
+          button.classList.remove("is-on");
+        }
+      }
+      this.syncQuickStripOpenState();
+      this.syncQuickStripScrollFade();
+      if (this.filterMenuOpen && this.activeFilterDimension) {
+        this.revealQuickDimension(this.activeFilterDimension);
+      } else if (active.length === 0 && strip.scrollLeft !== 0) {
+        strip.scrollLeft = 0;
+        this.syncQuickStripScrollFade();
+      }
     }
-    if (this.filter.tag) active.push({ key: "tag", label: `${t(this.plugin.settings, "tagFilter")}: #${this.filter.tag}` });
-    if (this.filter.favoriteOnly) active.push({ key: "favoriteOnly", label: t(this.plugin.settings, "favorite") });
-    this.filterButton?.classList.toggle("is-active", active.length > 0);
-    if (this.filterButton) this.filterButton.dataset.count = String(active.length);
-    if (active.length === 0) return;
-    const summary = root.createDiv({ cls: "journal-timeline-filter-summary" });
-    for (const item of active) {
-      const chip = summary.createEl("button", { cls: "journal-filter-chip", attr: { type: "button", "aria-label": `${t(this.plugin.settings, "clearFilters")}: ${item.label}` } });
-      chip.dataset.filterKey = item.key;
-      chip.createSpan({ text: item.label });
-      (0, import_obsidian2.setIcon)(chip.createSpan({ cls: "journal-filter-chip-remove", attr: { "aria-hidden": "true" } }), "x");
-      chip.addEventListener("click", () => {
-        const position2 = active.indexOf(item);
-        delete this.filter[item.key];
-        this.syncFilterControls();
-        this.updateResults();
-        const chips = this.contentEl.querySelectorAll(".journal-filter-chip");
-        (chips[Math.min(position2, chips.length - 1)] || this.filterButton)?.focus();
-      });
-    }
+    this.syncFilterPickerState();
   }
   sourceOptions() {
     const byId = /* @__PURE__ */ new Map();
@@ -31619,13 +32212,8 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.renderMode(entries);
     const area = root.querySelector(".journal-timeline-filter-area");
     if (area) {
-      const oldSummary = area.querySelector(".journal-timeline-filter-summary");
-      const focusedKey = oldSummary?.contains(document.activeElement) ? document.activeElement.closest(".journal-filter-chip")?.dataset.filterKey : null;
-      oldSummary?.remove();
+      this.syncFilterPanelState();
       this.renderFilterSummary(area);
-      if (focusedKey) {
-        [...area.querySelectorAll(".journal-filter-chip")].find((chip) => chip.dataset.filterKey === focusedKey)?.focus();
-      }
     }
   }
   renderList(list, entries = this.index.filter(this.filter)) {

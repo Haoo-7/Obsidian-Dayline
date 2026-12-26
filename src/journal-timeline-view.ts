@@ -121,6 +121,16 @@ export class JournalTimelineView extends ItemView {
   declare gallery: JournalGalleryView | null;
   declare viewMode: 'list' | 'gallery';
   declare filter: JournalFilter;
+  declare activeFilterDimension: string | null;
+  declare filterQuickShell: HTMLElement;
+  declare filterShellAnimation: Animation | null;
+  declare filterPickerAnimation: Animation | null;
+  declare filterSearchComposing: boolean;
+  declare syncSearchClearVisibility: (() => void) | null;
+  declare filterShellClosing: boolean;
+  declare filterPickerClosing: boolean;
+  declare filterQuickStrip: HTMLElement;
+  declare filterPicker: HTMLElement;
   declare mediaRevision: number;
   declare thumbnailObserver: IntersectionObserver | null;
   declare thumbnailLoaders: Map<HTMLElement, () => void>;
@@ -135,6 +145,11 @@ export class JournalTimelineView extends ItemView {
     this.viewMode = 'list';
     this.filter = this._getMobileTimelineFilter();
     this.filterMenuOpen = false;
+    this.activeFilterDimension = null;
+    this.filterShellAnimation = null;
+    this.filterPickerAnimation = null;
+    this.filterShellClosing = false;
+    this.filterPickerClosing = false;
     this.renderToken = 0;
     this.closed = false;
     this.journalIndexError = null;
@@ -198,8 +213,10 @@ export class JournalTimelineView extends ItemView {
 
   setDateFilter(date) {
     this.viewMode = 'list';
+    this.activeFilterDimension = null;
+    this.filterMenuOpen = false;
     this.filter = { from: date, to: date };
-    this.syncFilterControls();
+    this.syncFilterControls({ forceQuery: true });
     this._persistMobileTimelineFilter();
     this.render();
   }
@@ -207,8 +224,10 @@ export class JournalTimelineView extends ItemView {
   setInsightsFilter(filter: JournalFilter) {
     this.cancelSearchUpdate();
     this.viewMode = 'list';
+    this.activeFilterDimension = null;
+    this.filterMenuOpen = false;
     this.filter = { ...filter };
-    this.syncFilterControls();
+    this.syncFilterControls({ forceQuery: true });
     this._persistMobileTimelineFilter();
     this.updateResults();
   }
@@ -274,6 +293,10 @@ export class JournalTimelineView extends ItemView {
     if (this.mediaRefreshTimer) window.clearTimeout(this.mediaRefreshTimer);
     this.mediaRefreshTimer = null;
     this.cancelSearchUpdate();
+    this.filterShellAnimation?.cancel();
+    this.filterShellAnimation = null;
+    this.filterPickerAnimation?.cancel();
+    this.filterPickerAnimation = null;
     if (this.renderScheduleTimer) window.clearTimeout(this.renderScheduleTimer);
     this.renderScheduleTimer = null;
     this.renderScheduled = false;
@@ -518,8 +541,9 @@ export class JournalTimelineView extends ItemView {
     this.cancelSearchUpdate();
     this.searchDebounceTimer = window.setTimeout(() => {
       this.searchDebounceTimer = null;
-      if (this.closed) return;
+      if (this.closed || this.filterSearchComposing) return;
       this.filter.query = this.filterControls?.query?.value || undefined;
+      this.syncSearchClearVisibility?.();
       this.updateResults();
     }, SEARCH_DEBOUNCE_MS);
   }
@@ -529,15 +553,70 @@ export class JournalTimelineView extends ItemView {
     this.searchDebounceTimer = null;
   }
 
+  /** Apply any pending debounced search text immediately before other filter controls run. */
+  flushSearchDraft() {
+    const query = this.filterControls?.query;
+    if (!query) return;
+    if (this.searchDebounceTimer !== null || query.value !== (this.filter.query || '')) {
+      this.cancelSearchUpdate();
+      this.filter.query = query.value || undefined;
+      this.syncSearchClearVisibility?.();
+    }
+  }
+
   renderFilters(root: HTMLElement): HTMLInputElement {
+    this.filterShellAnimation?.cancel();
+    this.filterShellAnimation = null;
+    this.filterPickerAnimation?.cancel();
+    this.filterPickerAnimation = null;
     const filters = root.createDiv({ cls: 'journal-timeline-filter-area' });
     const row = filters.createDiv({ cls: 'journal-timeline-filter-row' });
-    const query = row.createEl('input', {
+    const searchWrap = row.createDiv({ cls: 'f-search-wrap' });
+    setIcon(searchWrap.createSpan({ cls: 'f-search-icon', attr: { 'aria-hidden': 'true' } }), 'search');
+    const query = searchWrap.createEl('input', {
       attr: { type: 'search', placeholder: t(this.plugin.settings, 'searchJournal'), 'aria-label': t(this.plugin.settings, 'searchJournal') },
     });
     query.value = this.filter.query ?? '';
-    query.addEventListener('input', () => {
+    const clearSearch = searchWrap.createEl('button', {
+      cls: 'f-search-clear',
+      attr: { type: 'button', 'aria-label': t(this.plugin.settings, 'clearSearch'), title: t(this.plugin.settings, 'clearSearch') },
+    });
+    setIcon(clearSearch, 'x');
+    const syncSearchClearVisibility = () => {
+      const hasQuery = Boolean(query.value);
+      searchWrap.classList.toggle('has-query', hasQuery);
+      clearSearch.hidden = !hasQuery;
+    };
+    this.syncSearchClearVisibility = syncSearchClearVisibility;
+    syncSearchClearVisibility();
+    clearSearch.addEventListener('click', () => {
+      this.cancelSearchUpdate();
+      this.filterSearchComposing = false;
+      query.value = '';
+      this.filter.query = undefined;
+      syncSearchClearVisibility();
+      this.updateResults();
+      query.focus({ preventScroll: true });
+    });
+    query.addEventListener('compositionstart', () => {
+      this.filterSearchComposing = true;
+    });
+    query.addEventListener('compositionend', () => {
+      this.filterSearchComposing = false;
+      syncSearchClearVisibility();
       this.scheduleSearchUpdate();
+    });
+    query.addEventListener('input', (event) => {
+      syncSearchClearVisibility();
+      if (this.filterSearchComposing || event.isComposing) return;
+      this.scheduleSearchUpdate();
+    });
+    query.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || (!this.filterMenuOpen && !this.activeFilterDimension)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeFilterPanels();
+      this.filterButton.focus();
     });
     const filterButton = row.createEl('button', {
       attr: {
@@ -551,119 +630,610 @@ export class JournalTimelineView extends ItemView {
     this.filterButton = filterButton;
     filterButton.addEventListener('click', () => {
       this.filterMenuOpen = !this.filterMenuOpen;
-      menu.hidden = !this.filterMenuOpen;
-      filterButton.setAttribute('aria-expanded', String(this.filterMenuOpen));
-      const label = t(this.plugin.settings, this.filterMenuOpen ? 'closeFilters' : 'openFilters');
-      filterButton.setAttribute('aria-label', label);
-      filterButton.title = label;
-      if (!this.filterMenuOpen && menu.contains(document.activeElement)) filterButton.focus();
+      if (!this.filterMenuOpen) this.activeFilterDimension = null;
+      this.syncFilterPanelState();
+      if (this.filterMenuOpen) this.revealFirstActiveQuickChip();
+      if (!this.filterMenuOpen && (quickStrip.contains(document.activeElement) || picker.contains(document.activeElement))) {
+        filterButton.focus();
+      }
     });
 
-    const menu = filters.createDiv({ cls: 'journal-timeline-filter-menu' });
-    menu.hidden = !this.filterMenuOpen;
-    menu.addEventListener('keydown', (event) => {
+    const shell = filters.createDiv({ cls: 'f-quick-shell' });
+    shell.hidden = !this.filterMenuOpen;
+    this.filterQuickShell = shell;
+
+    const quickStrip = shell.createDiv({
+      cls: 'f-quick-strip',
+      attr: { role: 'toolbar', 'aria-label': t(this.plugin.settings, 'filters'), id: 'dayline-filter-quick-strip' },
+    });
+    this.filterQuickStrip = quickStrip;
+    this.renderQuickDimensionButtons(quickStrip);
+    this.syncQuickStripScrollFade();
+    quickStrip.addEventListener('scroll', () => this.syncQuickStripScrollFade(), { passive: true });
+    quickStrip.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      if (this.filterMenuOpen) filterButton.click();
+      this.closeFilterPanels();
       filterButton.focus();
     });
-    const field = (key) => {
-      const label = menu.createEl('label', { cls: 'journal-timeline-filter-field' });
-      label.createSpan({ text: t(this.plugin.settings, key) });
-      return label;
-    };
-    const from = field('fromDate').createEl('input', { attr: { type: 'date', 'aria-label': t(this.plugin.settings, 'fromDate'), title: t(this.plugin.settings, 'fromDate') } });
-    from.value = this.filter.from ?? '';
-    from.addEventListener('change', () => { this.filter.from = from.value || undefined; this.updateResults(); });
-    const to = field('toDate').createEl('input', { attr: { type: 'date', 'aria-label': t(this.plugin.settings, 'toDate'), title: t(this.plugin.settings, 'toDate') } });
-    to.value = this.filter.to ?? '';
-    to.addEventListener('change', () => { this.filter.to = to.value || undefined; this.updateResults(); });
-    const source = field('source').createEl('select', { attr: { 'aria-label': t(this.plugin.settings, 'source'), title: t(this.plugin.settings, 'source') } });
-    source.createEl('option', { text: t(this.plugin.settings, 'allSources'), attr: { value: '' } });
-    for (const item of this.sourceOptions()) {
-      const option = source.createEl('option', { text: item.label, attr: { value: item.id } });
-      option.selected = this.filter.sourceId === item.id;
-    }
-    source.value = this.filter.sourceId ?? '';
-    source.addEventListener('change', () => { this.filter.sourceId = source.value || undefined; this.updateResults(); });
-    const mood = field('mood').createEl('select', { attr: { 'aria-label': t(this.plugin.settings, 'allMoods'), title: t(this.plugin.settings, 'allMoods') } });
-    mood.createEl('option', { text: t(this.plugin.settings, 'allMoods'), attr: { value: '' } });
-    for (const level of MOOD_LEVELS) {
-      const option = mood.createEl('option', { text: moodLabel(this.plugin.settings, level.score), attr: { value: String(level.score) } });
-      option.style.color = level.color;
-    }
-    mood.value = this.filter.moodScore === undefined ? '' : String(this.filter.moodScore);
-    mood.addEventListener('change', () => { this.filter.moodScore = mood.value === '' ? undefined : Number(mood.value); this.updateResults(); });
-    const media = field('mediaFilter').createEl('select', { attr: { 'aria-label': t(this.plugin.settings, 'mediaFilter'), title: t(this.plugin.settings, 'mediaFilter') } });
-    for (const [value, key] of [
-      ['all', 'mediaAll'], ['any', 'mediaAny'], ['image', 'mediaImage'],
-      ['video', 'mediaVideo'], ['audio', 'mediaAudio'], ['none', 'mediaNone'],
-    ]) {
-      const option = media.createEl('option', { text: t(this.plugin.settings, key), attr: { value } });
-      option.selected = (this.filter.media || 'all') === value;
-    }
-    media.value = this.filter.media || 'all';
-    media.addEventListener('change', () => { this.filter.media = media.value === 'all' ? undefined : media.value; this.updateResults(); });
-    const location = field('locationFilter').createEl('select', { attr: { 'aria-label': t(this.plugin.settings, 'locationFilter'), title: t(this.plugin.settings, 'locationFilter') } });
-    location.createEl('option', { text: t(this.plugin.settings, 'allLocations'), attr: { value: '' } });
-    for (const item of buildJournalLocationOptions(this.index.getEntries())) {
-      const option = location.createEl('option', {
-        text: item.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, 'noLocation') : item.label,
-        attr: { value: item.value },
-      });
-      option.selected = this.filter.location === item.value;
-    }
-    location.value = this.filter.location || '';
-    location.addEventListener('change', () => { this.filter.location = location.value || undefined; this.updateResults(); });
-    const tag = field('tagFilter').createEl('select', { attr: { 'aria-label': t(this.plugin.settings, 'tagFilter'), title: t(this.plugin.settings, 'tagFilter') } });
-    tag.createEl('option', { text: t(this.plugin.settings, 'allTags'), attr: { value: '' } });
-    for (const item of buildJournalTagOptions(this.index.getEntries())) {
-      const option = tag.createEl('option', { text: item.label, attr: { value: item.value } });
-      option.selected = this.filter.tag === item.value;
-    }
-    tag.value = this.filter.tag || '';
-    tag.addEventListener('change', () => { this.filter.tag = tag.value || undefined; this.updateResults(); });
-    const favorite = menu.createEl('label', { cls: 'journal-timeline-favorite-filter' });
-    const checkbox = favorite.createEl('input', { attr: { type: 'checkbox' } });
-    checkbox.checked = Boolean(this.filter.favoriteOnly);
-    favorite.createSpan({ text: t(this.plugin.settings, 'favoritesOnly') });
-    checkbox.addEventListener('change', () => { this.filter.favoriteOnly = checkbox.checked; this.updateResults(); });
-    const clear = menu.createEl('button', { cls: 'journal-timeline-clear-filters', text: t(this.plugin.settings, 'clearFilters'), attr: { type: 'button' } });
-    clear.addEventListener('click', () => this.clearFilters());
-    this.filterControls = { query, from, to, sourceId: source, moodScore: mood, media, location, tag, favoriteOnly: checkbox };
-    for (const select of [source, location, tag]) {
-      select.addEventListener('blur', () => this.updateFilterOptions());
-    }
+
+    const picker = shell.createDiv({ cls: 'f-picker', id: 'dayline-filter-picker' });
+    picker.hidden = !(this.filterMenuOpen && this.activeFilterDimension);
+    this.filterPicker = picker;
+    picker.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const dimension = this.activeFilterDimension;
+      this.activeFilterDimension = null;
+      this.syncFilterPanelState();
+      const trigger = dimension
+        ? quickStrip.querySelector<HTMLElement>(`.f-quick-dimension[data-dimension="${dimension}"]`)
+        : null;
+      const target = trigger && !trigger.hidden
+        ? trigger
+        : quickStrip.querySelector<HTMLElement>('.journal-filter-chip.is-open') || filterButton;
+      target.focus();
+    });
+
+    this.filterControls = { query };
+    this.syncFilterControls();
+    this.syncFilterPanelState();
     this.renderFilterSummary(filters);
     return query;
   }
 
-  syncFilterControls() {
+  mediaOptionPairs() {
+    return [
+      ['all', 'mediaAll'], ['any', 'mediaAny'], ['image', 'mediaImage'],
+      ['video', 'mediaVideo'], ['audio', 'mediaAudio'], ['none', 'mediaNone'],
+    ];
+  }
+
+  closeFilterPanels() {
+    this.filterMenuOpen = false;
+    this.activeFilterDimension = null;
+    this.syncFilterPanelState();
+  }
+
+  toggleFilterDimension(dimension: string) {
+    const isOpen = this.filterMenuOpen && this.activeFilterDimension === dimension;
+    this.filterMenuOpen = true;
+    this.activeFilterDimension = isOpen ? null : dimension;
+    this.syncFilterPanelState();
+    if (!isOpen) this.revealQuickDimension(dimension);
+  }
+
+  syncQuickStripScrollFade() {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const atEnd = strip.scrollWidth - strip.clientWidth <= 4 || strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 6;
+    strip.classList.toggle('is-at-end', atEnd);
+  }
+
+  revealQuickDimension(dimension: string) {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const candidates = [...strip.querySelectorAll<HTMLElement>(`[data-dimension="${dimension}"]`)]
+      .filter(el => !el.hidden);
+    const target = candidates.find(el => el.classList.contains('journal-filter-chip')) || candidates[0];
+    if (!target) return;
+    this.revealQuickStripElement(target);
+  }
+
+  revealFirstActiveQuickChip() {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const firstChip = strip.querySelector<HTMLElement>('.journal-filter-chip');
+    if (firstChip) this.revealQuickStripElement(firstChip);
+    else {
+      strip.scrollLeft = 0;
+      this.syncQuickStripScrollFade();
+    }
+  }
+
+  revealQuickStripElement(target: HTMLElement) {
+    const strip = this.filterQuickStrip;
+    if (!strip) return;
+    const stripRect = strip.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const relLeft = targetRect.left - stripRect.left + strip.scrollLeft;
+    if (relLeft < strip.scrollLeft + 4) strip.scrollLeft = Math.max(0, relLeft - 8);
+    else if (relLeft + targetRect.width > strip.scrollLeft + stripRect.width - 8) {
+      strip.scrollLeft = relLeft + targetRect.width - stripRect.width + 8;
+    }
+    this.syncQuickStripScrollFade();
+  }
+
+  syncFilterPanelState(options: { animate?: boolean } = {}) {
+    if (!this.filterQuickShell || !this.filterQuickStrip || !this.filterPicker) return;
+    const allowAnimate = options.animate !== false && this.canAnimateFilterPanels();
+    const dimension = this.filterMenuOpen ? this.activeFilterDimension : null;
+    const shellOpen = !this.filterQuickShell.hidden && !this.filterShellClosing;
+    const animateShell = allowAnimate && (shellOpen !== this.filterMenuOpen || this.filterShellClosing);
+
+    if (this.filterMenuOpen) {
+      this.filterQuickStrip.hidden = false;
+      this.filterQuickStrip.inert = false;
+    } else {
+      this.filterQuickStrip.inert = true;
+      if (!animateShell) this.filterQuickStrip.hidden = true;
+    }
+
+    this.syncFilterShellPanel(this.filterMenuOpen, animateShell);
+    if (this.filterMenuOpen) {
+      this.syncFilterPickerPanel(dimension, allowAnimate && !animateShell);
+    }
+
+    const label = t(this.plugin.settings, this.filterMenuOpen ? 'closeFilters' : 'openFilters');
+    this.filterButton?.classList.toggle('is-active', this.filterMenuOpen);
+    this.filterButton?.setAttribute('aria-expanded', String(this.filterMenuOpen));
+    this.filterButton?.setAttribute('aria-controls', 'dayline-filter-quick-strip');
+    this.filterButton?.setAttribute('aria-label', label);
+    if (this.filterButton) this.filterButton.title = label;
+    this.syncQuickStripOpenState(dimension);
+  }
+
+  canAnimateFilterPanels() {
+    if (typeof window === 'undefined' || typeof Element === 'undefined' || typeof Element.prototype.animate !== 'function') return false;
+    return !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  }
+
+  clearFilterPickerContent() {
+    const picker = this.filterPicker;
+    picker.hidden = true;
+    picker.dataset.dimension = '';
+    picker.empty();
+    picker.style.height = '';
+    picker.style.overflow = '';
+    picker.style.opacity = '';
+  }
+
+  syncFilterPickerPanel(dimension: string | null, allowAnimate: boolean) {
+    const picker = this.filterPicker;
+    if (!dimension) {
+      const wasClosing = Boolean(this.filterPickerClosing);
+      const fromHeight = picker.hidden ? 0 : picker.getBoundingClientRect().height;
+      this.filterPickerAnimation?.cancel();
+      this.filterPickerAnimation = null;
+      this.filterPickerClosing = false;
+
+      if (!allowAnimate || fromHeight <= 1 || !picker.dataset.dimension) {
+        this.clearFilterPickerContent();
+        return;
+      }
+      if (picker.contains(document.activeElement)) this.filterButton?.focus({ preventScroll: true });
+      this.filterPickerClosing = true;
+      picker.inert = true;
+      picker.style.overflow = 'hidden';
+      const animation = picker.animate(
+        [{ height: `${fromHeight}px`, opacity: wasClosing ? 0.6 : 1 }, { height: '0px', opacity: 0 }],
+        { duration: 130, easing: 'cubic-bezier(0.4, 0, 1, 1)' },
+      );
+      this.filterPickerAnimation = animation;
+      animation.onfinish = () => {
+        if (this.filterPickerAnimation !== animation) return;
+        this.filterPickerAnimation = null;
+        this.filterPickerClosing = false;
+        if (!this.activeFilterDimension || !this.filterMenuOpen) this.clearFilterPickerContent();
+        picker.inert = false;
+      };
+      return;
+    }
+
+    const isNewDimension = picker.dataset.dimension !== dimension || picker.childElementCount === 0 || this.filterPickerClosing;
+    const fromHeight = picker.hidden ? 0 : picker.getBoundingClientRect().height;
+    const wasVisible = !picker.hidden && fromHeight > 1 && !this.filterPickerClosing;
+    this.filterPickerAnimation?.cancel();
+    this.filterPickerAnimation = null;
+    this.filterPickerClosing = false;
+    picker.inert = false;
+
+    if (isNewDimension) this.renderFilterPicker(dimension);
+    picker.hidden = false;
+    this.syncFilterPickerState();
+    picker.style.height = '';
+    picker.style.overflow = '';
+    picker.style.opacity = '';
+
+    if (!allowAnimate) return;
+    const toHeight = picker.getBoundingClientRect().height;
+    const delta = toHeight - fromHeight;
+    if (!wasVisible && toHeight < 4) return;
+    const animateHeight = !wasVisible || Math.abs(delta) >= 2;
+    if (wasVisible && !animateHeight && !isNewDimension) return;
+
+    picker.style.overflow = animateHeight ? 'hidden' : '';
+    const keyframes = wasVisible
+      ? animateHeight
+        ? [{ height: `${fromHeight}px`, opacity: isNewDimension ? 0.45 : 1 }, { height: `${toHeight}px`, opacity: 1 }]
+        : [{ opacity: 0.45 }, { opacity: 1 }]
+      : [{ height: '0px', opacity: 0 }, { height: `${toHeight}px`, opacity: 1 }];
+    const duration = wasVisible && !animateHeight ? 130 : 150;
+    const animation = picker.animate(keyframes, { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    this.filterPickerAnimation = animation;
+    const cleanup = () => {
+      if (this.filterPickerAnimation !== animation) return;
+      this.filterPickerAnimation = null;
+      picker.style.height = '';
+      picker.style.overflow = '';
+      picker.style.opacity = '';
+    };
+    animation.onfinish = cleanup;
+    animation.oncancel = () => {
+      if (this.filterPickerAnimation !== animation) return;
+      this.filterPickerAnimation = null;
+      picker.style.height = '';
+      picker.style.overflow = '';
+      picker.style.opacity = '';
+    };
+  }
+
+  syncFilterShellPanel(open: boolean, allowAnimate: boolean) {
+    const shell = this.filterQuickShell;
+    const fromHeight = !shell.hidden ? shell.getBoundingClientRect().height : 0;
+    this.filterShellAnimation?.cancel();
+    this.filterShellAnimation = null;
+    this.filterShellClosing = false;
+
+    const resetShellStyles = () => {
+      shell.style.height = '';
+      shell.style.overflow = '';
+      shell.style.opacity = '';
+    };
+
+    if (!open) {
+      if (shell.contains(document.activeElement)) this.filterButton?.focus({ preventScroll: true });
+      this.filterPickerAnimation?.cancel();
+      this.filterPickerAnimation = null;
+      this.filterPickerClosing = false;
+      this.filterPicker.inert = false;
+      this.clearFilterPickerContent();
+      if (!allowAnimate || fromHeight <= 1) {
+        shell.hidden = true;
+        shell.inert = false;
+        resetShellStyles();
+        return;
+      }
+      this.filterShellClosing = true;
+      shell.inert = true;
+      shell.style.overflow = 'hidden';
+      const animation = shell.animate(
+        [{ height: `${fromHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }],
+        { duration: 130, easing: 'cubic-bezier(0.4, 0, 1, 1)' },
+      );
+      this.filterShellAnimation = animation;
+      animation.onfinish = () => {
+        if (this.filterShellAnimation !== animation) return;
+        this.filterShellAnimation = null;
+        this.filterShellClosing = false;
+        if (!this.filterMenuOpen) {
+          shell.hidden = true;
+          shell.inert = false;
+          this.filterQuickStrip.hidden = true;
+          resetShellStyles();
+        }
+      };
+      animation.oncancel = () => {
+        if (this.filterShellAnimation !== animation) return;
+        this.filterShellAnimation = null;
+        this.filterShellClosing = false;
+        resetShellStyles();
+      };
+      return;
+    }
+
+    shell.hidden = false;
+    shell.inert = false;
+    this.filterShellClosing = false;
+    resetShellStyles();
+    if (!allowAnimate) return;
+    const toHeight = shell.getBoundingClientRect().height;
+    if (toHeight - fromHeight < 2) return;
+
+    shell.style.overflow = 'hidden';
+    const keyframes = fromHeight > 2
+      ? [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }]
+      : [{ height: '0px', opacity: 0 }, { height: `${toHeight}px`, opacity: 1 }];
+    const animation = shell.animate(keyframes, { duration: 170, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    this.filterShellAnimation = animation;
+    const cleanup = () => {
+      if (this.filterShellAnimation !== animation) return;
+      this.filterShellAnimation = null;
+      resetShellStyles();
+    };
+    animation.onfinish = cleanup;
+    animation.oncancel = cleanup;
+  }
+
+  syncQuickStripOpenState(dimension = this.filterMenuOpen ? this.activeFilterDimension : null) {
+    for (const button of this.filterQuickStrip?.querySelectorAll<HTMLButtonElement>('.f-quick-dimension') || []) {
+      const isOpen = !button.hidden && button.dataset.dimension === dimension;
+      button.classList.toggle('is-open', isOpen);
+      if (button.dataset.dimension !== 'favoriteOnly') button.setAttribute('aria-expanded', String(button.hidden ? false : isOpen));
+    }
+    for (const chip of this.filterQuickStrip?.querySelectorAll<HTMLElement>('.journal-filter-chip') || []) {
+      const key = chip.dataset.filterKey;
+      const chipDimension = key === 'from' || key === 'to' ? 'dateRange'
+        : key === 'moodLabel' ? 'moodScore' : key;
+      const isOpen = chipDimension === dimension;
+      chip.classList.toggle('is-open', isOpen);
+      if (chip.dataset.dimension) chip.setAttribute('aria-expanded', String(isOpen));
+    }
+  }
+
+  renderQuickDimensionButtons(strip: HTMLElement) {
+    const settings = this.plugin.settings;
+    const dimensions = [
+      ['dateRange', 'dateRangeFilter'],
+      ['sourceId', 'source'],
+      ['moodScore', 'mood'],
+      ['media', 'mediaFilter'],
+      ['location', 'locationFilter'],
+      ['tag', 'tagFilter'],
+      ['favoriteOnly', 'favoritesOnly'],
+    ] as const;
+    for (const [dimension, key] of dimensions) {
+      const button = strip.createEl('button', {
+        cls: 'f-quick-chip f-quick-dimension is-muted',
+        attr: { type: 'button', 'data-dimension': dimension },
+      });
+      button.createSpan({ cls: 'f-quick-label', text: t(settings, key) });
+      if (dimension === 'favoriteOnly') {
+        button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => {
+          this.flushSearchDraft();
+          if (this.filter.favoriteOnly) delete this.filter.favoriteOnly;
+          else this.filter.favoriteOnly = true;
+          this.updateResults();
+        });
+      } else {
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-controls', 'dayline-filter-picker');
+        setIcon(button.createSpan({ cls: 'f-chip-chevron', attr: { 'aria-hidden': 'true' } }), 'chevron-down');
+        button.addEventListener('click', () => this.toggleFilterDimension(dimension));
+      }
+    }
+  }
+
+  pickerSelectOptions(dimension: string) {
+    const settings = this.plugin.settings;
+    if (dimension === 'sourceId') {
+      return [
+        { value: '', label: t(settings, 'allSources') },
+        ...this.sourceOptions().map(item => ({ value: item.id, label: item.label })),
+      ];
+    }
+    if (dimension === 'media') {
+      return this.mediaOptionPairs().map(([value, key]) => ({ value, label: t(settings, key) }));
+    }
+    if (dimension === 'location') {
+      const options = this._filterOptions().locations;
+      return [
+        { value: '', label: t(settings, 'allLocations') },
+        ...options.map(item => ({ value: item.value, label: item.value === MISSING_LOCATION_FILTER ? t(settings, 'noLocation') : item.label })),
+      ];
+    }
+    return [
+      { value: '', label: t(settings, 'allTags') },
+      ...this._filterOptions().tags.map(item => ({ value: item.value, label: item.label })),
+    ];
+  }
+
+  renderFilterPicker(dimension: string) {
+    const host = this.filterPicker;
+    host.empty();
+    host.dataset.dimension = dimension;
+    const settings = this.plugin.settings;
+    const titleKey = dimension === 'dateRange' ? 'dateRangeFilter'
+      : dimension === 'moodScore' ? 'mood'
+        : dimension === 'sourceId' ? 'source'
+          : dimension === 'media' ? 'mediaFilter'
+            : dimension === 'location' ? 'locationFilter' : 'tagFilter';
+    const head = host.createDiv({ cls: 'f-picker-head' });
+    head.createSpan({ cls: 'f-picker-title', text: t(settings, titleKey) });
+    const clearItem = head.createEl('button', {
+      cls: 'f-text-btn f-clear-dimension-btn',
+      text: t(settings, 'clearFilterItem'),
+      attr: { type: 'button' },
+    });
+    clearItem.addEventListener('click', () => {
+      this.clearFilterDimension(dimension);
+      const nextClear = this.filterPicker.querySelector<HTMLButtonElement>('.f-clear-dimension-btn');
+      const entry = this.filterQuickStrip?.querySelector<HTMLElement>(`.f-quick-dimension[data-dimension="${dimension}"]`);
+      (entry || (nextClear && !nextClear.disabled ? nextClear : this.filterButton)).focus({ preventScroll: true });
+    });
+
+    const body = host.createDiv({ cls: 'f-picker-body' });
+    if (dimension === 'moodScore') {
+      const row = body.createDiv({ cls: 'f-mood-row', attr: { role: 'group', 'aria-label': t(settings, 'mood') } });
+      for (const level of MOOD_LEVELS) {
+        const pill = row.createEl('button', {
+          cls: 'f-mood-pill',
+          attr: { type: 'button', 'aria-pressed': 'false', 'data-mood-value': String(level.score) },
+        });
+        pill.style.setProperty('--mood-color', level.color);
+        pill.createSpan({ cls: 'f-dot', attr: { 'aria-hidden': 'true' } }).style.backgroundColor = level.color;
+        pill.createSpan({ text: moodLabel(settings, level.score) });
+        pill.addEventListener('click', () => {
+          this.flushSearchDraft();
+          this.filter.moodScore = this.filter.moodScore === level.score ? undefined : level.score;
+          this.syncFilterControls();
+          this.updateResults();
+        });
+      }
+    } else if (dimension === 'dateRange') {
+      const pair = body.createDiv({ cls: 'f-date-pair f-picker-date-pair' });
+      const pickerFrom = pair.createEl('input', { attr: { type: 'date', 'aria-label': t(settings, 'fromDate'), title: t(settings, 'fromDate'), 'data-picker-from': 'true' } });
+      pickerFrom.value = this.filter.from ?? '';
+      pickerFrom.addEventListener('change', () => {
+        this.flushSearchDraft();
+        this.filter.from = pickerFrom.value || undefined;
+        this.syncFilterControls();
+        this.updateResults();
+      });
+      pair.createSpan({ cls: 'f-date-sep', text: '–', attr: { 'aria-hidden': 'true' } });
+      const pickerTo = pair.createEl('input', { attr: { type: 'date', 'aria-label': t(settings, 'toDate'), title: t(settings, 'toDate'), 'data-picker-to': 'true' } });
+      pickerTo.value = this.filter.to ?? '';
+      pickerTo.addEventListener('change', () => {
+        this.flushSearchDraft();
+        this.filter.to = pickerTo.value || undefined;
+        this.syncFilterControls();
+        this.updateResults();
+      });
+    } else {
+      const select = body.createEl('select', {
+        cls: 'f-picker-select',
+        attr: { 'data-picker-select': dimension, 'aria-label': t(settings, titleKey), title: t(settings, titleKey) },
+      });
+      for (const item of this.pickerSelectOptions(dimension)) {
+        select.createEl('option', { text: item.label, attr: { value: item.value } });
+      }
+      select.value = dimension === 'media' ? (this.filter.media || 'all') : (this.filter[dimension] || '');
+      select.addEventListener('change', () => {
+        this.flushSearchDraft();
+        const value = select.value;
+        if (dimension === 'media') this.filter.media = value === 'all' ? undefined : value;
+        else this.filter[dimension] = value || undefined;
+        this.syncFilterControls();
+        this.updateResults();
+      });
+      select.addEventListener('blur', () => this.updateFilterOptions());
+    }
+
+    const foot = host.createDiv({ cls: 'f-picker-foot' });
+    foot.createSpan({ cls: 'f-picker-summary-text' });
+  }
+
+  syncFilterPickerState() {
+    const host = this.filterPicker;
+    if (!host || host.hidden) return;
+    const dimension = host.dataset.dimension;
+    host.querySelector('.f-picker-summary-text')?.setText(this.filterSummaryText());
+    const clearBtn = host.querySelector<HTMLButtonElement>('.f-clear-dimension-btn');
+    if (clearBtn) clearBtn.disabled = !this.dimensionIsActive(dimension);
+    if (dimension === 'moodScore') {
+      for (const pill of host.querySelectorAll<HTMLButtonElement>('.f-mood-pill')) {
+        const selected = this.filter.moodScore === Number(pill.dataset.moodValue);
+        pill.classList.toggle('is-selected', selected);
+        pill.setAttribute('aria-pressed', String(selected));
+      }
+    } else if (dimension === 'dateRange') {
+      const from = host.querySelector<HTMLInputElement>('[data-picker-from]');
+      const to = host.querySelector<HTMLInputElement>('[data-picker-to]');
+      if (from && from !== document.activeElement) from.value = this.filter.from ?? '';
+      if (to && to !== document.activeElement) to.value = this.filter.to ?? '';
+    } else {
+      const select = host.querySelector<HTMLSelectElement>('[data-picker-select]');
+      if (select) {
+        if (select !== document.activeElement) {
+          const nextOptions = this.pickerSelectOptions(dimension);
+          if (!optionsMatch(select, nextOptions)) {
+            select.empty();
+            for (const item of nextOptions) select.createEl('option', { text: item.label, attr: { value: item.value } });
+          }
+          const current = dimension === 'media' ? (this.filter.media || 'all') : (this.filter[dimension] || '');
+          select.value = current;
+        }
+        select.classList.toggle('is-set', this.dimensionIsActive(dimension));
+      }
+    }
+  }
+
+  dimensionIsActive(dimension: string): boolean {
+    if (dimension === 'dateRange') return Boolean(this.filter.from || this.filter.to);
+    if (dimension === 'moodScore') return this.filter.moodScore !== undefined || Boolean(this.filter.moodLabel);
+    if (dimension === 'media') return Boolean(this.filter.media && this.filter.media !== 'all');
+    if (dimension === 'favoriteOnly') return Boolean(this.filter.favoriteOnly);
+    return Boolean(this.filter[dimension]);
+  }
+
+  clearFilterDimension(dimension: string) {
+    this.flushSearchDraft();
+    if (dimension === 'dateRange') {
+      delete this.filter.from;
+      delete this.filter.to;
+    } else if (dimension === 'media') {
+      delete this.filter.media;
+    } else if (dimension === 'moodScore') {
+      delete this.filter.moodScore;
+      delete this.filter.moodLabel;
+    } else {
+      delete this.filter[dimension];
+    }
+    this.syncFilterControls();
+    this.updateResults();
+  }
+
+  removeFilterKey(key: string) {
+    if (key !== 'query') {
+      this.flushSearchDraft();
+    } else {
+      this.cancelSearchUpdate();
+      this.filterSearchComposing = false;
+    }
+    delete this.filter[key];
+    this.syncFilterControls({ forceQuery: key === 'query' });
+    this.syncSearchClearVisibility?.();
+    this.updateResults();
+  }
+
+  activeFilterItems() {
+    const active = [];
+    const settings = this.plugin.settings;
+    if (this.filter.query?.trim()) active.push({ key: 'query', label: this.filter.query.trim(), title: this.filter.query.trim() });
+    if (this.filter.from) active.push({ key: 'from', label: this.filter.from.slice(5), title: `${t(settings, 'fromDate')}: ${this.filter.from}` });
+    if (this.filter.to) active.push({ key: 'to', label: this.filter.to.slice(5), title: `${t(settings, 'toDate')}: ${this.filter.to}` });
+    if (this.filter.sourceId) {
+      const source = this.sourceOptions().find((item) => item.id === this.filter.sourceId);
+      const label = source?.label || this.filter.sourceId;
+      active.push({ key: 'sourceId', label, title: `${t(settings, 'source')}: ${label}` });
+    }
+    if (this.filter.moodScore !== undefined) {
+      active.push({ key: 'moodScore', label: moodLabel(settings, this.filter.moodScore), title: moodLabel(settings, this.filter.moodScore), moodScore: this.filter.moodScore });
+    }
+    if (this.filter.moodLabel) active.push({ key: 'moodLabel', label: feelingLabel(settings, this.filter.moodLabel), title: feelingLabel(settings, this.filter.moodLabel) });
+    if (this.filter.media && this.filter.media !== 'all') {
+      const label = this.mediaFilterLabel(this.filter.media);
+      active.push({ key: 'media', label, title: `${t(settings, 'mediaFilter')}: ${label}` });
+    }
+    if (this.filter.location) {
+      const option = buildJournalLocationOptions(this.index.getEntries()).find((item) => item.value === this.filter.location);
+      const name = option?.value === MISSING_LOCATION_FILTER ? t(settings, 'noLocation') : (option?.label || this.filter.location);
+      active.push({ key: 'location', label: name, title: `${t(settings, 'locationFilter')}: ${name}` });
+    }
+    if (this.filter.tag) active.push({ key: 'tag', label: `#${this.filter.tag}`, title: `${t(settings, 'tagFilter')}: #${this.filter.tag}` });
+    if (this.filter.favoriteOnly) active.push({ key: 'favoriteOnly', label: t(settings, 'favorite'), title: t(settings, 'favorite') });
+    return active;
+  }
+
+  filterSummaryText() {
+    const activeCount = this.activeFilterItems().length;
+    const hitCount = this.index.filter(this.filter).length;
+    const settings = this.plugin.settings;
+    const entriesText = t(settings, 'calendarEntryCount', { count: hitCount });
+    if (activeCount === 0) return entriesText;
+    return `${t(settings, 'selectedFiltersCount', { count: activeCount })} · ${entriesText}`;
+  }
+
+  syncFilterControls(options: { forceQuery?: boolean } = {}) {
     for (const [key, control] of Object.entries(this.filterControls || {})) {
-      if (key === 'favoriteOnly') control.checked = Boolean(this.filter[key]);
-      else control.value = this.filter[key] ?? (key === 'media' ? 'all' : '');
+      if (key === 'query') {
+        const draftActive = !options.forceQuery
+          && (this.searchDebounceTimer !== null || this.filterSearchComposing || control === document.activeElement);
+        if (!draftActive) {
+          control.value = this.filter[key] ?? '';
+          this.syncSearchClearVisibility?.();
+        }
+        continue;
+      }
+      control.value = this.filter[key] ?? '';
     }
   }
 
   updateFilterOptions() {
-    const options = this._filterOptions();
-    const sources = options.sources;
-    const locations = options.locations;
-    const tags = options.tags;
-    for (const [key, list] of [['sourceId', sources], ['location', locations], ['tag', tags]]) {
-      const select = this.filterControls?.[key];
-      if (!select || select === document.activeElement) continue;
-      const current = this.filter[key] || '';
-      const nextOptions = [{ value: '', label: select.options[0].textContent }, ...list];
-      if (current && !nextOptions.some(item => item.value === current)) nextOptions.push({ value: current, label: current });
-      // Element-wise comparison: the previous `JSON.stringify` pair built two
-      // arrays of pairs per select on every index event.
-      if (optionsMatch(select, nextOptions)) continue;
-      select.empty();
-      for (const item of nextOptions) select.createEl('option', { text: item.label, attr: { value: item.value } });
-      select.value = current;
-    }
+    this.syncFilterPickerState();
   }
 
   /**
@@ -697,48 +1267,139 @@ export class JournalTimelineView extends ItemView {
 
   clearFilters() {
     this.cancelSearchUpdate();
+    this.filterSearchComposing = false;
     this.filter = {};
-    this.syncFilterControls();
+    this.activeFilterDimension = null;
+    this.syncFilterControls({ forceQuery: true });
+    this.syncSearchClearVisibility?.();
+    this.syncFilterPanelState();
     this.updateResults();
     this.filterButton?.focus();
   }
 
+  chipDimensionForKey(key: string): string | null {
+    if (key === 'from' || key === 'to') return 'dateRange';
+    if (key === 'moodLabel') return 'moodScore';
+    if (key === 'query') return null;
+    return key;
+  }
+
   renderFilterSummary(root) {
-    const active = [];
-    if (this.filter.query?.trim()) active.push({ key: 'query', label: `${t(this.plugin.settings, 'searchJournal')}: ${this.filter.query.trim()}` });
-    if (this.filter.from) active.push({ key: 'from', label: `${t(this.plugin.settings, 'fromDate')}: ${this.filter.from}` });
-    if (this.filter.to) active.push({ key: 'to', label: `${t(this.plugin.settings, 'toDate')}: ${this.filter.to}` });
-    if (this.filter.sourceId) {
-      const source = this.sourceOptions().find((item) => item.id === this.filter.sourceId);
-      active.push({ key: 'sourceId', label: `${t(this.plugin.settings, 'source')}: ${source?.label || this.filter.sourceId}` });
+    if (!root) return;
+    const active = this.activeFilterItems().filter(item => item.key !== 'favoriteOnly');
+    const activeCount = this.activeFilterItems().length;
+    const hiddenFilterCount = this.activeFilterItems().filter(item => item.key !== 'query').length;
+    this.filterButton?.classList.toggle('has-filters', hiddenFilterCount > 0);
+    if (this.filterButton) {
+      if (hiddenFilterCount > 0) this.filterButton.dataset.count = String(hiddenFilterCount);
+      else delete this.filterButton.dataset.count;
     }
-    if (this.filter.moodScore !== undefined) active.push({ key: 'moodScore', label: moodLabel(this.plugin.settings, this.filter.moodScore) });
-    if (this.filter.moodLabel) active.push({ key: 'moodLabel', label: feelingLabel(this.plugin.settings, this.filter.moodLabel) });
-    if (this.filter.media) active.push({ key: 'media', label: `${t(this.plugin.settings, 'mediaFilter')}: ${this.mediaFilterLabel(this.filter.media)}` });
-    if (this.filter.location) {
-      const option = buildJournalLocationOptions(this.index.getEntries()).find((item) => item.value === this.filter.location);
-      active.push({ key: 'location', label: `${t(this.plugin.settings, 'locationFilter')}: ${option?.value === MISSING_LOCATION_FILTER ? t(this.plugin.settings, 'noLocation') : option?.label || this.filter.location}` });
+
+    const strip = this.filterQuickStrip || root.querySelector('.f-quick-strip');
+    if (strip) {
+      const firstDimension = strip.querySelector('.f-quick-dimension');
+      const byKey = new Map<string, HTMLElement>();
+      for (const chip of strip.querySelectorAll<HTMLElement>('.journal-filter-chip')) {
+        byKey.set(chip.dataset.filterKey || '', chip);
+      }
+      const keep = new Set(active.map(item => item.key));
+      for (const [key, chip] of byKey) {
+        if (!keep.has(key)) chip.remove();
+      }
+      let anchor: ChildNode | null = strip.firstChild;
+      for (const item of active) {
+        const dimension = this.chipDimensionForKey(item.key);
+        let chip = byKey.get(item.key);
+        if (!chip) {
+          chip = document.createElement('div');
+          chip.className = 'f-quick-chip journal-filter-chip is-on';
+          chip.dataset.filterKey = item.key;
+          chip.tabIndex = 0;
+          chip.setAttribute('role', 'button');
+          if (item.moodScore !== undefined) {
+            chip.createSpan({ cls: 'f-dot f-chip-mood-dot', attr: { 'aria-hidden': 'true' } }).style.backgroundColor = getMoodColor(item.moodScore);
+          }
+          chip.createSpan({ cls: 'f-chip-text' });
+          if (dimension && dimension !== 'favoriteOnly') {
+            setIcon(chip.createSpan({ cls: 'f-chip-chevron', attr: { 'aria-hidden': 'true' } }), 'chevron-down');
+          }
+          const remove = chip.createSpan({
+            cls: 'journal-filter-chip-remove f-chip-x',
+            attr: { role: 'button', tabindex: '0', 'aria-hidden': 'false' },
+          });
+          setIcon(remove, 'x');
+          const handleRemove = (event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const position = [...strip.querySelectorAll('.journal-filter-chip')].indexOf(chip);
+            this.removeFilterKey(item.key);
+            const chips = strip.querySelectorAll<HTMLElement>('.journal-filter-chip');
+            const fallbackEntry = this.filterMenuOpen ? strip.querySelector<HTMLElement>('.f-quick-dimension:not([hidden])') : null;
+            ((this.filterMenuOpen ? chips[Math.min(position, chips.length - 1)] : null) || fallbackEntry || this.filterButton)?.focus({ preventScroll: true });
+          };
+          remove.addEventListener('click', handleRemove);
+          remove.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') handleRemove(event);
+          });
+          chip.addEventListener('click', (event) => {
+            if (event.target !== chip && (event.target as HTMLElement)?.closest('.f-chip-x')) return;
+            if (!dimension) {
+              this.filterControls.query.focus({ preventScroll: true });
+              return;
+            }
+            this.toggleFilterDimension(dimension);
+          });
+          chip.addEventListener('keydown', (event) => {
+            if (event.target !== chip) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              if (dimension) this.toggleFilterDimension(dimension);
+              else this.filterControls.query.focus({ preventScroll: true });
+            } else if (event.key === 'Backspace' || event.key === 'Delete') {
+              event.preventDefault();
+              handleRemove(event);
+            }
+          });
+        }
+        chip.dataset.dimension = dimension || '';
+        const labelNode = chip.querySelector('.f-chip-text');
+        if (labelNode) labelNode.textContent = item.label;
+        const openLabel = dimension
+          ? `${t(this.plugin.settings, 'filters')}: ${item.title}`
+          : item.title;
+        chip.title = item.title;
+        chip.setAttribute('aria-label', openLabel);
+        chip.setAttribute('aria-expanded', dimension ? String(this.filterMenuOpen && this.activeFilterDimension === dimension) : 'false');
+        const removeLabel = `${t(this.plugin.settings, 'clearFilters')}: ${item.title}`;
+        chip.querySelector('.f-chip-x')?.setAttribute('aria-label', removeLabel);
+        if (chip !== anchor) strip.insertBefore(chip, anchor);
+        anchor = chip.nextSibling;
+      }
+
+      for (const button of strip.querySelectorAll<HTMLButtonElement>('.f-quick-dimension')) {
+        const dimension = button.dataset.dimension;
+        const isOn = this.dimensionIsActive(dimension);
+        button.hidden = dimension !== 'favoriteOnly' && isOn;
+        if (dimension === 'favoriteOnly') {
+          button.classList.toggle('is-on', isOn);
+          button.classList.toggle('is-muted', !isOn);
+          button.setAttribute('aria-pressed', String(Boolean(this.filter.favoriteOnly)));
+        } else {
+          button.classList.add('is-muted');
+          button.classList.remove('is-on');
+        }
+      }
+      this.syncQuickStripOpenState();
+      this.syncQuickStripScrollFade();
+      if (this.filterMenuOpen && this.activeFilterDimension) {
+        this.revealQuickDimension(this.activeFilterDimension);
+      } else if (active.length === 0 && strip.scrollLeft !== 0) {
+        strip.scrollLeft = 0;
+        this.syncQuickStripScrollFade();
+      }
     }
-    if (this.filter.tag) active.push({ key: 'tag', label: `${t(this.plugin.settings, 'tagFilter')}: #${this.filter.tag}` });
-    if (this.filter.favoriteOnly) active.push({ key: 'favoriteOnly', label: t(this.plugin.settings, 'favorite') });
-    this.filterButton?.classList.toggle('is-active', active.length > 0);
-    if (this.filterButton) this.filterButton.dataset.count = String(active.length);
-    if (active.length === 0) return;
-    const summary = root.createDiv({ cls: 'journal-timeline-filter-summary' });
-    for (const item of active) {
-      const chip = summary.createEl('button', { cls: 'journal-filter-chip', attr: { type: 'button', 'aria-label': `${t(this.plugin.settings, 'clearFilters')}: ${item.label}` } });
-      chip.dataset.filterKey = item.key;
-      chip.createSpan({ text: item.label });
-      setIcon(chip.createSpan({ cls: 'journal-filter-chip-remove', attr: { 'aria-hidden': 'true' } }), 'x');
-      chip.addEventListener('click', () => {
-        const position = active.indexOf(item);
-        delete this.filter[item.key];
-        this.syncFilterControls();
-        this.updateResults();
-        const chips = this.contentEl.querySelectorAll('.journal-filter-chip');
-        (chips[Math.min(position, chips.length - 1)] || this.filterButton)?.focus();
-      });
-    }
+
+    this.syncFilterPickerState();
   }
 
   sourceOptions() {
@@ -777,15 +1438,8 @@ export class JournalTimelineView extends ItemView {
     this.renderMode(entries);
     const area = root.querySelector('.journal-timeline-filter-area');
     if (area) {
-      const oldSummary = area.querySelector('.journal-timeline-filter-summary');
-      const focusedKey = oldSummary?.contains(document.activeElement)
-        ? document.activeElement.closest('.journal-filter-chip')?.dataset.filterKey : null;
-      oldSummary?.remove();
+      this.syncFilterPanelState();
       this.renderFilterSummary(area);
-      if (focusedKey) {
-        [...area.querySelectorAll('.journal-filter-chip')]
-          .find(chip => chip.dataset.filterKey === focusedKey)?.focus();
-      }
     }
   }
 
