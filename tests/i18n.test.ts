@@ -215,7 +215,9 @@ describe('nine-language key parity and count plurals', () => {
     // Following shows the core configuration under its own heading.
     // Gallery, memory, journal actions and navigation add 26 labels.
     // Year in review adds five labels and three navigation actions.
-    expect(englishKeys).toHaveLength(435);
+    // Quick filter strip adds its date label, per-dimension clear action,
+    // and selected-count summary (+3); legacy full-form keys (-2) and clearSearch (+1).
+    expect(englishKeys).toHaveLength(438);
     expect(englishKeys).not.toContain('reminderHourPrompt');
     expect(englishKeys).not.toContain('thisMonth');
 

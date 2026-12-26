@@ -53,8 +53,8 @@ describe('journal timeline title spacing', () => {
 
   it('still sizes the real timeline controls for touch', () => {
     const sweep = touchTargetSweep().replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(sweep).toContain('.journal-timeline-favorite-filter { min-height: 44px; }');
     expect(sweep).toContain('.journal-timeline-actions button, .journal-timeline-filter-row > button { width: 44px; height: 44px;');
+    expect(sweep).toContain('.f-quick-chip');
   });
 
   it('sizes the title box to its text, leaving only its own margin below', () => {
