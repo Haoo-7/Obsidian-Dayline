@@ -21,7 +21,7 @@ await build({
   conditions: ['browser'],
   // The sponsor code is a raster image. Inlining it keeps the shipped plugin a
   // main.js + styles.css pair on every platform, mobile included.
-  loader: { '.svg': 'text', '.jpg': 'dataurl' },
+  loader: { '.svg': 'text', '.jpg': 'dataurl', '.md': 'text' },
   external: ['obsidian'],
   outfile: 'main.js',
   sourcemap: false,

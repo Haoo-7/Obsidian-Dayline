@@ -899,6 +899,31 @@ describe('rendered settings tab', () => {
     return { tab, plugin, containerEl: tab.containerEl as HTMLElement };
   }
 
+  it('saves the release notes preference through the settings page', async () => {
+    const { plugin } = renderTab();
+    const { toggle } = hoisted.settings.find(row => row.name === label('releaseNotesAutoName'));
+    expect(toggle.value).toBe(true);
+    toggle.setValue(false);
+    await toggle.onChange(false);
+    expect(plugin.settings.showReleaseNotesOnUpdate).toBe(false);
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([1, 2])('restores the last saved release notes preference after %i failed writes', async (count) => {
+    const saveSettings = vi.fn().mockRejectedValue(new Error('disk full'));
+    const { plugin } = renderTab({ showReleaseNotesOnUpdate: true }, { saveSettings });
+    const { toggle } = hoisted.settings.find(row => row.name === label('releaseNotesAutoName'));
+    const changes = [false, true].slice(0, count).map(value => {
+      toggle.setValue(value);
+      return toggle.onChange(value);
+    });
+    await Promise.all(changes);
+    expect(saveSettings).toHaveBeenCalledTimes(count);
+    expect(plugin.settings.showReleaseNotesOnUpdate).toBe(true);
+    expect(toggle.toggleEl.querySelector('input').checked).toBe(true);
+    expect(hoisted.notices.at(-1)).toContain('disk full');
+  });
+
   const advancedBody = (containerEl: HTMLElement) =>
     containerEl.querySelector('.dayline-settings-advanced-body') as HTMLElement;
   const advancedToggle = (containerEl: HTMLElement) =>

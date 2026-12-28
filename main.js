@@ -200,6 +200,104 @@ var init_media_links = __esm({
   }
 });
 
+// src/settings-brand.ts
+function sanitizeSvgRoot(parsed) {
+  const root = parsed.documentElement;
+  if (!root || root.tagName.toLowerCase() !== "svg") return null;
+  if (parsed.querySelector("parsererror")) return null;
+  parsed.querySelectorAll(DROPPED_ELEMENTS).forEach((node) => node.remove());
+  parsed.querySelectorAll("*").forEach((node) => {
+    for (const attribute of Array.from(node.attributes)) {
+      const name = attribute.name.toLowerCase();
+      if (name.startsWith("on")) {
+        node.removeAttribute(attribute.name);
+      } else if (URL_ATTRIBUTES.includes(name) && UNSAFE_URL.test(attribute.value)) {
+        node.removeAttribute(attribute.name);
+      }
+    }
+  });
+  return root;
+}
+function resolveDomParser(doc) {
+  const parser = doc.defaultView?.DOMParser;
+  if (typeof parser === "function") return parser;
+  return typeof DOMParser === "function" ? DOMParser : null;
+}
+function createBrandSvg(markup, options, doc) {
+  if (typeof markup !== "string" || markup.trim() === "") return null;
+  const Parser = resolveDomParser(doc);
+  if (!Parser) return null;
+  let root = null;
+  try {
+    root = sanitizeSvgRoot(new Parser().parseFromString(markup, "image/svg+xml"));
+  } catch {
+    return null;
+  }
+  if (!root) return null;
+  const clone2 = doc.importNode(root, true);
+  clone2.setAttribute("class", options.className);
+  clone2.setAttribute("width", String(options.width));
+  clone2.setAttribute("height", String(options.height));
+  clone2.removeAttribute("aria-labelledby");
+  if (options.label) {
+    clone2.setAttribute("role", "img");
+    clone2.setAttribute("aria-label", options.label);
+  } else {
+    clone2.removeAttribute("role");
+    clone2.removeAttribute("aria-label");
+    clone2.setAttribute("aria-hidden", "true");
+    clone2.setAttribute("focusable", "false");
+  }
+  return clone2;
+}
+function renderSettingsBrand(container, options) {
+  const doc = options.doc ?? container.ownerDocument;
+  const label = options.label ?? BRAND_DEFAULT_LABEL;
+  const brand = container.createDiv({ cls: BRAND_CONTAINER_CLASS });
+  const mark = createBrandSvg(options.markSvg, {
+    className: BRAND_MARK_CLASS,
+    width: BRAND_MARK_SIZE.width,
+    height: BRAND_MARK_SIZE.height
+  }, doc);
+  if (mark) brand.appendChild(mark);
+  const wordmark = createBrandSvg(options.wordmarkSvg, {
+    className: BRAND_WORDMARK_CLASS,
+    width: BRAND_WORDMARK_SIZE.width,
+    height: BRAND_WORDMARK_SIZE.height,
+    label
+  }, doc);
+  if (wordmark) {
+    brand.appendChild(wordmark);
+  } else {
+    brand.createSpan({ cls: BRAND_FALLBACK_CLASS, text: label });
+  }
+  return brand;
+}
+var BRAND_CONTAINER_CLASS, BRAND_MARK_CLASS, BRAND_WORDMARK_CLASS, BRAND_FALLBACK_CLASS, BRAND_DEFAULT_LABEL, BRAND_MARK_SIZE, BRAND_WORDMARK_SIZE, URL_ATTRIBUTES, UNSAFE_URL, DROPPED_ELEMENTS;
+var init_settings_brand = __esm({
+  "src/settings-brand.ts"() {
+    "use strict";
+    BRAND_CONTAINER_CLASS = "dayline-settings-brand";
+    BRAND_MARK_CLASS = "dayline-settings-brand-mark";
+    BRAND_WORDMARK_CLASS = "dayline-settings-brand-wordmark";
+    BRAND_FALLBACK_CLASS = "dayline-settings-brand-text";
+    BRAND_DEFAULT_LABEL = "Dayline";
+    BRAND_MARK_SIZE = Object.freeze({ width: 41, height: 26 });
+    BRAND_WORDMARK_SIZE = Object.freeze({ width: 132, height: 32 });
+    URL_ATTRIBUTES = ["href", "xlink:href"];
+    UNSAFE_URL = /^\s*(?:javascript:|data:text\/html)/i;
+    DROPPED_ELEMENTS = "script, foreignObject";
+  }
+});
+
+// assets/dayline-logo.svg?raw
+var dayline_logo_default;
+var init_dayline_logo = __esm({
+  "assets/dayline-logo.svg?raw"() {
+    dayline_logo_default = '<svg xmlns="http://www.w3.org/2000/svg" width="354" height="225" viewBox="0 0 354 225" role="img" aria-labelledby="dayline-logo-title dayline-logo-desc">\n  <!--\n    In-app Dayline logo mark.\n\n    Geometry is identical to `assets/readme/dayline-mark.svg`; the only\n    difference is that the ring and calendar frame use `currentColor` instead of\n    a baked-in #0D1318. The README asset sits on a fixed light page, but this one\n    is injected into the settings pane, where it has to stay legible on both\n    light and dark themes. The coral lens keeps its brand colour and is the one\n    element that does not follow the theme.\n  -->\n  <title id="dayline-logo-title">Dayline logo</title>\n  <desc id="dayline-logo-desc">An interlocking journal ring and open rounded calendar frame, with a coral lens at their intersection.</desc>\n  <g transform="translate(-94 -159)">\n    <!-- The calendar frame stops short of both crossings. -->\n    <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>\n    <!-- The left counter follows the inner crossing, not a full circle. -->\n    <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>\n    <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>\n  </g>\n</svg>\n';
+  }
+});
+
 // src/date-utils.ts
 function parseDiaryDate(filename) {
   const match = DATE_FILENAME.exec(filename);
@@ -1194,6 +1292,17 @@ var init_i18n = __esm({
         locateUnavailable: "\u5F53\u524D\u8BBE\u5907\u4E0D\u652F\u6301\u5B9A\u4F4D\uFF0C\u8BF7\u624B\u52A8\u8F93\u5165\u7ECF\u7EAC\u5EA6",
         locateTimedOut: "\u5B9A\u4F4D\u8D85\u65F6\uFF0C\u8BF7\u91CD\u8BD5\u6216\u624B\u52A8\u8F93\u5165\u7ECF\u7EAC\u5EA6",
         locateDenied: "\u5B9A\u4F4D\u88AB\u62D2\u7EDD\uFF0C\u8BF7\u5728\u7CFB\u7EDF\u8BBE\u7F6E\u4E2D\u5141\u8BB8\u540E\u91CD\u8BD5\uFF0C\u6216\u624B\u52A8\u8F93\u5165\u7ECF\u7EAC\u5EA6",
+        releaseNotesAutoDesc: "\u6BCF\u6B21\u66F4\u65B0\u5230\u65B0\u7248\u672C\u540E\u81EA\u52A8\u5F39\u51FA\u672C\u6B21\u66F4\u65B0\u5185\u5BB9\uFF08\u4E0D\u4F1A\u5728\u65B0\u624B\u5F15\u5BFC\u65F6\u51FA\u73B0\uFF09\u3002",
+        releaseNotesAutoName: "\u66F4\u65B0\u540E\u663E\u793A\u66F4\u65B0\u65E5\u5FD7",
+        releaseNotesCommand: "\u663E\u793A\u66F4\u65B0\u65E5\u5FD7",
+        releaseNotesGotIt: "\u77E5\u9053\u4E86",
+        releaseNotesModalTitle: "Dayline v{version} \u66F4\u65B0\u65E5\u5FD7",
+        releaseNotesSettingDesc: "\u67E5\u770B\u5F53\u524D\u7248\u672C\u4EE5\u53CA\u6700\u8FD1\u51E0\u4E2A\u7248\u672C\u7684\u65B0\u529F\u80FD\u548C\u4FEE\u590D\u3002",
+        releaseNotesSettingName: "\u66F4\u65B0\u65E5\u5FD7",
+        releaseNotesSponsorAfdian: "\u7231\u53D1\u7535",
+        releaseNotesSponsorWechat: "\u5FAE\u4FE1\u8D5E\u8D4F",
+        releaseNotesTruncated: "\u7531\u4E8E\u8DE8\u8D8A\u591A\u4E2A\u7248\u672C\uFF0C\u8FD9\u91CC\u53EA\u663E\u793A\u6700\u8FD1\u51E0\u4E2A\u7248\u672C\u3002\u70B9\u4E0B\u65B9\u6309\u94AE\u53EF\u67E5\u770B\u5B8C\u6574\u66F4\u65B0\u65E5\u5FD7\u3002",
+        releaseNotesViewFullChangelog: "\u67E5\u770B\u5B8C\u6574\u66F4\u65B0\u65E5\u5FD7",
         veryGood: "\u5F88\u597D",
         veryLow: "\u5F88\u4F4E",
         viewRefreshFailed: "\u5237\u65B0\u89C6\u56FE\u5931\u8D25\uFF1A{error}",
@@ -1223,6 +1332,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "\u586B\u5199\u6E29\u5EA6",
         weatherManualRecordedAt: "\u624B\u52A8\u8BB0\u5F55\u4E8E {date} {time}",
         setWeatherTemperatureCommand: "\u586B\u5199\u5F53\u524D\u65E5\u671F\u7684\u5929\u6C14\u6E29\u5EA6",
+        sponsorCardBlogHome: "\u901B\u901B\u6211\u7684\u535A\u5BA2",
+        sponsorCardBlogSponsor: "\u535A\u5BA2\u8D5E\u52A9\u9875",
+        sponsorCardQrHint: "\u624B\u673A\u626B\u7801\uFF0C\u91D1\u989D\u968F\u610F",
+        sponsorCardSponsorAction: "\u8D5E\u52A9\u65B9\u5F0F",
+        sponsorCardStarCta: "\u4E5F\u53EF\u4EE5\u70B9\u4E2A Star\u{1F31F} \u652F\u6301\u4F5C\u8005\uFF01",
+        sponsorCardTitle: "\u8BF7\u4F5C\u8005\u559D\u676F\u5496\u5561\u2615\uFE0F",
         weekStart: "\u6BCF\u5468\u8D77\u59CB\u65E5",
         weekStartDesc: "\u8BBE\u7F6E\u65E5\u5386\u6BCF\u5468\u4ECE\u661F\u671F\u51E0\u5F00\u59CB\u3002",
         weekStartMonday: "\u5468\u4E00",
@@ -1634,6 +1749,17 @@ var init_i18n = __esm({
         locateUnavailable: "\u76EE\u524D\u88DD\u7F6E\u4E0D\u652F\u63F4\u5B9A\u4F4D\uFF0C\u8ACB\u624B\u52D5\u8F38\u5165\u7D93\u7DEF\u5EA6",
         locateTimedOut: "\u5B9A\u4F4D\u903E\u6642\uFF0C\u8ACB\u91CD\u8A66\u6216\u624B\u52D5\u8F38\u5165\u7D93\u7DEF\u5EA6",
         locateDenied: "\u5B9A\u4F4D\u88AB\u62D2\u7D55\uFF0C\u8ACB\u5728\u7CFB\u7D71\u8A2D\u5B9A\u4E2D\u5141\u8A31\u5F8C\u91CD\u8A66\uFF0C\u6216\u624B\u52D5\u8F38\u5165\u7D93\u7DEF\u5EA6",
+        releaseNotesAutoDesc: "\u6BCF\u6B21\u66F4\u65B0\u5230\u65B0\u7248\u672C\u5F8C\u81EA\u52D5\u986F\u793A\u672C\u6B21\u66F4\u65B0\u5167\u5BB9\uFF08\u4E0D\u6703\u5728\u521D\u6B21\u5F15\u5C0E\u6642\u51FA\u73FE\uFF09\u3002",
+        releaseNotesAutoName: "\u66F4\u65B0\u5F8C\u986F\u793A\u66F4\u65B0\u65E5\u8A8C",
+        releaseNotesCommand: "\u986F\u793A\u66F4\u65B0\u65E5\u8A8C",
+        releaseNotesGotIt: "\u77E5\u9053\u4E86",
+        releaseNotesModalTitle: "Dayline v{version} \u66F4\u65B0\u65E5\u8A8C",
+        releaseNotesSettingDesc: "\u67E5\u770B\u76EE\u524D\u7248\u672C\u4EE5\u53CA\u6700\u8FD1\u5E7E\u500B\u7248\u672C\u7684\u65B0\u529F\u80FD\u8207\u4FEE\u6B63\u3002",
+        releaseNotesSettingName: "\u66F4\u65B0\u65E5\u8A8C",
+        releaseNotesSponsorAfdian: "\u611B\u767C\u96FB",
+        releaseNotesSponsorWechat: "\u5FAE\u4FE1\u8D0A\u8CDE",
+        releaseNotesTruncated: "\u7531\u65BC\u6A6B\u8DE8\u591A\u500B\u7248\u672C\uFF0C\u9019\u88E1\u53EA\u986F\u793A\u6700\u8FD1\u5E7E\u500B\u7248\u672C\u3002\u9EDE\u4E0B\u65B9\u6309\u9215\u53EF\u67E5\u770B\u5B8C\u6574\u66F4\u65B0\u65E5\u8A8C\u3002",
+        releaseNotesViewFullChangelog: "\u67E5\u770B\u5B8C\u6574\u66F4\u65B0\u65E5\u8A8C",
         veryGood: "\u5F88\u597D",
         veryLow: "\u5F88\u4F4E",
         viewRefreshFailed: "\u91CD\u65B0\u6574\u7406\u6AA2\u8996\u5931\u6557\uFF1A{error}",
@@ -1663,6 +1789,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "\u586B\u5BEB\u6EAB\u5EA6",
         weatherManualRecordedAt: "\u624B\u52D5\u8A18\u9304\u65BC {date} {time}",
         setWeatherTemperatureCommand: "\u586B\u5BEB\u76EE\u524D\u65E5\u671F\u7684\u5929\u6C23\u6EAB\u5EA6",
+        sponsorCardBlogHome: "\u901B\u901B\u6211\u7684\u90E8\u843D\u683C",
+        sponsorCardBlogSponsor: "\u90E8\u843D\u683C\u8D0A\u52A9\u9801",
+        sponsorCardQrHint: "\u624B\u6A5F\u6383\u78BC\uFF0C\u91D1\u984D\u96A8\u610F",
+        sponsorCardSponsorAction: "\u8D0A\u52A9\u65B9\u5F0F",
+        sponsorCardStarCta: "\u4E5F\u53EF\u4EE5\u9EDE\u500B Star\u{1F31F} \u652F\u6301\u4F5C\u8005\uFF01",
+        sponsorCardTitle: "\u8ACB\u4F5C\u8005\u559D\u676F\u5496\u5561\u2615\uFE0F",
         weekStart: "\u6BCF\u9031\u8D77\u59CB\u65E5",
         weekStartDesc: "\u8A2D\u5B9A\u65E5\u66C6\u6BCF\u9031\u5F9E\u661F\u671F\u5E7E\u958B\u59CB\u3002",
         weekStartMonday: "\u9031\u4E00",
@@ -2074,6 +2206,17 @@ var init_i18n = __esm({
         locateUnavailable: "Location is unavailable on this device; enter the coordinates manually",
         locateTimedOut: "Location timed out; try again or enter the coordinates manually",
         locateDenied: "Location was denied; allow it in system settings and retry, or enter the coordinates manually",
+        releaseNotesAutoDesc: "Show what changed automatically after Dayline updates to a new version (never on first-run onboarding).",
+        releaseNotesAutoName: "Show release notes after updating",
+        releaseNotesCommand: "Show release notes",
+        releaseNotesGotIt: "Got it",
+        releaseNotesModalTitle: "What\u2019s new in Dayline v{version}",
+        releaseNotesSettingDesc: "See what changed in the current version and the last few releases.",
+        releaseNotesSettingName: "Release notes",
+        releaseNotesSponsorAfdian: "Afdian",
+        releaseNotesSponsorWechat: "WeChat",
+        releaseNotesTruncated: "You skipped several versions, so only the latest few are shown here. Use the button below for the full changelog.",
+        releaseNotesViewFullChangelog: "View full changelog",
         veryGood: "Very good",
         veryLow: "Very low",
         viewRefreshFailed: "Failed to refresh the view: {error}",
@@ -2103,6 +2246,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "Enter temperature",
         weatherManualRecordedAt: "Manually recorded {date} at {time}",
         setWeatherTemperatureCommand: "Set the weather temperature",
+        sponsorCardBlogHome: "Visit my blog",
+        sponsorCardBlogSponsor: "Sponsor page",
+        sponsorCardQrHint: "Scan with your phone, any amount",
+        sponsorCardSponsorAction: "Sponsor options",
+        sponsorCardStarCta: "Or give it a Star\u{1F31F} to support the author!",
+        sponsorCardTitle: "Buy the author a coffee\u2615\uFE0F",
         weekStart: "Week starts on",
         weekStartDesc: "Choose the first weekday shown in the calendar.",
         weekStartMonday: "Monday",
@@ -2514,6 +2663,17 @@ var init_i18n = __esm({
         locateUnavailable: "\u3053\u306E\u7AEF\u672B\u3067\u306F\u4F4D\u7F6E\u60C5\u5831\u3092\u5229\u7528\u3067\u304D\u307E\u305B\u3093\u3002\u7DEF\u5EA6\u30FB\u7D4C\u5EA6\u3092\u624B\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044",
         locateTimedOut: "\u6E2C\u4F4D\u304C\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8\u3057\u307E\u3057\u305F\u3002\u518D\u8A66\u884C\u3059\u308B\u304B\u624B\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044",
         locateDenied: "\u4F4D\u7F6E\u60C5\u5831\u304C\u62D2\u5426\u3055\u308C\u307E\u3057\u305F\u3002\u30B7\u30B9\u30C6\u30E0\u8A2D\u5B9A\u3067\u8A31\u53EF\u3057\u3066\u518D\u8A66\u884C\u3059\u308B\u304B\u3001\u624B\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044",
+        releaseNotesAutoDesc: "Dayline \u304C\u65B0\u3057\u3044\u30D0\u30FC\u30B8\u30E7\u30F3\u306B\u66F4\u65B0\u3055\u308C\u305F\u3068\u304D\u3001\u5909\u66F4\u5185\u5BB9\u3092\u81EA\u52D5\u3067\u8868\u793A\u3057\u307E\u3059\uFF08\u521D\u56DE\u30AC\u30A4\u30C9\u306E\u3068\u304D\u306F\u8868\u793A\u3057\u307E\u305B\u3093\uFF09\u3002",
+        releaseNotesAutoName: "\u66F4\u65B0\u5F8C\u306B\u30EA\u30EA\u30FC\u30B9\u30CE\u30FC\u30C8\u3092\u8868\u793A",
+        releaseNotesCommand: "\u30EA\u30EA\u30FC\u30B9\u30CE\u30FC\u30C8\u3092\u8868\u793A",
+        releaseNotesGotIt: "\u9589\u3058\u308B",
+        releaseNotesModalTitle: "Dayline v{version} \u306E\u65B0\u6A5F\u80FD",
+        releaseNotesSettingDesc: "\u73FE\u5728\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u3068\u6700\u8FD1\u306E\u30EA\u30EA\u30FC\u30B9\u306E\u5909\u66F4\u5185\u5BB9\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002",
+        releaseNotesSettingName: "\u30EA\u30EA\u30FC\u30B9\u30CE\u30FC\u30C8",
+        releaseNotesSponsorAfdian: "Afdian",
+        releaseNotesSponsorWechat: "WeChat",
+        releaseNotesTruncated: "\u8907\u6570\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u3092\u307E\u305F\u3044\u3060\u305F\u3081\u3001\u6700\u65B0\u306E\u6570\u30D0\u30FC\u30B8\u30E7\u30F3\u306E\u307F\u8868\u793A\u3057\u3066\u3044\u307E\u3059\u3002\u4E0B\u306E\u30DC\u30BF\u30F3\u304B\u3089\u3059\u3079\u3066\u306E\u5909\u66F4\u5C65\u6B74\u3092\u3054\u89A7\u3044\u305F\u3060\u3051\u307E\u3059\u3002",
+        releaseNotesViewFullChangelog: "\u3059\u3079\u3066\u306E\u5909\u66F4\u5C65\u6B74\u3092\u898B\u308B",
         veryGood: "\u3068\u3066\u3082\u826F\u3044",
         veryLow: "\u3068\u3066\u3082\u4F4E\u3044",
         viewRefreshFailed: "\u30D3\u30E5\u30FC\u306E\u66F4\u65B0\u306B\u5931\u6557\u3057\u307E\u3057\u305F\uFF1A{error}",
@@ -2543,6 +2703,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "\u6C17\u6E29\u3092\u5165\u529B",
         weatherManualRecordedAt: "{date} {time} \u306B\u624B\u52D5\u3067\u8A18\u9332",
         setWeatherTemperatureCommand: "\u5929\u6C17\u306E\u6C17\u6E29\u3092\u5165\u529B",
+        sponsorCardBlogHome: "\u30D6\u30ED\u30B0\u3092\u898B\u308B",
+        sponsorCardBlogSponsor: "\u652F\u63F4\u30DA\u30FC\u30B8",
+        sponsorCardQrHint: "\u30B9\u30DE\u30DB\u3067\u30B9\u30AD\u30E3\u30F3\u3001\u91D1\u984D\u81EA\u7531",
+        sponsorCardSponsorAction: "\u652F\u63F4\u65B9\u6CD5",
+        sponsorCardStarCta: "Star\u{1F31F} \u3067\u3082\u4F5C\u8005\u3092\u5FDC\u63F4\u3067\u304D\u307E\u3059\uFF01",
+        sponsorCardTitle: "\u4F5C\u8005\u306B\u30B3\u30FC\u30D2\u30FC\u3092\u4E00\u676F\u2615\uFE0F",
         weekStart: "\u9031\u306E\u59CB\u307E\u308A",
         weekStartDesc: "\u30AB\u30EC\u30F3\u30C0\u30FC\u3067\u9031\u306E\u6700\u521D\u306B\u8868\u793A\u3059\u308B\u66DC\u65E5\u3092\u9078\u629E\u3057\u307E\u3059\u3002",
         weekStartMonday: "\u6708\u66DC\u65E5",
@@ -2954,6 +3120,17 @@ var init_i18n = __esm({
         locateUnavailable: "\uC774 \uAE30\uAE30\uC5D0\uC11C\uB294 \uC704\uCE58\uB97C \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uC88C\uD45C\uB97C \uC9C1\uC811 \uC785\uB825\uD558\uC138\uC694",
         locateTimedOut: "\uC704\uCE58 \uD655\uC778 \uC2DC\uAC04\uC774 \uCD08\uACFC\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uAC70\uB098 \uC9C1\uC811 \uC785\uB825\uD558\uC138\uC694",
         locateDenied: "\uC704\uCE58\uAC00 \uAC70\uBD80\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uC2DC\uC2A4\uD15C \uC124\uC815\uC5D0\uC11C \uD5C8\uC6A9\uD55C \uB4A4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uAC70\uB098 \uC9C1\uC811 \uC785\uB825\uD558\uC138\uC694",
+        releaseNotesAutoDesc: "Dayline\uC774 \uC0C8 \uBC84\uC804\uC73C\uB85C \uC5C5\uB370\uC774\uD2B8\uB418\uBA74 \uBCC0\uACBD \uC0AC\uD56D\uC744 \uC790\uB3D9\uC73C\uB85C \uD45C\uC2DC\uD569\uB2C8\uB2E4(\uCCAB \uC0AC\uC6A9 \uC548\uB0B4 \uC2DC\uC5D0\uB294 \uD45C\uC2DC\uD558\uC9C0 \uC54A\uC74C).",
+        releaseNotesAutoName: "\uC5C5\uB370\uC774\uD2B8 \uD6C4 \uB9B4\uB9AC\uC2A4 \uB178\uD2B8 \uD45C\uC2DC",
+        releaseNotesCommand: "\uB9B4\uB9AC\uC2A4 \uB178\uD2B8 \uD45C\uC2DC",
+        releaseNotesGotIt: "\uD655\uC778",
+        releaseNotesModalTitle: "Dayline v{version} \uC0C8\uB85C\uC6B4 \uAE30\uB2A5",
+        releaseNotesSettingDesc: "\uD604\uC7AC \uBC84\uC804\uACFC \uCD5C\uADFC \uB9B4\uB9AC\uC2A4\uC758 \uBCC0\uACBD \uC0AC\uD56D\uC744 \uD655\uC778\uD569\uB2C8\uB2E4.",
+        releaseNotesSettingName: "\uB9B4\uB9AC\uC2A4 \uB178\uD2B8",
+        releaseNotesSponsorAfdian: "Afdian",
+        releaseNotesSponsorWechat: "WeChat",
+        releaseNotesTruncated: "\uC5EC\uB7EC \uBC84\uC804\uC744 \uAC78\uB108\uB6F0\uC5C8\uC73C\uBBC0\uB85C \uCD5C\uC2E0 \uBA87 \uAC1C \uBC84\uC804\uB9CC \uD45C\uC2DC\uD569\uB2C8\uB2E4. \uC544\uB798 \uBC84\uD2BC\uC5D0\uC11C \uC804\uCCB4 \uBCC0\uACBD \uB0B4\uC5ED\uC744 \uD655\uC778\uD558\uC138\uC694.",
+        releaseNotesViewFullChangelog: "\uC804\uCCB4 \uBCC0\uACBD \uB0B4\uC5ED \uBCF4\uAE30",
         veryGood: "\uB9E4\uC6B0 \uC88B\uC74C",
         veryLow: "\uB9E4\uC6B0 \uB098\uC068",
         viewRefreshFailed: "\uBDF0 \uC0C8\uB85C\uACE0\uCE68 \uC2E4\uD328: {error}",
@@ -2983,6 +3160,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "\uC628\uB3C4 \uC785\uB825",
         weatherManualRecordedAt: "{date} {time}\uC5D0 \uC218\uB3D9\uC73C\uB85C \uAE30\uB85D",
         setWeatherTemperatureCommand: "\uB0A0\uC528 \uC628\uB3C4 \uC785\uB825",
+        sponsorCardBlogHome: "\uBE14\uB85C\uADF8 \uAD6C\uACBD\uD558\uAE30",
+        sponsorCardBlogSponsor: "\uD6C4\uC6D0 \uD398\uC774\uC9C0",
+        sponsorCardQrHint: "\uD734\uB300\uD3F0\uC73C\uB85C \uC2A4\uCE94, \uAE08\uC561 \uC790\uC720",
+        sponsorCardSponsorAction: "\uD6C4\uC6D0 \uBC29\uBC95",
+        sponsorCardStarCta: "Star\u{1F31F} \uB85C\uB3C4 \uC791\uC131\uC790\uB97C \uC751\uC6D0\uD560 \uC218 \uC788\uC5B4\uC694!",
+        sponsorCardTitle: "\uC791\uC131\uC790\uC5D0\uAC8C \uCEE4\uD53C \uD55C \uC794\u2615\uFE0F",
         weekStart: "\uD55C \uC8FC\uC758 \uC2DC\uC791",
         weekStartDesc: "\uCE98\uB9B0\uB354\uC5D0 \uD45C\uC2DC\uD560 \uC8FC\uC758 \uCCAB \uBC88\uC9F8 \uC694\uC77C\uC744 \uC120\uD0DD\uD569\uB2C8\uB2E4.",
         weekStartMonday: "\uC6D4\uC694\uC77C",
@@ -3394,6 +3577,17 @@ var init_i18n = __esm({
         locateUnavailable: "Localisation indisponible sur cet appareil ; saisissez les coordonn\xE9es manuellement",
         locateTimedOut: "Localisation expir\xE9e ; r\xE9essayez ou saisissez les coordonn\xE9es manuellement",
         locateDenied: "Localisation refus\xE9e ; autorisez-la dans les r\xE9glages syst\xE8me puis r\xE9essayez, ou saisissez les coordonn\xE9es manuellement",
+        releaseNotesAutoDesc: "Affiche automatiquement les nouveaut\xE9s apr\xE8s une mise \xE0 jour de Dayline (jamais pendant la visite initiale).",
+        releaseNotesAutoName: "Afficher les notes de version apr\xE8s une mise \xE0 jour",
+        releaseNotesCommand: "Afficher les notes de version",
+        releaseNotesGotIt: "Compris",
+        releaseNotesModalTitle: "Nouveaut\xE9s de Dayline v{version}",
+        releaseNotesSettingDesc: "D\xE9couvrez les changements de la version actuelle et des derni\xE8res versions.",
+        releaseNotesSettingName: "Notes de version",
+        releaseNotesSponsorAfdian: "Afdian",
+        releaseNotesSponsorWechat: "WeChat",
+        releaseNotesTruncated: "Plusieurs versions ont \xE9t\xE9 saut\xE9es : seules les plus r\xE9centes sont affich\xE9es ici. Utilisez le bouton ci-dessous pour voir tout l\u2019historique.",
+        releaseNotesViewFullChangelog: "Voir tout l\u2019historique",
         veryGood: "Tr\xE8s bien",
         veryLow: "Tr\xE8s bas",
         viewRefreshFailed: "Impossible d'actualiser la vue : {error}",
@@ -3423,6 +3617,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "Saisir la temp\xE9rature",
         weatherManualRecordedAt: "Saisi manuellement le {date} \xE0 {time}",
         setWeatherTemperatureCommand: "Saisir la temp\xE9rature m\xE9t\xE9o",
+        sponsorCardBlogHome: "Visiter mon blog",
+        sponsorCardBlogSponsor: "Page de don",
+        sponsorCardQrHint: "Scannez avec votre t\xE9l\xE9phone, montant libre",
+        sponsorCardSponsorAction: "Soutenir",
+        sponsorCardStarCta: "Ou laissez une Star\u{1F31F} pour soutenir l'auteur !",
+        sponsorCardTitle: "Offrir un caf\xE9 \xE0 l'auteur\u2615\uFE0F",
         weekStart: "Premier jour de la semaine",
         weekStartDesc: "Choisir le premier jour de la semaine affich\xE9 dans le calendrier.",
         weekStartMonday: "Lundi",
@@ -3834,6 +4034,17 @@ var init_i18n = __esm({
         locateUnavailable: "Standort ist auf diesem Ger\xE4t nicht verf\xFCgbar; Koordinaten bitte manuell eingeben",
         locateTimedOut: "Standortermittlung abgelaufen; erneut versuchen oder manuell eingeben",
         locateDenied: "Standort wurde verweigert; in den Systemeinstellungen erlauben und erneut versuchen oder manuell eingeben",
+        releaseNotesAutoDesc: "Versionshinweise nach einem Update von Dayline automatisch anzeigen (nie w\xE4hrend der Ersteinf\xFChrung).",
+        releaseNotesAutoName: "Versionshinweise nach dem Update anzeigen",
+        releaseNotesCommand: "Versionshinweise anzeigen",
+        releaseNotesGotIt: "Verstanden",
+        releaseNotesModalTitle: "Neu in Dayline v{version}",
+        releaseNotesSettingDesc: "Zeigt \xC4nderungen der aktuellen und der letzten Versionen.",
+        releaseNotesSettingName: "Versionshinweise",
+        releaseNotesSponsorAfdian: "Afdian",
+        releaseNotesSponsorWechat: "WeChat",
+        releaseNotesTruncated: "Mehrere Versionen wurden \xFCbersprungen. Hier erscheinen nur die neuesten. \xDCber die Schaltfl\xE4che unten finden Sie das vollst\xE4ndige Protokoll.",
+        releaseNotesViewFullChangelog: "Vollst\xE4ndiges \xC4nderungsprotokoll ansehen",
         veryGood: "Sehr gut",
         veryLow: "Sehr niedrig",
         viewRefreshFailed: "Ansicht konnte nicht aktualisiert werden: {error}",
@@ -3863,6 +4074,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "Temperatur eingeben",
         weatherManualRecordedAt: "Manuell erfasst am {date} um {time}",
         setWeatherTemperatureCommand: "Wettertemperatur eingeben",
+        sponsorCardBlogHome: "Meinen Blog besuchen",
+        sponsorCardBlogSponsor: "Spenden-Seite",
+        sponsorCardQrHint: "Mit dem Handy scannen, Betrag frei",
+        sponsorCardSponsorAction: "Unterst\xFCtzen",
+        sponsorCardStarCta: "Oder gib einen Star\u{1F31F}, um den Autor zu unterst\xFCtzen!",
+        sponsorCardTitle: "Kauf dem Autor einen Kaffee\u2615\uFE0F",
         weekStart: "Wochenbeginn",
         weekStartDesc: "W\xE4hlen Sie den ersten Wochentag f\xFCr die Kalenderansicht.",
         weekStartMonday: "Montag",
@@ -4274,6 +4491,17 @@ var init_i18n = __esm({
         locateUnavailable: "La ubicaci\xF3n no est\xE1 disponible en este dispositivo; introduce las coordenadas manualmente",
         locateTimedOut: "La ubicaci\xF3n ha caducado; reintenta o introduce las coordenadas manualmente",
         locateDenied: "Ubicaci\xF3n denegada; perm\xEDtela en los ajustes del sistema y reintenta, o introduce las coordenadas manualmente",
+        releaseNotesAutoDesc: "Muestra autom\xE1ticamente las novedades tras actualizar Dayline (nunca durante la introducci\xF3n inicial).",
+        releaseNotesAutoName: "Mostrar notas de la versi\xF3n tras actualizar",
+        releaseNotesCommand: "Mostrar notas de la versi\xF3n",
+        releaseNotesGotIt: "Entendido",
+        releaseNotesModalTitle: "Novedades de Dayline v{version}",
+        releaseNotesSettingDesc: "Consulta los cambios de la versi\xF3n actual y de las \xFAltimas versiones.",
+        releaseNotesSettingName: "Notas de la versi\xF3n",
+        releaseNotesSponsorAfdian: "Afdian",
+        releaseNotesSponsorWechat: "WeChat",
+        releaseNotesTruncated: "Te has saltado varias versiones, as\xED que aqu\xED solo se muestran las m\xE1s recientes. Usa el bot\xF3n inferior para ver el registro completo.",
+        releaseNotesViewFullChangelog: "Ver registro completo de cambios",
         veryGood: "Muy bien",
         veryLow: "Muy bajo",
         viewRefreshFailed: "Error al actualizar la vista: {error}",
@@ -4303,6 +4531,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "Introducir temperatura",
         weatherManualRecordedAt: "Registrado manualmente el {date} a las {time}",
         setWeatherTemperatureCommand: "Introducir la temperatura del tiempo",
+        sponsorCardBlogHome: "Visitar mi blog",
+        sponsorCardBlogSponsor: "P\xE1gina de donaci\xF3n",
+        sponsorCardQrHint: "Escanea con tu m\xF3vil, cualquier importe",
+        sponsorCardSponsorAction: "Formas de apoyo",
+        sponsorCardStarCta: "\xA1O deja una Star\u{1F31F} para apoyar al autor!",
+        sponsorCardTitle: "Invita un caf\xE9 al autor\u2615\uFE0F",
         weekStart: "Inicio de la semana",
         weekStartDesc: "Selecciona el primer d\xEDa de la semana en la vista del calendario.",
         weekStartMonday: "Lunes",
@@ -4714,6 +4948,17 @@ var init_i18n = __esm({
         locateUnavailable: "\u0413\u0435\u043E\u043F\u043E\u0437\u0438\u0446\u0438\u044F \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435; \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u044B \u0432\u0440\u0443\u0447\u043D\u0443\u044E",
         locateTimedOut: "\u0412\u0440\u0435\u043C\u044F \u043E\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438\u044F \u043C\u0435\u0441\u0442\u043E\u043F\u043E\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u0438\u0441\u0442\u0435\u043A\u043B\u043E; \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u0438\u043B\u0438 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u044B \u0432\u0440\u0443\u0447\u043D\u0443\u044E",
         locateDenied: "\u0412 \u0433\u0435\u043E\u043F\u043E\u0437\u0438\u0446\u0438\u0438 \u043E\u0442\u043A\u0430\u0437\u0430\u043D\u043E; \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u0435\u0451 \u0432 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u044B\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u0438\u043B\u0438 \u0432\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u044B \u0432\u0440\u0443\u0447\u043D\u0443\u044E",
+        releaseNotesAutoDesc: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u0441\u043F\u0438\u0441\u043E\u043A \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439 \u043F\u043E\u0441\u043B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F Dayline (\u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u0432\u043E \u0432\u0440\u0435\u043C\u044F \u043F\u0435\u0440\u0432\u043E\u0433\u043E \u0437\u0430\u043F\u0443\u0441\u043A\u0430).",
+        releaseNotesAutoName: "\u041F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u0436\u0443\u0440\u043D\u0430\u043B \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439 \u043F\u043E\u0441\u043B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
+        releaseNotesCommand: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0436\u0443\u0440\u043D\u0430\u043B \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439",
+        releaseNotesGotIt: "\u041F\u043E\u043D\u044F\u0442\u043D\u043E",
+        releaseNotesModalTitle: "\u0427\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E \u0432 Dayline v{version}",
+        releaseNotesSettingDesc: "\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0432 \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u0438 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u0432\u0435\u0440\u0441\u0438\u044F\u0445.",
+        releaseNotesSettingName: "\u0416\u0443\u0440\u043D\u0430\u043B \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439",
+        releaseNotesSponsorAfdian: "Afdian",
+        releaseNotesSponsorWechat: "WeChat",
+        releaseNotesTruncated: "\u0412\u044B \u043F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u043B\u0438 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0435\u0440\u0441\u0438\u0439, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0437\u0434\u0435\u0441\u044C \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u044B \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435. \u041F\u043E\u043B\u043D\u044B\u0439 \u0436\u0443\u0440\u043D\u0430\u043B \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043F\u043E \u043A\u043D\u043E\u043F\u043A\u0435 \u043D\u0438\u0436\u0435.",
+        releaseNotesViewFullChangelog: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u043E\u043B\u043D\u044B\u0439 \u0436\u0443\u0440\u043D\u0430\u043B \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439",
         veryGood: "\u041E\u0442\u043B\u0438\u0447\u043D\u043E",
         veryLow: "\u041E\u0447\u0435\u043D\u044C \u043F\u043B\u043E\u0445\u043E",
         viewRefreshFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u043F\u0440\u0435\u0434\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u0438\u0435: {error}",
@@ -4743,6 +4988,12 @@ var init_i18n = __esm({
         weatherEditTemperature: "\u0412\u0432\u0435\u0441\u0442\u0438 \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0443",
         weatherManualRecordedAt: "\u0417\u0430\u043F\u0438\u0441\u0430\u043D\u043E \u0432\u0440\u0443\u0447\u043D\u0443\u044E {date} \u0432 {time}",
         setWeatherTemperatureCommand: "\u0412\u0432\u0435\u0441\u0442\u0438 \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0443 \u043F\u043E\u0433\u043E\u0434\u044B",
+        sponsorCardBlogHome: "\u0417\u0430\u0433\u043B\u044F\u043D\u0443\u0442\u044C \u0432 \u0431\u043B\u043E\u0433",
+        sponsorCardBlogSponsor: "\u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0438",
+        sponsorCardQrHint: "\u041E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u0443\u0439\u0442\u0435 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043E\u043C, \u0441\u0443\u043C\u043C\u0430 \u043B\u044E\u0431\u0430\u044F",
+        sponsorCardSponsorAction: "\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0430\u0442\u044C",
+        sponsorCardStarCta: "\u0418\u043B\u0438 \u043F\u043E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 Star\u{1F31F} \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443 \u0430\u0432\u0442\u043E\u0440\u0430!",
+        sponsorCardTitle: "\u0423\u0433\u043E\u0441\u0442\u0438\u0442\u044C \u0430\u0432\u0442\u043E\u0440\u0430 \u043A\u043E\u0444\u0435\u2615\uFE0F",
         weekStart: "\u041D\u0430\u0447\u0430\u043B\u043E \u043D\u0435\u0434\u0435\u043B\u0438",
         weekStartDesc: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043F\u0435\u0440\u0432\u044B\u0439 \u0434\u0435\u043D\u044C \u043D\u0435\u0434\u0435\u043B\u0438 \u0434\u043B\u044F \u043E\u0442\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u0432 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u0435.",
         weekStartMonday: "\u041F\u043E\u043D\u0435\u0434\u0435\u043B\u044C\u043D\u0438\u043A",
@@ -5049,6 +5300,270 @@ var init_geolocation = __esm({
   }
 });
 
+// assets/dayline-wordmark-compact.svg
+var dayline_wordmark_compact_default;
+var init_dayline_wordmark_compact = __esm({
+  "assets/dayline-wordmark-compact.svg"() {
+    dayline_wordmark_compact_default = '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="36" viewBox="0 0 250 36" role="img" aria-labelledby="dayline-compact-title dayline-compact-desc">\n  <title id="dayline-compact-title">Dayline</title>\n  <desc id="dayline-compact-desc">Dayline wordmark.</desc>\n  <g fill="currentColor" fill-rule="nonzero">\n    <path d="M 35.232 17.088 Q 35.232 12.624 33.576 9.384 Q 31.920 6.144 29.208 4.056 Q 26.496 1.968 23.088 0.984 Q 19.680 0.000 16.176 0.000 L 3.504 0.000 L 3.504 33.984 L 15.792 33.984 Q 19.392 33.984 22.896 33.144 Q 26.400 32.304 29.136 30.360 Q 31.872 28.416 33.552 25.152 Q 35.232 21.888 35.232 17.088 Z M 26.688 17.088 Q 26.688 19.968 25.752 21.864 Q 24.816 23.760 23.256 24.888 Q 21.696 26.016 19.704 26.496 Q 17.712 26.976 15.600 26.976 L 11.520 26.976 L 11.520 7.104 L 15.408 7.104 Q 17.616 7.104 19.656 7.608 Q 21.696 8.112 23.256 9.264 Q 24.816 10.416 25.752 12.336 Q 26.688 14.256 26.688 17.088 Z" transform="translate(14.5 35) scale(1 -1)" />\n    <path d="M 26.544 0.000 L 23.904 6.672 L 10.752 6.672 L 8.256 0.000 L -0.672 0.000 L 13.584 33.984 L 21.552 33.984 L 35.664 0.000 Z M 17.424 24.912 L 13.104 13.248 L 21.648 13.248 Z" transform="translate(52.552 35) scale(1 -1)" />\n    <path d="M 20.016 14.400 L 20.016 0.000 L 11.808 0.000 L 11.808 14.400 L -0.960 33.984 L 8.976 33.984 L 16.224 21.408 L 23.472 33.984 L 33.072 33.984 Z" transform="translate(88.444 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 11.760 33.984 L 11.760 7.152 L 24.912 7.152 L 24.912 0.000 Z" transform="translate(121.456 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 11.760 33.984 L 11.760 0.000 Z" transform="translate(147.604 35) scale(1 -1)" />\n    <path d="M 25.104 0.000 L 11.424 22.224 L 11.280 22.224 L 11.472 0.000 L 3.504 0.000 L 3.504 33.984 L 12.864 33.984 L 26.496 11.808 L 26.640 11.808 L 26.448 33.984 L 34.416 33.984 L 34.416 0.000 Z" transform="translate(163.768 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 26.352 33.984 L 26.352 27.024 L 11.424 27.024 L 11.424 20.640 L 25.536 20.640 L 25.536 14.064 L 11.424 14.064 L 11.424 7.008 L 27.216 7.008 L 27.216 0.000 Z" transform="translate(202.588 35) scale(1 -1)" />\n  </g>\n</svg>\n';
+  }
+});
+
+// src/settings-support.ts
+function createChevron(doc) {
+  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.7");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", CHEVRON_PATH);
+  svg.appendChild(path);
+  return svg;
+}
+function createRow(doc, name, description) {
+  const row = doc.createElement("div");
+  row.className = "setting-item";
+  const info = doc.createElement("div");
+  info.className = "setting-item-info";
+  const title = doc.createElement("div");
+  title.className = "setting-item-name";
+  title.textContent = name;
+  info.appendChild(title);
+  const desc2 = doc.createElement("div");
+  desc2.className = "setting-item-description";
+  desc2.textContent = description;
+  info.appendChild(desc2);
+  row.appendChild(info);
+  const control = doc.createElement("div");
+  control.className = "setting-item-control";
+  row.appendChild(control);
+  return { row, control };
+}
+function renderSupportSection(container, options) {
+  const doc = options.doc ?? container.ownerDocument ?? document;
+  const localize2 = options.localize;
+  const repositoryUrl = options.repositoryUrl ?? SUPPORT_REPOSITORY_URL;
+  const root = doc.createElement("div");
+  root.className = SUPPORT_CONTAINER_CLASS;
+  root.dataset.daylineSettingsSupport = "";
+  const about = createRow(
+    doc,
+    localize2("supportAboutName"),
+    localize2("supportAboutDesc", { version: options.version ?? "" })
+  );
+  root.appendChild(about.row);
+  if (options.checkUpdate) {
+    const checkUpdate = options.checkUpdate;
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = SUPPORT_CHECK_CLASS;
+    button.textContent = localize2("supportCheckUpdate");
+    about.control.appendChild(button);
+    const runCheck = async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = localize2("supportChecking");
+      try {
+        await checkUpdate();
+      } finally {
+        button.disabled = false;
+        button.textContent = localize2("supportCheckUpdate");
+      }
+    };
+    button.addEventListener("click", () => {
+      void runCheck();
+    });
+  }
+  const coffee = createRow(doc, localize2("supportCoffeeName"), localize2("supportCoffeeDesc"));
+  root.appendChild(coffee.row);
+  drawerIdCounter += 1;
+  const drawerId = `dayline-settings-support-drawer-${drawerIdCounter}`;
+  const toggle = doc.createElement("button");
+  toggle.type = "button";
+  toggle.className = SUPPORT_TOGGLE_CLASS;
+  toggle.setAttribute("aria-expanded", "true");
+  toggle.setAttribute("aria-controls", drawerId);
+  const toggleLabel = doc.createElement("span");
+  toggleLabel.className = SUPPORT_TOGGLE_LABEL_CLASS;
+  toggleLabel.textContent = localize2("supportCollapse");
+  toggle.appendChild(toggleLabel);
+  toggle.appendChild(createChevron(doc));
+  coffee.control.appendChild(toggle);
+  const drawer = doc.createElement("div");
+  drawer.className = SUPPORT_DRAWER_CLASS;
+  drawer.id = drawerId;
+  const qr = doc.createElement("img");
+  qr.className = SUPPORT_QR_CLASS;
+  qr.src = options.qrSrc;
+  qr.alt = localize2("supportQrAlt");
+  qr.decoding = "async";
+  drawer.appendChild(qr);
+  const detail = doc.createElement("div");
+  detail.className = `${SUPPORT_CONTAINER_CLASS}-detail`;
+  const title = doc.createElement("p");
+  title.className = `${SUPPORT_CONTAINER_CLASS}-title`;
+  title.textContent = localize2("supportScanTitle");
+  detail.appendChild(title);
+  const note = doc.createElement("p");
+  note.className = `${SUPPORT_CONTAINER_CLASS}-note`;
+  note.textContent = localize2("supportScanNote");
+  detail.appendChild(note);
+  const uses = doc.createElement("p");
+  uses.className = `${SUPPORT_CONTAINER_CLASS}-uses`;
+  uses.textContent = localize2("supportUses");
+  detail.appendChild(uses);
+  const star = doc.createElement("p");
+  star.className = SUPPORT_STAR_CLASS;
+  const starLink = doc.createElement("a");
+  starLink.href = repositoryUrl;
+  starLink.target = "_blank";
+  starLink.rel = "noopener noreferrer";
+  starLink.textContent = localize2("supportStar");
+  star.appendChild(starLink);
+  detail.appendChild(star);
+  drawer.appendChild(detail);
+  root.appendChild(drawer);
+  const setOpen = (next) => {
+    drawer.hidden = !next;
+    toggle.setAttribute("aria-expanded", next ? "true" : "false");
+    toggleLabel.textContent = localize2(next ? "supportCollapse" : "supportExpand");
+    root.classList.toggle("is-open", next);
+  };
+  setOpen(true);
+  toggle.addEventListener("click", () => setOpen(drawer.hidden));
+  container.appendChild(root);
+  return root;
+}
+var SUPPORT_SECTION_ID, SUPPORT_CONTAINER_CLASS, SUPPORT_TOGGLE_CLASS, SUPPORT_TOGGLE_LABEL_CLASS, SUPPORT_CHECK_CLASS, SUPPORT_DRAWER_CLASS, SUPPORT_QR_CLASS, SUPPORT_STAR_CLASS, SUPPORT_REPOSITORY_URL, CHEVRON_PATH, drawerIdCounter;
+var init_settings_support = __esm({
+  "src/settings-support.ts"() {
+    "use strict";
+    SUPPORT_SECTION_ID = "support";
+    SUPPORT_CONTAINER_CLASS = "dayline-settings-support";
+    SUPPORT_TOGGLE_CLASS = "dayline-settings-support-toggle";
+    SUPPORT_TOGGLE_LABEL_CLASS = "dayline-settings-support-toggle-label";
+    SUPPORT_CHECK_CLASS = "dayline-settings-support-check";
+    SUPPORT_DRAWER_CLASS = "dayline-settings-support-drawer";
+    SUPPORT_QR_CLASS = "dayline-settings-support-qr";
+    SUPPORT_STAR_CLASS = "dayline-settings-support-star";
+    SUPPORT_REPOSITORY_URL = "https://github.com/Haoo-7/Obsidian-Dayline";
+    CHEVRON_PATH = "M6 9l6 6 6-6";
+    drawerIdCounter = 0;
+  }
+});
+
+// src/plugin-update-check.ts
+function getRequest() {
+  if (!obsidianRequest) obsidianRequest = require("obsidian").requestUrl;
+  return obsidianRequest;
+}
+function parseVersion(value) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)/i.exec(String(value ?? "").trim());
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+function compareVersions(candidate, current) {
+  const a = parseVersion(candidate);
+  const b = parseVersion(current);
+  if (!a || !b) return 0;
+  for (let index = 0; index < 3; index += 1) {
+    if (a[index] > b[index]) return 1;
+    if (a[index] < b[index]) return -1;
+  }
+  return 0;
+}
+function latestPublishedVersion(stats, pluginId = PLUGIN_ID2) {
+  if (!stats || typeof stats !== "object") return null;
+  const entry = stats[pluginId];
+  if (!entry || typeof entry !== "object") return null;
+  let newest = null;
+  for (const key of Object.keys(entry)) {
+    if (!parseVersion(key)) continue;
+    if (newest === null || compareVersions(key, newest) > 0) newest = key;
+  }
+  return newest;
+}
+function describe(error) {
+  if (error && typeof error === "object" && "message" in error) {
+    return String(error.message);
+  }
+  return String(error ?? "unknown error");
+}
+function readJson(response) {
+  if (response.json && typeof response.json === "object") return response.json;
+  if (typeof response.text === "string" && response.text.trim() !== "") {
+    try {
+      return JSON.parse(response.text);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timed out")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+async function checkForUpdate(currentVersion, pluginId = PLUGIN_ID2, request = getRequest(), now = Date.now()) {
+  let stats;
+  const fresh = cachedStats && now - cachedStats.at < STATS_CACHE_TTL_MS ? cachedStats.stats : null;
+  if (fresh) {
+    stats = fresh;
+  } else {
+    let response;
+    try {
+      response = await withTimeout(request({ url: COMMUNITY_STATS_URL, throw: false }), UPDATE_TIMEOUT_MS);
+    } catch (error) {
+      return { status: "error", error: describe(error) };
+    }
+    const status = typeof response?.status === "number" ? response.status : 0;
+    if (status >= 400) return { status: "error", error: `HTTP ${status}` };
+    stats = readJson(response ?? {});
+    if (!stats) return { status: "error", error: "unreadable response" };
+    cachedStats = { at: now, stats };
+  }
+  if (!stats[pluginId]) {
+    return { status: "error", error: "not listed in the community catalogue" };
+  }
+  const latest = latestPublishedVersion(stats, pluginId);
+  if (!latest) return { status: "error", error: "no published version" };
+  return compareVersions(latest, currentVersion) > 0 ? { status: "update", version: latest } : { status: "current", version: latest };
+}
+var COMMUNITY_STATS_URL, PLUGIN_ID2, STATS_CACHE_TTL_MS, UPDATE_TIMEOUT_MS, obsidianRequest, cachedStats;
+var init_plugin_update_check = __esm({
+  "src/plugin-update-check.ts"() {
+    "use strict";
+    COMMUNITY_STATS_URL = "https://raw.githubusercontent.com/obsidianmd/obsidian-releases/master/community-plugin-stats.json";
+    PLUGIN_ID2 = "dayline-journal";
+    STATS_CACHE_TTL_MS = 10 * 60 * 1e3;
+    UPDATE_TIMEOUT_MS = 15e3;
+    cachedStats = null;
+  }
+});
+
+// assets/sponsor-wechat.jpg
+var sponsor_wechat_default;
+var init_sponsor_wechat = __esm({
+  "assets/sponsor-wechat.jpg"() {
+    sponsor_wechat_default = "data:image/jpeg;base64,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3du445gcg/RlBB/A0ul+CvF+syiDTNFu52PGRCwX8WYAD8TX6v7RQFFfnsfBzCc93Vlbtp+Z9T/r7iOW3Ir9z4w+H37Nd1JPHqXj+RUhQhhZRNuZ/wDrq44A9Qv519j2ltb2cEVpaxrFDCoREUYVVUYAA7ACrG2lAxX6PknD2Fy+n7PDRt3fV+rPlMxzStip89Z3/QWiiivbPOCiiigAooooAKKKKACiiigD/9H9/KKKKACiiigAooooAKKKKACiiigAooooAKKKKAPmb9pT9k34TftV6PomjfFOO92eH7l7m1ksZ/s8g80BZEYlXBRwozxkYGCK988NeHNG8IeH9N8LeHbVLLS9ItorS1gQfLHBAgRFH0UCt2igBD0r5c+Hnxp/Zg/aE+JWq6X4LutM8TeMfh87K80tlm4tQJDGz2080YJQP8paJsZx6gn6jIzXz98Jv2W/gf8ABDxh4l8efDTw4uk614sYtfTCaWQEM5lZI0dmWNC53FUAGcdgMAH0BjHvRu7U6vlL9sjw/wDtF+Jvgrd6X+y/qY0vxkbu3YyCWOCV7RS3mpDLL8iOTtOTjKggHJoA+qlxninnjmvKPgdp/wAS9J+EnhPTfjJeR6h42trCJNWuIirLJcgfMdyhVYgYDMoAJyR1r1ZulAHxf4q/bm+EnhD9qHSv2VdTtb9vEOpm3i+2okZsobm7j8yCFyXEm5wV5CYBYD1I+0Ac1+N/7R37D/xo+If7fHgz9oDwSlmfCsFxo91qFzLOiyWraW6+YvknDPvRF2Fc8nnGM1+x460AV769tNNsrjUb+Vbe1tY3llkc4VI0BZmY9gAMmvFvgh+0j8G/2i7DVtS+EPiFNdh0ScW93iKWFo2cEodsqoSrgHaw4OD6V7Rf2NpqdjcabqES3FrdxvFLG4yrxuCrKR3BBINeJfAv9mn4Nfs4afq+m/CDQRokOuXC3F3meWdpGQEIu6VmIVATtUcDJ9aAPeK+Tf2hP2Lvgh+034j8OeK/idZXTal4a+WGSzn+z+fBvEnkT/K26MNkjG1hk4bk19ZUUARxRJCixRgKiABQOwHA/SpKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//S/fyiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAA8jFNxTqKAExS0UUANC470uOc0tFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB//T/fyiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9T9/KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==";
+  }
+});
+
 // src/weather-manual.ts
 function asText(value) {
   if (typeof value === "string") return value;
@@ -5150,10 +5665,10 @@ var init_weather_manual = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js
+// node_modules/mediabunny/dist/modules/shared/bitstream.js
 var Bitstream;
 var init_bitstream = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/bitstream.js"() {
+  "node_modules/mediabunny/dist/modules/shared/bitstream.js"() {
     Bitstream = class _Bitstream {
       constructor(bytes) {
         this.bytes = bytes;
@@ -5217,10 +5732,10 @@ var init_bitstream = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js
+// node_modules/mediabunny/dist/modules/shared/aac-misc.js
 var aacFrequencyTable, aacChannelMap, parseAacAudioSpecificConfig;
 var init_aac_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/aac-misc.js"() {
+  "node_modules/mediabunny/dist/modules/shared/aac-misc.js"() {
     init_bitstream();
     aacFrequencyTable = [
       96e3,
@@ -5272,10 +5787,10 @@ var init_aac_misc = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js
+// node_modules/mediabunny/dist/modules/src/logging.js
 var LogLevel, Logging;
 var init_logging = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/logging.js"() {
+  "node_modules/mediabunny/dist/modules/src/logging.js"() {
     init_misc();
     (function(LogLevel2) {
       LogLevel2[LogLevel2["Silent"] = 0] = "Silent";
@@ -5331,7 +5846,7 @@ var init_logging = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js
+// node_modules/mediabunny/dist/modules/src/misc.js
 function assert(x) {
   if (!x) {
     throw new Error("Assertion failed.");
@@ -5339,7 +5854,7 @@ function assert(x) {
 }
 var normalizeRotation, last, readExpGolomb, readSignedExpGolomb, toUint8Array, toDataView, textDecoder, invertObject, COLOR_PRIMARIES_MAP, COLOR_PRIMARIES_MAP_INVERSE, TRANSFER_CHARACTERISTICS_MAP, TRANSFER_CHARACTERISTICS_MAP_INVERSE, MATRIX_COEFFICIENTS_MAP, MATRIX_COEFFICIENTS_MAP_INVERSE, AsyncMutex, HEX_STRING_REGEX, bytesToHexString, hexStringToBytes, reverseBitsU32, binarySearchExact, binarySearchLessOrEqual, promiseWithResolvers, removeItem, findLast, findLastIndex, assertNever, getUint24, clamp, UNDETERMINED_LANGUAGE, roundIfAlmostInteger, roundToMultiple, roundToDivisor, ilog, ISO_639_2_REGEX, isIso639Dash2LanguageCode, SECOND_TO_MICROSECOND_FACTOR, mergeRequestInit, normalizeHeaders, retriedFetch, isChromiumCache, isChromium, chromiumVersionCache, getChromiumVersion, coalesceIndex, closedIntervalsOverlap, base64ToBytes, uint8ArraysAreEqual, polyfillSymbolDispose, isNumber, arrayCount, arrayArgmin, simplifyRational, wait, EventEmitter;
 var init_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/misc.js"() {
+  "node_modules/mediabunny/dist/modules/src/misc.js"() {
     init_logging();
     normalizeRotation = (rotation) => {
       const mappedRotation = (rotation % 360 + 360) % 360;
@@ -5775,10 +6290,10 @@ var init_misc = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js
+// node_modules/mediabunny/dist/modules/src/codec.js
 var PCM_AUDIO_CODECS, NON_PCM_AUDIO_CODECS, AUDIO_CODECS, AVC_LEVEL_TABLE, VP9_LEVEL_TABLE, VP9_DEFAULT_SUFFIX, AV1_DEFAULT_SUFFIX, PRORES_FOURCCS, extractVideoCodecString, extractAudioCodecString, OPUS_SAMPLE_RATE, PCM_CODEC_REGEX, parsePcmCodec, VALID_VIDEO_CODEC_STRING_PREFIXES;
 var init_codec = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec.js"() {
+  "node_modules/mediabunny/dist/modules/src/codec.js"() {
     init_aac_misc();
     init_misc();
     PCM_AUDIO_CODECS = [
@@ -6088,19 +6603,19 @@ var init_codec = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js
+// node_modules/mediabunny/dist/modules/shared/ac3-misc.js
 var AC3_SAMPLE_RATES, EAC3_REDUCED_SAMPLE_RATES;
 var init_ac3_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/ac3-misc.js"() {
+  "node_modules/mediabunny/dist/modules/shared/ac3-misc.js"() {
     AC3_SAMPLE_RATES = [48e3, 44100, 32e3];
     EAC3_REDUCED_SAMPLE_RATES = [24e3, 22050, 16e3];
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js
+// node_modules/mediabunny/dist/modules/src/codec-data.js
 var AvcNalUnitType, HevcNalUnitType, iterateNalUnitsInAnnexB, iterateNalUnitsInLengthPrefixed, iterateAvcNalUnits, extractNalUnitTypeForAvc, removeEmulationPreventionBytes, ANNEX_B_START_CODE, extractAvcDecoderConfigurationRecord, AVC_HEVC_ASPECT_RATIO_IDC_TABLE, parseAvcSps, skipAvcHrdParameters, iterateHevcNalUnits, extractNalUnitTypeForHevc, parseHevcSps, extractHevcDecoderConfigurationRecord, parseProfileTierLevel, skipScalingListData, skipAllStRefPicSets, skipStRefPicSet, parseHevcVui, skipHevcHrdParameters, skipSubLayerHrdParameters, HevcNaluOrderState, extractVp9CodecInfoFromPacket, iterateAv1PacketObus, extractAv1CodecInfoFromPacket, parseOpusIdentificationHeader, OPUS_FRAME_DURATION_TABLE, parseOpusTocByte, parseModesFromVorbisSetupPacket, determineVideoPacketType, FlacBlockType, readVorbisComments, AC3_ACMOD_CHANNEL_COUNTS, AC3_FRAME_SIZES, AC3_REGISTRATION_DESCRIPTOR, EAC3_REGISTRATION_DESCRIPTOR, parseEac3Config, getEac3SampleRate, getEac3ChannelCount;
 var init_codec_data = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/codec-data.js"() {
+  "node_modules/mediabunny/dist/modules/src/codec-data.js"() {
     init_codec();
     init_misc();
     init_logging();
@@ -7887,10 +8402,10 @@ var init_codec_data = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js
+// node_modules/mediabunny/dist/modules/src/demuxer.js
 var Demuxer;
 var init_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/demuxer.js"() {
     Demuxer = class {
       constructor(input) {
         this.input = input;
@@ -7901,10 +8416,10 @@ var init_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js
+// node_modules/mediabunny/dist/modules/src/packet.js
 var PLACEHOLDER_DATA, EncodedPacket;
 var init_packet = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/packet.js"() {
+  "node_modules/mediabunny/dist/modules/src/packet.js"() {
     init_misc();
     PLACEHOLDER_DATA = /* @__PURE__ */ new Uint8Array(0);
     EncodedPacket = class _EncodedPacket {
@@ -8068,10 +8583,10 @@ var init_packet = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js
+// node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js
 var buildIsobmffMimeType, parsePsshBoxContents, psshBoxesAreEqual;
 var init_isobmff_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js"() {
+  "node_modules/mediabunny/dist/modules/src/isobmff/isobmff-misc.js"() {
     init_misc();
     buildIsobmffMimeType = (info) => {
       const base = info.hasVideo ? "video/" : info.hasAudio ? "audio/" : "application/";
@@ -8114,10 +8629,10 @@ var init_isobmff_misc = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js
+// node_modules/mediabunny/dist/modules/src/metadata.js
 var RichImageData, AttachedFile, DEFAULT_TRACK_DISPOSITION;
 var init_metadata = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/metadata.js"() {
+  "node_modules/mediabunny/dist/modules/src/metadata.js"() {
     RichImageData = class {
       /** Creates a new {@link RichImageData}. */
       constructor(data, mimeType) {
@@ -8164,10 +8679,10 @@ var init_metadata = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js
+// node_modules/mediabunny/dist/modules/src/source.js
 var DEFAULT_MIN_READ_POSITION, DEFAULT_MAX_READ_POSITION, sourceFinalizationRegistry, Source, SourceRef, PathedSource, sourceRequestsAreEqual, URL_SOURCE_MIN_LOAD_AMOUNT, DEFAULT_RETRY_DELAY, warnedOrigins, UrlSource, BYTE_RANGE_REGEX, parseByteRangeHeader, PREFETCH_PROFILES, ReadOrchestrator, RangedSource;
 var init_source = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/source.js"() {
+  "node_modules/mediabunny/dist/modules/src/source.js"() {
     init_misc();
     init_input();
     init_logging();
@@ -9167,10 +9682,10 @@ var init_source = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js
+// node_modules/mediabunny/dist/modules/src/reader.js
 var Reader, FileSlice, checkIsInRange, readBytes, readU8, readU16, readU16Be, readU24Be, readI16Be, readU32, readU32Be, readU32Le, readI32Be, readI32Le, readU64, readU64Be, readI64Be, readI64Le, readF32Be, readF64Be, readAscii;
 var init_reader = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/reader.js"() {
+  "node_modules/mediabunny/dist/modules/src/reader.js"() {
     init_input();
     init_misc();
     init_source();
@@ -9430,10 +9945,10 @@ var init_reader = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js
+// node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js
 var MIN_BOX_HEADER_SIZE, MAX_BOX_HEADER_SIZE, readBoxHeader, readFixed_16_16, readFixed_2_30, readIsomVariableInteger, readMetadataStringShort, readDataBox;
 var init_isobmff_reader = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js"() {
+  "node_modules/mediabunny/dist/modules/src/isobmff/isobmff-reader.js"() {
     init_metadata();
     init_misc();
     init_reader();
@@ -9509,10 +10024,10 @@ var init_isobmff_reader = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js
+// node_modules/mediabunny/dist/modules/src/aes.js
 var AES_128_BLOCK_SIZE, Te4, Td0, Td1, Td2, Td3, Td4, rcon, tablesGenerated, generateAesTables, Aes128CbcContext;
 var init_aes = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/aes.js"() {
+  "node_modules/mediabunny/dist/modules/src/aes.js"() {
     init_misc();
     AES_128_BLOCK_SIZE = 16;
     Te4 = new Uint32Array(256);
@@ -9646,10 +10161,10 @@ var init_aes = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js
+// node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js
 var IsobmffDemuxer, IsobmffTrackBacking, IsobmffVideoTrackBacking, IsobmffAudioTrackBacking, getSampleIndexForTimestamp, getKeyframeSampleIndexForTimestamp, getSampleInfo, getNextKeyframeIndexForSample, offsetFragmentTrackDataByTimestamp, extractRotationFromMatrix, sampleTableIsEmpty, getOrCreateEncryptionAuxInfo, resolveEncryptionAuxInfo, decryptSample, decryptCtr, decryptCbcs, collectCryptRanges;
 var init_isobmff_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/isobmff/isobmff-demuxer.js"() {
     init_aac_misc();
     init_codec();
     init_codec_data();
@@ -12581,7 +13096,7 @@ var init_isobmff_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js
+// node_modules/mediabunny/dist/modules/src/matroska/ebml.js
 function assertDefinedSize(size) {
   if (size === void 0) {
     throw new Error("Undefined element size is used in a place where it is not supported.");
@@ -12589,7 +13104,7 @@ function assertDefinedSize(size) {
 }
 var EBMLId, LEVEL_0_EBML_IDS, LEVEL_1_EBML_IDS, LEVEL_0_AND_1_EBML_IDS, MAX_VAR_INT_SIZE, MIN_HEADER_SIZE, MAX_HEADER_SIZE, readVarIntSize, readVarInt, readUnsignedInt, readUnsignedBigInt, readElementId, readElementSize, readElementHeader, readAsciiString, readUnicodeString, readFloat, searchForNextElementId, resync, CODEC_STRING_MAP;
 var init_ebml = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/ebml.js"() {
+  "node_modules/mediabunny/dist/modules/src/matroska/ebml.js"() {
     init_misc();
     init_reader();
     (function(EBMLId2) {
@@ -12925,10 +13440,10 @@ var init_ebml = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js
+// node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js
 var buildMatroskaMimeType;
 var init_matroska_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js"() {
+  "node_modules/mediabunny/dist/modules/src/matroska/matroska-misc.js"() {
     buildMatroskaMimeType = (info) => {
       const base = info.hasVideo ? "video/" : info.hasAudio ? "audio/" : "application/";
       let string = base + (info.isWebM ? "webm" : "x-matroska");
@@ -12941,10 +13456,10 @@ var init_matroska_misc = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js
+// node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js
 var BlockLacing, ContentEncodingScope, ContentCompAlgo, METADATA_ELEMENTS, MAX_RESYNC_LENGTH, MatroskaDemuxer, MatroskaTrackBacking, MatroskaVideoTrackBacking, MatroskaAudioTrackBacking;
 var init_matroska_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/matroska/matroska-demuxer.js"() {
     init_codec_data();
     init_codec();
     init_demuxer();
@@ -14992,10 +15507,10 @@ var init_matroska_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js
+// node_modules/mediabunny/dist/modules/shared/mp3-misc.js
 var MP3_FRAME_HEADER_SIZE, SAMPLING_RATES, KILOBIT_RATES, XING, INFO, computeMp3FrameSize, computeAverageMp3FrameSize, getXingOffset, readMp3FrameHeader, decodeSynchsafe, XingFlags, getMp3ChannelCount;
 var init_mp3_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/shared/mp3-misc.js"() {
+  "node_modules/mediabunny/dist/modules/shared/mp3-misc.js"() {
     MP3_FRAME_HEADER_SIZE = 4;
     SAMPLING_RATES = [44100, 48e3, 32e3];
     KILOBIT_RATES = [
@@ -15262,10 +15777,10 @@ var init_mp3_misc = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js
+// node_modules/mediabunny/dist/modules/src/id3.js
 var Id3V2HeaderFlags, Id3V2TextEncoding, ID3_V1_TAG_SIZE, ID3_V2_HEADER_SIZE, ID3_V1_GENRES, parseId3V1Tag, readId3V1String, readId3V2Header, parseId3V2Tag, Id3V2Reader;
 var init_id3 = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/id3.js"() {
+  "node_modules/mediabunny/dist/modules/src/id3.js"() {
     init_mp3_misc();
     init_logging();
     init_misc();
@@ -15966,10 +16481,10 @@ var init_id3 = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js
+// node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js
 var readNextMp3FrameHeader;
 var init_mp3_reader = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js"() {
+  "node_modules/mediabunny/dist/modules/src/mp3/mp3-reader.js"() {
     init_mp3_misc();
     init_reader();
     readNextMp3FrameHeader = async (reader, startPos, until, ref = null) => {
@@ -16001,10 +16516,10 @@ var init_mp3_reader = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js
+// node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js
 var Mp3Demuxer, Mp3AudioTrackBacking;
 var init_mp3_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/mp3/mp3-demuxer.js"() {
     init_demuxer();
     init_metadata();
     init_misc();
@@ -16312,10 +16827,10 @@ var init_mp3_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js
+// node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js
 var OGGS, OGG_CRC_POLYNOMIAL, OGG_CRC_TABLE, computeOggPageCrc, extractSampleMetadata, buildOggMimeType;
 var init_ogg_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js"() {
+  "node_modules/mediabunny/dist/modules/src/ogg/ogg-misc.js"() {
     init_codec_data();
     init_misc();
     OGGS = 1399285583;
@@ -16383,10 +16898,10 @@ var init_ogg_misc = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js
+// node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js
 var MIN_PAGE_HEADER_SIZE, MAX_PAGE_HEADER_SIZE, MAX_PAGE_SIZE, readPageHeader, findNextPageHeader;
 var init_ogg_reader = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js"() {
+  "node_modules/mediabunny/dist/modules/src/ogg/ogg-reader.js"() {
     init_reader();
     init_ogg_misc();
     MIN_PAGE_HEADER_SIZE = 27;
@@ -16447,10 +16962,10 @@ var init_ogg_reader = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js
+// node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js
 var OggDemuxer, OggAudioTrackBacking, findPacketStartPosition, findPreviousPacketEndPosition;
 var init_ogg_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/ogg/ogg-demuxer.js"() {
     init_codec();
     init_codec_data();
     init_demuxer();
@@ -17138,10 +17653,10 @@ var init_ogg_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js
+// node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js
 var WaveFormat, WaveDemuxer, PACKET_SIZE_IN_FRAMES, WaveAudioTrackBacking;
 var init_wave_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/wave/wave-demuxer.js"() {
     init_demuxer();
     init_metadata();
     init_misc();
@@ -17595,10 +18110,10 @@ var init_wave_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js
+// node_modules/mediabunny/dist/modules/src/adts/adts-reader.js
 var MIN_ADTS_FRAME_HEADER_SIZE, MAX_ADTS_FRAME_HEADER_SIZE, readAdtsFrameHeader;
 var init_adts_reader = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-reader.js"() {
+  "node_modules/mediabunny/dist/modules/src/adts/adts-reader.js"() {
     init_bitstream();
     init_reader();
     MIN_ADTS_FRAME_HEADER_SIZE = 7;
@@ -17656,10 +18171,10 @@ var init_adts_reader = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js
+// node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js
 var SAMPLES_PER_AAC_FRAME, AdtsDemuxer, AdtsAudioTrackBacking;
 var init_adts_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/adts/adts-demuxer.js"() {
     init_aac_misc();
     init_demuxer();
     init_id3();
@@ -17928,10 +18443,10 @@ var init_adts_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js
+// node_modules/mediabunny/dist/modules/src/flac/flac-misc.js
 var getBlockSizeOrUncommon, getSampleRateOrUncommon, readCodedNumber, readBlockSize, readSampleRate, calculateCrc8;
 var init_flac_misc = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-misc.js"() {
+  "node_modules/mediabunny/dist/modules/src/flac/flac-misc.js"() {
     init_bitstream();
     init_misc();
     init_reader();
@@ -18064,10 +18579,10 @@ var init_flac_misc = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js
+// node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js
 var FlacDemuxer, FlacAudioTrackBacking;
 var init_flac_demuxer = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js"() {
+  "node_modules/mediabunny/dist/modules/src/flac/flac-demuxer.js"() {
     init_codec_data();
     init_demuxer();
     init_misc();
@@ -18541,10 +19056,10 @@ var init_flac_demuxer = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js
+// node_modules/mediabunny/dist/modules/src/input-format.js
 var InputFormat, IsobmffInputFormat, Mp4InputFormat, QuickTimeInputFormat, MatroskaInputFormat, Mp3InputFormat, WaveInputFormat, OggInputFormat, FlacInputFormat, AdtsInputFormat, MP4, QTFF, MATROSKA, MP3, WAVE, OGG, ADTS, FLAC, validateInputFormatOptions;
 var init_input_format = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-format.js"() {
+  "node_modules/mediabunny/dist/modules/src/input-format.js"() {
     init_isobmff_demuxer();
     init_ebml();
     init_matroska_demuxer();
@@ -18932,19 +19447,19 @@ var init_input_format = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js
+// node_modules/mediabunny/dist/modules/src/custom-coder.js
 var customVideoDecoders, customAudioDecoders;
 var init_custom_coder = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/custom-coder.js"() {
+  "node_modules/mediabunny/dist/modules/src/custom-coder.js"() {
     customVideoDecoders = [];
     customAudioDecoders = [];
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js
+// node_modules/mediabunny/dist/modules/src/media-sink.js
 var validatePacketRetrievalOptions, validateTimestamp, maybeFixPacketType, EncodedPacketSink;
 var init_media_sink = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/media-sink.js"() {
+  "node_modules/mediabunny/dist/modules/src/media-sink.js"() {
     init_input();
     init_input_track();
     init_misc();
@@ -19206,10 +19721,10 @@ var init_media_sink = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js
+// node_modules/mediabunny/dist/modules/src/input-track.js
 var InputTrack, requireSync, toValidatedPredicate, InputVideoTrack, InputAudioTrack, desc, prefer, toValidatedInputTrackQuery, mergeInputTrackQueries, queryInputTracks;
 var init_input_track = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input-track.js"() {
+  "node_modules/mediabunny/dist/modules/src/input-track.js"() {
     init_codec_data();
     init_custom_coder();
     init_logging();
@@ -19978,10 +20493,10 @@ var init_input_track = __esm({
   }
 });
 
-// ../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js
+// node_modules/mediabunny/dist/modules/src/input.js
 var DEFAULT_SOURCE_CACHE_GROUP, Input, UnsupportedInputFormatError, InputDisposedError;
 var init_input = __esm({
-  "../../../Users/haoo/Desktop/Obsidian-Calendar-Sidebar/node_modules/mediabunny/dist/modules/src/input.js"() {
+  "node_modules/mediabunny/dist/modules/src/input.js"() {
     init_input_format();
     init_input_track();
     init_misc();
@@ -27606,6 +28121,746 @@ var init_mobile_diagnostics = __esm({
   }
 });
 
+// src/release-notes.ts
+var release_notes_exports = {};
+__export(release_notes_exports, {
+  RELEASE_NOTES_LOCAL_STORAGE_KEY: () => RELEASE_NOTES_LOCAL_STORAGE_KEY,
+  RELEASE_NOTES_MAX_AUTO_VERSIONS: () => RELEASE_NOTES_MAX_AUTO_VERSIONS,
+  RELEASE_NOTES_SECTION_ORDER: () => RELEASE_NOTES_SECTION_ORDER,
+  RELEASE_NOTES_SECTION_TITLES: () => RELEASE_NOTES_SECTION_TITLES,
+  RELEASE_NOTES_START_DELAY_MS: () => RELEASE_NOTES_START_DELAY_MS,
+  RELEASE_NOTES_VERSION_KEY: () => RELEASE_NOTES_VERSION_KEY,
+  buildReleaseNotesMarkdown: () => buildReleaseNotesMarkdown,
+  higherShownVersion: () => higherShownVersion,
+  linkifyIssueReferences: () => linkifyIssueReferences,
+  parseReleaseNotesChangelog: () => parseReleaseNotesChangelog,
+  prefersChineseReleaseNotes: () => prefersChineseReleaseNotes,
+  resolveAutoShowDecision: () => resolveAutoShowDecision
+});
+function normalizeMarkdown(markdown) {
+  return typeof markdown === "string" ? markdown.replace(/\r\n?/g, "\n") : "";
+}
+function sectionKindOf(title) {
+  const trimmed = title.trim();
+  const direct = SECTION_KIND_BY_LABEL[trimmed] ?? SECTION_KIND_BY_LABEL[trimmed.toLowerCase()];
+  if (direct) return direct;
+  if (/^also included\b/i.test(trimmed) || /^从\s*\d+(?:\.\d+){0,2}\s*升级还可体验/.test(trimmed)) {
+    return "added";
+  }
+  return null;
+}
+function hasHan(text) {
+  return /[一-鿿]/.test(text);
+}
+function updateFence(state, line) {
+  if (state) {
+    const match2 = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+    if (match2 && match2[1][0] === state.char && match2[1].length >= state.length) return null;
+    return state;
+  }
+  const match = FENCE_OPEN_RE.exec(line);
+  if (!match) return null;
+  const run = match[1];
+  if (run[0] === "`" && match[2].includes("`")) return null;
+  return { char: run[0], length: run.length };
+}
+function splitOutsideFences(text, predicate) {
+  const segments = [];
+  let current = [];
+  let fence = null;
+  for (const line of text.split("\n")) {
+    if (!fence && predicate(line)) {
+      segments.push(current.join("\n"));
+      current = [];
+      continue;
+    }
+    current.push(line);
+    fence = updateFence(fence, line);
+  }
+  segments.push(current.join("\n"));
+  return segments;
+}
+function splitRawChunks(markdown) {
+  const chunks = [];
+  let heading = null;
+  let bodyLines = [];
+  let fence = null;
+  const flush = () => {
+    if (heading === null) return;
+    const versionMatch = /^v?(\d+\.\d+\.\d+)(?:\s|[（(]|$)/i.exec(heading);
+    const parsed = versionMatch ? parseVersion(versionMatch[1]) : null;
+    if (parsed) {
+      const dateMatch = /(\d{4}-\d{2}-\d{2})/.exec(heading);
+      chunks.push({
+        version: parsed.join("."),
+        date: dateMatch ? dateMatch[1] : "",
+        heading,
+        body: bodyLines.join("\n")
+      });
+    }
+  };
+  for (const line of markdown.split("\n")) {
+    const h2 = !fence ? /^##[ \t]+(.+?)[ \t]*$/.exec(line) : null;
+    if (h2) {
+      flush();
+      heading = h2[1];
+      bodyLines = [];
+      continue;
+    }
+    if (heading !== null) bodyLines.push(line);
+    fence = updateFence(fence, line);
+  }
+  flush();
+  return chunks;
+}
+function parseLanguageHalf(segment) {
+  const lines = segment.split("\n");
+  const introLines = [];
+  const sections = /* @__PURE__ */ new Map();
+  let currentKind = null;
+  let currentLines = [];
+  let seenHeading = false;
+  let primaryLanguage = null;
+  let introLanguage = null;
+  let introHasList = false;
+  let fence = null;
+  let restSegment = null;
+  const flush = () => {
+    if (currentKind) {
+      const body = currentLines.join("\n").trim();
+      if (body) {
+        const list = sections.get(currentKind) ?? [];
+        list.push(body);
+        sections.set(currentKind, list);
+      }
+    }
+    currentKind = null;
+    currentLines = [];
+  };
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const wasInFence = fence !== null;
+    fence = updateFence(fence, line);
+    const inCode = wasInFence || fence !== null;
+    const h3 = !inCode ? /^###[ \t]+(.+?)[ \t]*$/.exec(line) : null;
+    if (h3) {
+      const title = h3[1].trim();
+      const kind = sectionKindOf(title);
+      if (kind) {
+        const titleLanguage = hasHan(title) ? "zh" : "en";
+        const legacyList = !primaryLanguage && introHasList && introLanguage === "en" && title === "\u529F\u80FD";
+        if (legacyList || primaryLanguage && titleLanguage !== primaryLanguage) {
+          restSegment = lines.slice(index).join("\n");
+          break;
+        }
+        primaryLanguage = titleLanguage;
+      }
+      flush();
+      seenHeading = true;
+      currentKind = kind;
+      continue;
+    }
+    if (!inCode && /^#{1,6}\s+/.test(line)) {
+      flush();
+      seenHeading = true;
+      continue;
+    }
+    if (!seenHeading) {
+      introLines.push(line);
+      if (!inCode && line.trim()) {
+        introLanguage ?? (introLanguage = hasHan(line) ? "zh" : "en");
+        if (/^\s*[-*+]\s/.test(line)) introHasList = true;
+      }
+    } else if (currentKind) {
+      currentLines.push(line);
+    }
+  }
+  flush();
+  const intro = introLines.join("\n").trim();
+  const sectionList = [];
+  for (const kind of RELEASE_NOTES_SECTION_ORDER) {
+    const list = sections.get(kind);
+    if (list?.length) sectionList.push({ kind, markdown: list.join("\n\n") });
+  }
+  if (!intro && !sectionList.length) return { language: null, intro: "", sections: [], restSegment };
+  return { language: primaryLanguage ?? introLanguage, intro, sections: sectionList, restSegment };
+}
+function parseLanguageSegments(segment) {
+  const parsedSegments = [];
+  let remaining = segment;
+  while (remaining !== null) {
+    const parsed = parseLanguageHalf(remaining);
+    if (parsed.intro || parsed.sections.length) parsedSegments.push(parsed);
+    remaining = parsed.restSegment;
+  }
+  return parsedSegments;
+}
+function parseReleaseNotesChangelog(markdown) {
+  const byVersion = /* @__PURE__ */ new Map();
+  for (const chunk of splitRawChunks(normalizeMarkdown(markdown))) {
+    let entry = byVersion.get(chunk.version);
+    if (!entry) {
+      entry = {
+        date: chunk.date,
+        halves: {
+          en: { intro: [], sections: /* @__PURE__ */ new Map() },
+          zh: { intro: [], sections: /* @__PURE__ */ new Map() }
+        }
+      };
+      byVersion.set(chunk.version, entry);
+    } else if (!entry.date && chunk.date) {
+      entry.date = chunk.date;
+    }
+    let language = hasHan(chunk.heading) ? "zh" : "en";
+    splitOutsideFences(chunk.body, (line) => /^---[ \t]*$/.test(line)).forEach((segment) => {
+      parseLanguageSegments(segment).forEach((parsed) => {
+        language = parsed.language ?? language;
+        const half = entry.halves[language];
+        if (parsed.intro) half.intro.push(parsed.intro);
+        for (const section of parsed.sections) {
+          const list = half.sections.get(section.kind) ?? [];
+          list.push(section.markdown);
+          half.sections.set(section.kind, list);
+        }
+      });
+    });
+  }
+  const parts = [];
+  for (const [version, entry] of byVersion) {
+    for (const language of ["en", "zh"]) {
+      const half = entry.halves[language];
+      const sections = [];
+      for (const kind of RELEASE_NOTES_SECTION_ORDER) {
+        const list = half.sections.get(kind);
+        if (list?.length) sections.push({ kind, markdown: list.join("\n\n") });
+      }
+      const intro = half.intro.join("\n\n").trim();
+      if (!intro && !sections.length) continue;
+      parts.push({ version, date: entry.date, language, intro, sections });
+    }
+  }
+  parts.sort((a, b) => compareVersions(b.version, a.version));
+  return parts;
+}
+function prefersChineseReleaseNotes(displayLanguage) {
+  return displayLanguage === "zh" || displayLanguage === "zh-tw";
+}
+function validVersion(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const parsed = parseVersion(value);
+  return parsed ? parsed.join(".") : null;
+}
+function higherShownVersion(synced, local) {
+  const a = validVersion(synced);
+  const b = validVersion(local);
+  if (a && b) return compareVersions(a, b) >= 0 ? a : b;
+  return a ?? b;
+}
+function resolveAutoShowDecision(options) {
+  const current = validVersion(options.currentVersion);
+  if (!current) return { action: "skip" };
+  const lastShown = higherShownVersion(options.lastShownVersion, options.localLastShownVersion);
+  if (!options.hasPersistedSettings) {
+    if (lastShown && compareVersions(current, lastShown) <= 0) return { action: "skip" };
+    return { action: "mark", version: current };
+  }
+  if (!lastShown) {
+    if (!options.enabled) return { action: "mark", version: current };
+    return { action: "show", fromVersion: null, toVersion: current };
+  }
+  if (compareVersions(current, lastShown) <= 0) return { action: "skip" };
+  if (!options.enabled) return { action: "mark", version: current };
+  return { action: "show", fromVersion: lastShown, toVersion: current };
+}
+function linkifyIssueReferences(markdown, repositoryUrl = SUPPORT_REPOSITORY_URL) {
+  const linkifyPlain = (text) => text.replace(
+    /(\b(?:[Ff]ix(?:es|ed)?|[Cc]loses?|[Rr]esolves?)\s+|(?:修复|解决|关闭)\s*)#(\d+)(?!\d)(?!\]\()/g,
+    (_match, prefix, issueNumber) => `${prefix}[#${issueNumber}](${repositoryUrl}/issues/${issueNumber})`
+  );
+  const linkifyLine = (line) => {
+    let result = "";
+    let cursor = 0;
+    while (cursor < line.length) {
+      if (line[cursor] !== "`") {
+        const next = line.indexOf("`", cursor);
+        const end = next === -1 ? line.length : next;
+        result += linkifyPlain(line.slice(cursor, end));
+        cursor = end;
+        continue;
+      }
+      let openEnd = cursor;
+      while (openEnd < line.length && line[openEnd] === "`") openEnd += 1;
+      const delimiterLength = openEnd - cursor;
+      let closeStart = -1;
+      let scan = openEnd;
+      while (scan < line.length) {
+        if (line[scan] !== "`") {
+          scan += 1;
+          continue;
+        }
+        let closeEnd = scan;
+        while (closeEnd < line.length && line[closeEnd] === "`") closeEnd += 1;
+        if (closeEnd - scan === delimiterLength) {
+          closeStart = scan;
+          break;
+        }
+        scan = closeEnd;
+      }
+      if (closeStart === -1) {
+        result += linkifyPlain(line.slice(cursor, openEnd));
+        cursor = openEnd;
+      } else {
+        result += line.slice(cursor, closeStart + delimiterLength);
+        cursor = closeStart + delimiterLength;
+      }
+    }
+    return result;
+  };
+  let fence = null;
+  return markdown.split("\n").map((line) => {
+    const nextFence = updateFence(fence, line);
+    if (nextFence || fence) {
+      fence = nextFence;
+      return line;
+    }
+    return linkifyLine(line);
+  }).join("\n");
+}
+function localizePartMarkdown(part, displayLanguage) {
+  const titles = RELEASE_NOTES_SECTION_TITLES[displayLanguage] ?? RELEASE_NOTES_SECTION_TITLES.en;
+  const blocks = [];
+  if (part.intro.trim()) blocks.push(part.intro.trim());
+  for (const section of part.sections) {
+    if (!section.markdown.trim()) continue;
+    blocks.push(`### ${titles[section.kind] ?? section.kind}
+
+${section.markdown.trim()}`);
+  }
+  return linkifyIssueReferences(blocks.join("\n\n"));
+}
+function buildReleaseNotesMarkdown(parts, options) {
+  const toVersion = validVersion(options.toVersion) ?? options.toVersion;
+  const fromVersion = options.fromVersion ? validVersion(options.fromVersion) : null;
+  const preferZh = prefersChineseReleaseNotes(options.displayLanguage);
+  const versionSet = /* @__PURE__ */ new Set();
+  for (const part of parts) {
+    if (compareVersions(part.version, toVersion) > 0) continue;
+    if (fromVersion && compareVersions(part.version, fromVersion) <= 0) continue;
+    versionSet.add(part.version);
+  }
+  let orderedVersions = Array.from(versionSet).sort((a, b) => compareVersions(b, a));
+  const singleVersionAuto = fromVersion === null && options.recentVersions === void 0;
+  if (singleVersionAuto) orderedVersions = orderedVersions.slice(0, 1);
+  const requestedLimit = options.recentVersions ?? options.maxVersions ?? RELEASE_NOTES_MAX_AUTO_VERSIONS;
+  const maxVersions = Math.max(1, requestedLimit);
+  const selected = orderedVersions.slice(0, maxVersions);
+  const chunks = [];
+  const renderedVersions = [];
+  for (const version of selected) {
+    const candidates = parts.filter((part) => part.version === version);
+    const preferred = candidates.find((part) => part.language === "zh" === preferZh) ?? candidates.find((part) => part.language === "en") ?? candidates[0];
+    if (!preferred) continue;
+    const body = localizePartMarkdown(preferred, options.displayLanguage);
+    if (!body.trim()) continue;
+    renderedVersions.push(version);
+    chunks.push(`## ${version}
+
+${body}`);
+  }
+  return {
+    found: chunks.length > 0,
+    versions: renderedVersions,
+    markdown: chunks.join("\n\n"),
+    truncated: fromVersion !== null && orderedVersions.length > selected.length
+  };
+}
+var RELEASE_NOTES_VERSION_KEY, RELEASE_NOTES_LOCAL_STORAGE_KEY, RELEASE_NOTES_START_DELAY_MS, RELEASE_NOTES_MAX_AUTO_VERSIONS, RELEASE_NOTES_SECTION_ORDER, SECTION_KIND_BY_LABEL, RELEASE_NOTES_SECTION_TITLES, FENCE_OPEN_RE;
+var init_release_notes = __esm({
+  "src/release-notes.ts"() {
+    "use strict";
+    init_plugin_update_check();
+    init_settings_support();
+    RELEASE_NOTES_VERSION_KEY = "lastShownReleaseNotesVersion";
+    RELEASE_NOTES_LOCAL_STORAGE_KEY = "dayline-journal:last-shown-release-notes-version";
+    RELEASE_NOTES_START_DELAY_MS = 1200;
+    RELEASE_NOTES_MAX_AUTO_VERSIONS = 5;
+    RELEASE_NOTES_SECTION_ORDER = [
+      "added",
+      "changed",
+      "fixed",
+      "performance",
+      "removed",
+      "branding"
+    ];
+    SECTION_KIND_BY_LABEL = {
+      added: "added",
+      \u65B0\u589E: "added",
+      \u529F\u80FD: "added",
+      "also included": "added",
+      changed: "changed",
+      \u6539\u52A8: "changed",
+      \u53D8\u66F4: "changed",
+      improved: "changed",
+      \u6539\u8FDB: "changed",
+      \u4F18\u5316: "changed",
+      fixed: "fixed",
+      \u4FEE\u590D: "fixed",
+      performance: "performance",
+      \u6027\u80FD: "performance",
+      removed: "removed",
+      \u79FB\u9664: "removed",
+      branding: "branding",
+      \u54C1\u724C: "branding"
+    };
+    RELEASE_NOTES_SECTION_TITLES = {
+      en: { added: "Added", changed: "Changed", fixed: "Fixed", performance: "Performance", removed: "Removed", branding: "Branding" },
+      zh: { added: "\u65B0\u589E", changed: "\u6539\u52A8", fixed: "\u4FEE\u590D", performance: "\u6027\u80FD", removed: "\u79FB\u9664", branding: "\u54C1\u724C" },
+      "zh-tw": { added: "\u65B0\u589E", changed: "\u8B8A\u66F4", fixed: "\u4FEE\u5FA9", performance: "\u6548\u80FD", removed: "\u79FB\u9664", branding: "\u54C1\u724C" },
+      ja: { added: "\u8FFD\u52A0", changed: "\u5909\u66F4", fixed: "\u4FEE\u6B63", performance: "\u30D1\u30D5\u30A9\u30FC\u30DE\u30F3\u30B9", removed: "\u524A\u9664", branding: "\u30D6\u30E9\u30F3\u30C9" },
+      ko: { added: "\uCD94\uAC00\uB428", changed: "\uBCC0\uACBD\uB428", fixed: "\uC218\uC815\uB428", performance: "\uC131\uB2A5", removed: "\uC81C\uAC70\uB428", branding: "\uBE0C\uB79C\uB529" },
+      fr: { added: "Ajout\xE9", changed: "Modifi\xE9", fixed: "Corrig\xE9", performance: "Performance", removed: "Supprim\xE9", branding: "Identit\xE9" },
+      de: { added: "Neu", changed: "Ge\xE4ndert", fixed: "Behoben", performance: "Leistung", removed: "Entfernt", branding: "Branding" },
+      es: { added: "A\xF1adido", changed: "Cambiado", fixed: "Corregido", performance: "Rendimiento", removed: "Eliminado", branding: "Marca" },
+      ru: { added: "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E", changed: "\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u043E", fixed: "\u0418\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E", performance: "\u041F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C", removed: "\u0423\u0434\u0430\u043B\u0435\u043D\u043E", branding: "\u0411\u0440\u0435\u043D\u0434" }
+    };
+    FENCE_OPEN_RE = /^\s*(`{3,}|~{3,})(.*)$/;
+  }
+});
+
+// assets/cat-avatar.jpg
+var cat_avatar_default;
+var init_cat_avatar = __esm({
+  "assets/cat-avatar.jpg"() {
+    cat_avatar_default = "data:image/jpeg;base64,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";
+  }
+});
+
+// assets/afdian-qr.jpg
+var afdian_qr_default;
+var init_afdian_qr = __esm({
+  "assets/afdian-qr.jpg"() {
+    afdian_qr_default = "data:image/jpeg;base64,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";
+  }
+});
+
+// src/release-notes-sponsor.ts
+function sponsorSiteBaseUrl(language) {
+  return language === "zh" || language === "zh-tw" ? `${BLOG_ORIGIN_URL}/zh` : BLOG_ORIGIN_URL;
+}
+function sponsorPageUrl(language) {
+  return `${sponsorSiteBaseUrl(language)}/sponsor/`;
+}
+function externalLink(doc, cls, href, label, withIcon = true) {
+  const a = doc.createElement("a");
+  a.className = cls;
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  const textSpan = doc.createElement("span");
+  textSpan.textContent = label;
+  a.appendChild(textSpan);
+  if (withIcon) a.appendChild(createExternalIcon(doc));
+  return a;
+}
+function createExternalIcon(doc) {
+  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "11");
+  svg.setAttribute("height", "11");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  for (const d of ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"]) {
+    const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+function createChevron2(doc) {
+  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "m6 9 6 6 6-6");
+  svg.appendChild(path);
+  return svg;
+}
+function renderReleaseNotesSponsor(container, options = {}) {
+  const doc = options.doc ?? container.ownerDocument ?? document;
+  const settings = options.settings ?? {};
+  const methods = options.methods ?? RELEASE_NOTES_SPONSOR_METHODS;
+  const language = getDisplayLanguage(settings);
+  const text = (key) => t(settings, key);
+  const root = doc.createElement("div");
+  root.className = SPONSOR_CARD_CLASS;
+  const head = doc.createElement("div");
+  head.className = `${SPONSOR_CARD_CLASS}-head`;
+  const avatar = doc.createElement("img");
+  avatar.className = `${SPONSOR_CARD_CLASS}-avatar`;
+  avatar.src = cat_avatar_default;
+  avatar.alt = "";
+  avatar.decoding = "async";
+  head.appendChild(avatar);
+  const copy = doc.createElement("div");
+  copy.className = `${SPONSOR_CARD_CLASS}-copy`;
+  const title = doc.createElement("div");
+  title.className = `${SPONSOR_CARD_CLASS}-title`;
+  title.textContent = text("sponsorCardTitle");
+  copy.appendChild(title);
+  const starLine = doc.createElement("div");
+  starLine.className = `${SPONSOR_CARD_CLASS}-star-line`;
+  const starLink = externalLink(doc, `${SPONSOR_CARD_CLASS}-star-link`, SUPPORT_REPOSITORY_URL, text("sponsorCardStarCta"), false);
+  starLine.appendChild(starLink);
+  copy.appendChild(starLine);
+  head.appendChild(copy);
+  const bodyId = `dayline-rn-sponsor-body-${++sponsorIdCounter}`;
+  const toggle = doc.createElement("button");
+  toggle.type = "button";
+  toggle.className = `${SPONSOR_CARD_CLASS}-toggle`;
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", bodyId);
+  const toggleLabel = doc.createElement("span");
+  toggleLabel.className = `${SPONSOR_CARD_CLASS}-toggle-label`;
+  toggleLabel.textContent = text("sponsorCardSponsorAction");
+  toggle.appendChild(toggleLabel);
+  toggle.appendChild(createChevron2(doc));
+  head.appendChild(toggle);
+  root.appendChild(head);
+  const body = doc.createElement("div");
+  body.className = `${SPONSOR_CARD_CLASS}-body`;
+  body.id = bodyId;
+  body.hidden = true;
+  const grid = doc.createElement("div");
+  grid.className = `${SPONSOR_CARD_CLASS}-grid`;
+  grid.dataset.count = String(methods.length);
+  for (const method of methods) {
+    const plate = doc.createElement("div");
+    plate.className = `${SPONSOR_CARD_CLASS}-plate`;
+    const img = doc.createElement("img");
+    img.src = method.qrSrc;
+    img.alt = method.qrAltKey ? text(method.qrAltKey) : method.labelFallback ?? "";
+    img.decoding = "async";
+    plate.appendChild(img);
+    const name = doc.createElement("div");
+    name.className = `${SPONSOR_CARD_CLASS}-plate-name`;
+    name.textContent = method.labelKey ? text(method.labelKey) : method.labelFallback ?? "";
+    plate.appendChild(name);
+    if (method.href) {
+      const linkRow = doc.createElement("div");
+      linkRow.className = `${SPONSOR_CARD_CLASS}-plate-link-row`;
+      const label = method.linkLabel || method.href.replace(/^https?:\/\//, "");
+      linkRow.appendChild(externalLink(doc, `${SPONSOR_CARD_CLASS}-plate-link`, method.href, label));
+      plate.appendChild(linkRow);
+    } else {
+      const sub = doc.createElement("div");
+      sub.className = `${SPONSOR_CARD_CLASS}-plate-sub`;
+      sub.textContent = text("sponsorCardQrHint");
+      plate.appendChild(sub);
+    }
+    grid.appendChild(plate);
+  }
+  body.appendChild(grid);
+  const foot = doc.createElement("div");
+  foot.className = `${SPONSOR_CARD_CLASS}-foot`;
+  const note = doc.createElement("span");
+  note.className = `${SPONSOR_CARD_CLASS}-note`;
+  note.textContent = text("supportScanNote");
+  foot.appendChild(note);
+  const links = doc.createElement("div");
+  links.className = `${SPONSOR_CARD_CLASS}-links`;
+  links.appendChild(externalLink(doc, `${SPONSOR_CARD_CLASS}-blog-link`, sponsorPageUrl(language), text("sponsorCardBlogSponsor")));
+  links.appendChild(externalLink(doc, `${SPONSOR_CARD_CLASS}-blog-link`, `${sponsorSiteBaseUrl(language)}/`, text("sponsorCardBlogHome")));
+  foot.appendChild(links);
+  body.appendChild(foot);
+  root.appendChild(body);
+  toggle.addEventListener("click", () => {
+    const open = body.hidden;
+    body.hidden = !open;
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    toggleLabel.textContent = text(open ? "supportCollapse" : "sponsorCardSponsorAction");
+    root.classList.toggle("is-open", open);
+  });
+  container.appendChild(root);
+  return root;
+}
+var SPONSOR_CARD_CLASS, BLOG_ORIGIN_URL, AFDIAN_URL, RELEASE_NOTES_SPONSOR_METHODS, sponsorIdCounter;
+var init_release_notes_sponsor = __esm({
+  "src/release-notes-sponsor.ts"() {
+    "use strict";
+    init_i18n();
+    init_settings_support();
+    init_cat_avatar();
+    init_afdian_qr();
+    init_sponsor_wechat();
+    SPONSOR_CARD_CLASS = "dayline-rn-sponsor";
+    BLOG_ORIGIN_URL = "https://haoo-7.github.io";
+    AFDIAN_URL = "https://afdian.com/a/Haoo7";
+    RELEASE_NOTES_SPONSOR_METHODS = [
+      {
+        id: "wechat",
+        labelKey: "releaseNotesSponsorWechat",
+        labelFallback: "\u5FAE\u4FE1\u8D5E\u8D4F",
+        qrSrc: sponsor_wechat_default,
+        qrAltKey: "supportQrAlt"
+      },
+      {
+        id: "afdian",
+        labelKey: "releaseNotesSponsorAfdian",
+        labelFallback: "\u7231\u53D1\u7535",
+        qrSrc: afdian_qr_default,
+        href: AFDIAN_URL,
+        linkLabel: "afdian.com/a/Haoo7"
+      }
+    ];
+    sponsorIdCounter = 0;
+  }
+});
+
+// src/release-notes-modal.ts
+var release_notes_modal_exports = {};
+__export(release_notes_modal_exports, {
+  RELEASE_NOTES_BRAND_CLASS: () => RELEASE_NOTES_BRAND_CLASS,
+  RELEASE_NOTES_MODAL_CLASS: () => RELEASE_NOTES_MODAL_CLASS,
+  ReleaseNotesModal: () => ReleaseNotesModal,
+  releaseNotesChangelogUrl: () => releaseNotesChangelogUrl
+});
+function releaseNotesChangelogUrl() {
+  return `${SUPPORT_REPOSITORY_URL}/blob/master/CHANGELOG.md`;
+}
+var import_obsidian14, RELEASE_NOTES_MODAL_CLASS, RELEASE_NOTES_BRAND_CLASS, ReleaseNotesModal;
+var init_release_notes_modal = __esm({
+  "src/release-notes-modal.ts"() {
+    "use strict";
+    import_obsidian14 = require("obsidian");
+    init_dayline_wordmark_compact();
+    init_dayline_logo();
+    init_i18n();
+    init_release_notes_sponsor();
+    init_settings_brand();
+    init_settings_support();
+    RELEASE_NOTES_MODAL_CLASS = "dayline-release-notes-modal";
+    RELEASE_NOTES_BRAND_CLASS = "dayline-rn-brand";
+    ReleaseNotesModal = class extends import_obsidian14.Modal {
+      constructor(app, options = {}) {
+        super(app);
+        __publicField(this, "options");
+        __publicField(this, "settings");
+        __publicField(this, "markdown");
+        __publicField(this, "versionLabel");
+        __publicField(this, "truncated");
+        __publicField(this, "closedNotified", false);
+        __publicField(this, "renderComponent", null);
+        __publicField(this, "renderToken", 0);
+        this.options = options;
+        this.settings = options.settings ?? {};
+        this.markdown = String(options.markdown ?? "");
+        this.versionLabel = String(options.versionLabel ?? "");
+        this.truncated = options.truncated === true;
+      }
+      text(key, values) {
+        return t(this.settings, key, values);
+      }
+      onOpen() {
+        this.modalEl.addClass(RELEASE_NOTES_MODAL_CLASS);
+        const titleText = this.text("releaseNotesModalTitle", {
+          version: this.versionLabel || this.text("releaseNotesCommand")
+        });
+        const versionTag = this.versionLabel ? `v${this.versionLabel} \xB7 ` : "";
+        const subtitle = `${versionTag}${this.text("releaseNotesSettingName")}`;
+        this.titleEl.empty();
+        const brandRow = renderSettingsBrand(this.titleEl, {
+          markSvg: dayline_logo_default,
+          wordmarkSvg: dayline_wordmark_compact_default,
+          doc: this.titleEl.ownerDocument
+        });
+        brandRow.classList.add(RELEASE_NOTES_BRAND_CLASS);
+        brandRow.createSpan({ cls: "dayline-rn-brand-title", text: subtitle });
+        this.modalEl.setAttribute("aria-label", titleText);
+        const { contentEl } = this;
+        contentEl.empty();
+        if (this.truncated) {
+          contentEl.createDiv({ cls: "dayline-rn-notice", text: this.text("releaseNotesTruncated") });
+        }
+        const body = contentEl.createDiv({ cls: "dayline-rn-body markdown-rendered", attr: { tabindex: "-1" } });
+        this.renderBody(body);
+        renderReleaseNotesSponsor(contentEl, { settings: this.settings, doc: contentEl.ownerDocument });
+        const footer = contentEl.createDiv({ cls: "dayline-rn-footer" });
+        footer.createEl("a", {
+          cls: "dayline-rn-changelog-link",
+          text: this.text("releaseNotesViewFullChangelog"),
+          attr: {
+            href: releaseNotesChangelogUrl(),
+            target: "_blank",
+            rel: "noopener noreferrer"
+          }
+        });
+        const closeBtn = footer.createEl("button", {
+          cls: "mod-cta dayline-rn-close",
+          text: this.text("releaseNotesGotIt"),
+          attr: { type: "button" }
+        });
+        closeBtn.addEventListener("click", () => this.close());
+      }
+      renderBody(body) {
+        const token = ++this.renderToken;
+        this.renderComponent?.unload();
+        const component = new import_obsidian14.Component();
+        component.load();
+        this.renderComponent = component;
+        Promise.resolve(import_obsidian14.MarkdownRenderer.render(this.app, this.markdown, body, "", component)).then(() => {
+          if (token === this.renderToken && body.isConnected) this.decorateExternalLinks(body);
+        }).catch((error) => {
+          if (token !== this.renderToken || !body.isConnected) return;
+          console.warn("[Dayline] Release notes render failed:", error instanceof Error ? error.message : String(error));
+          body.setText(this.markdown);
+        });
+      }
+      decorateExternalLinks(body) {
+        body.querySelectorAll('a[href^="http://"], a[href^="https://"]').forEach((link) => {
+          link.setAttribute("target", "_blank");
+          link.setAttribute("rel", "noopener noreferrer");
+        });
+      }
+      notifyClosedOnce() {
+        if (this.closedNotified) return;
+        this.closedNotified = true;
+        try {
+          this.options.onCloseCallback?.();
+        } catch (error) {
+          console.warn("[Dayline] Release notes close callback failed:", error instanceof Error ? error.message : String(error));
+        }
+      }
+      onClose() {
+        this.notifyClosedOnce();
+        this.renderToken += 1;
+        this.renderComponent?.unload();
+        this.renderComponent = null;
+        this.contentEl.empty();
+      }
+    };
+  }
+});
+
+// CHANGELOG.md?raw
+var require_CHANGELOG = __commonJS({
+  "CHANGELOG.md?raw"(exports2, module2) {
+    module2.exports = '# Changelog\n\n## 2.17.1 (2026-12-20)\n\nOpen **Year in review** directly from the timeline. Your current filters carry over, so you can revisit the whole year or focus on a selection of entries.\n\n### Added\n\n- Use the arrows to switch years, or select the year to compare entry totals and monthly activity across years.\n- Monthly memories show the month, entry count and a photo when available. Select the photo or card to open the original note. If a cover is missing, Dayline tries other photos from the same month.\n\n### Changed\n\n- Find **Create Markdown report** in the **\xB7\xB7\xB7** menu in the upper right. The review shows a filter label only when filters are active.\n- Switching languages refreshes the open review and keeps the selected year and filters.\n\n### Release assets\n\nFor manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.\n\n---\n\n\u73B0\u5728\u53EF\u4EE5\u4ECE\u65F6\u95F4\u7EBF\u76F4\u63A5\u6253\u5F00**\u5E74\u5EA6\u56DE\u987E**\u3002\u56DE\u987E\u4F1A\u6CBF\u7528\u5F53\u524D\u7B5B\u9009\uFF0C\u65E2\u53EF\u4EE5\u91CD\u6E29\u4E00\u6574\u5E74\uFF0C\u4E5F\u53EF\u4EE5\u53EA\u770B\u9009\u4E2D\u7684\u4E00\u7EC4\u65E5\u8BB0\u3002\n\n### \u65B0\u589E\n\n- \u7528\u5DE6\u53F3\u7BAD\u5934\u5207\u6362\u5E74\u4EFD\uFF0C\u6216\u70B9\u51FB\u5E74\u4EFD\uFF0C\u5BF9\u6BD4\u5404\u5E74\u7684\u65E5\u8BB0\u7BC7\u6570\u548C\u6BCF\u6708\u5206\u5E03\u3002\n- \u6BCF\u6708\u56DE\u5FC6\u5361\u7247\u9876\u90E8\u663E\u793A\u6708\u4EFD\u548C\u65E5\u8BB0\u7BC7\u6570\u3002\u6709\u7167\u7247\u65F6\uFF0C\u70B9\u51FB\u7F29\u7565\u56FE\u6216\u5361\u7247\u90FD\u80FD\u6253\u5F00\u539F\u65E5\u8BB0\u3002\u5C01\u9762\u5931\u6548\u65F6\uFF0CDayline \u4F1A\u5C1D\u8BD5\u540C\u6708\u7684\u5176\u4ED6\u7167\u7247\u3002\n\n### \u6539\u8FDB\n\n- **\u751F\u6210 Markdown \u5E74\u62A5**\u5DF2\u79FB\u81F3\u53F3\u4E0A\u89D2\u7684\u300C\xB7\xB7\xB7\u300D\u83DC\u5355\u3002\u53EA\u6709\u542F\u7528\u7B5B\u9009\u65F6\uFF0C\u56DE\u987E\u9875\u624D\u663E\u793A\u7B5B\u9009\u63D0\u793A\u3002\n- \u5207\u6362\u8BED\u8A00\u540E\uFF0C\u5DF2\u6253\u5F00\u7684\u56DE\u987E\u4F1A\u7ACB\u5373\u5237\u65B0\uFF0C\u5E76\u4FDD\u7559\u9009\u4E2D\u7684\u5E74\u4EFD\u548C\u7B5B\u9009\u6761\u4EF6\u3002\n\n### \u53D1\u5E03\u8D44\u6E90\n\n\u624B\u52A8\u5B89\u88C5\u65F6\u5C06 `dayline.zip` \u89E3\u538B\u5230\u7B14\u8BB0\u5E93\u7684 `.obsidian/plugins/dayline-journal/`\u3002\u4E5F\u53EF\u5206\u522B\u4E0B\u8F7D `main.js`\u3001`manifest.json`\u3001`styles.css` \u548C `THIRD_PARTY_NOTICES.md`\u3002\n\n## 2.17.0 (2026-12-20)\n\nOpen **Year in review** from the command palette or Insights to revisit a year of writing, one month at a time.\n\n### Added\n\n- Choose a year to see entries, distinct writing days, longest streak, favorites, photo count and mood distribution. Reviews opened from Insights follow your current filters.\n- Revisit a journal entry from each active month. Dayline uses the gallery cover when available and selects a favorite or the latest entry for months without photos. Select a memory to open the original note.\n- Choose **Create Markdown report** to open an editable note in `Dayline Exports/` with links to the original entries, local photo embeds and a reflection prompt. Generating it again creates a numbered copy.\n\n### Release assets\n\nFor manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.\n\n---\n\n\u4ECE\u547D\u4EE4\u9762\u677F\u6216\u300C\u6D1E\u5BDF\u300D\u6253\u5F00**\u5E74\u5EA6\u56DE\u987E**\uFF0C\u6309\u6708\u91CD\u6E29\u8FD9\u4E00\u5E74\u5199\u8FC7\u7684\u65E5\u8BB0\u3002\n\n### \u65B0\u589E\n\n- \u9009\u62E9\u5E74\u4EFD\uFF0C\u67E5\u770B\u65E5\u8BB0\u7BC7\u6570\u3001\u5199\u4F5C\u5929\u6570\u3001\u6700\u957F\u8FDE\u7EED\u5199\u4F5C\u5929\u6570\u3001\u6536\u85CF\u6570\u3001\u7167\u7247\u6570\u548C\u5FC3\u60C5\u5206\u5E03\u3002\u4ECE\u300C\u6D1E\u5BDF\u300D\u8FDB\u5165\u65F6\u6CBF\u7528\u5F53\u524D\u7B5B\u9009\u3002\n- \u6BCF\u4E2A\u6709\u8BB0\u5F55\u7684\u6708\u4EFD\u5C55\u793A\u4E00\u7BC7\u65E5\u8BB0\u3002\u4F18\u5148\u9009\u7528\u7167\u7247\u5899\u7684\u6708\u5C01\u9762\uFF0C\u65E0\u7167\u7247\u65F6\u4F18\u5148\u9009\u6536\u85CF\uFF0C\u5176\u6B21\u9009\u6700\u8FD1\u4E00\u7BC7\u3002\u70B9\u51FB\u56DE\u5FC6\u5373\u53EF\u6253\u5F00\u539F\u6587\u3002\n- \u70B9\u51FB**\u751F\u6210 Markdown \u5E74\u62A5**\uFF0C\u5728 `Dayline Exports/` \u4E2D\u521B\u5EFA\u5E76\u6253\u5F00\u4E00\u7BC7\u53EF\u7F16\u8F91\u7684\u7B14\u8BB0\uFF0C\u5305\u542B\u539F\u6587\u94FE\u63A5\u3001\u672C\u5730\u7167\u7247\u548C\u56DE\u987E\u95EE\u9898\u3002\u518D\u6B21\u751F\u6210\u4F1A\u81EA\u52A8\u6DFB\u52A0\u5E8F\u53F7\uFF0C\u4FDD\u7559\u5DF2\u6709\u5E74\u62A5\u3002\n\n### \u53D1\u5E03\u8D44\u6E90\n\n\u624B\u52A8\u5B89\u88C5\u65F6\u5C06 `dayline.zip` \u89E3\u538B\u5230\u4ED3\u5E93\u7684 `.obsidian/plugins/dayline-journal/`\u3002\u4E5F\u53EF\u5206\u522B\u4E0B\u8F7D `main.js`\u3001`manifest.json`\u3001`styles.css` \u548C `THIRD_PARTY_NOTICES.md`\u3002\n\n## 2.16.1 (2026-12-19)\n\nAdd Dayline to your homepage, weekly review or any Markdown note. The blocks work in Live Preview and Reading view with Dayline alone.\n\n### Added\n\n- `dayline-stats` shows total entries, writing days this month and your current and longest streaks.\n- `dayline-on-this-day` brings back up to three memories by default. Set `limit: 5` to see more or `showCover: false` to hide photos.\n- `dayline-heatmap` shows this year\'s mood calendar. Use `year: 2025` to pin a year. Select a day with an entry or a memory to open the original note.\n\nPaste this into a note to try it. Dayline refreshes the blocks when your journal changes.\n\n````markdown\n```dayline-stats\n```\n\n```dayline-on-this-day\n```\n\n```dayline-heatmap\n```\n````\n\n### Release assets\n\nExtract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault for manual installation. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.\n\n---\n\n\u73B0\u5728\u53EF\u4EE5\u628A Dayline \u653E\u8FDB\u9996\u9875\u3001\u5468\u8BB0\u6216\u4EFB\u610F Markdown \u7B14\u8BB0\u3002\u5B9E\u65F6\u9884\u89C8\u548C\u9605\u8BFB\u89C6\u56FE\u90FD\u652F\u6301\uFF0C\u53EA\u9700\u5B89\u88C5 Dayline\u3002\n\n### \u65B0\u589E\n\n- `dayline-stats` \u663E\u793A\u65E5\u8BB0\u603B\u7BC7\u6570\u3001\u672C\u6708\u5199\u4F5C\u5929\u6570\u3001\u5F53\u524D\u548C\u6700\u957F\u8FDE\u7EED\u5199\u4F5C\u5929\u6570\u3002\n- `dayline-on-this-day` \u9ED8\u8BA4\u5C55\u793A\u6700\u591A\u4E09\u6761\u5F80\u5E74\u4ECA\u65E5\u7684\u56DE\u5FC6\u3002\u7528 `limit: 5` \u589E\u52A0\u6761\u6570\uFF0C\u6216\u7528 `showCover: false` \u9690\u85CF\u7167\u7247\u3002\n- `dayline-heatmap` \u663E\u793A\u5F53\u5E74\u7684\u5FC3\u60C5\u50CF\u7D20\u5899\u3002\u7528 `year: 2025` \u56FA\u5B9A\u5E74\u4EFD\u3002\u70B9\u51FB\u6709\u8BB0\u5F55\u7684\u65E5\u671F\u6216\u56DE\u5FC6\u5373\u53EF\u6253\u5F00\u65E5\u8BB0\u539F\u6587\u3002\n\n\u5C06\u4E0B\u9762\u7684\u5185\u5BB9\u7C98\u8D34\u5230\u7B14\u8BB0\u4E2D\u5373\u53EF\u4F53\u9A8C\u3002\u65E5\u8BB0\u6709\u53D8\u5316\u65F6\uFF0CDayline \u4F1A\u81EA\u52A8\u5237\u65B0\u8FD9\u4E9B\u5185\u5BB9\u3002\n\n````markdown\n```dayline-stats\n```\n\n```dayline-on-this-day\n```\n\n```dayline-heatmap\n```\n````\n\n### \u53D1\u5E03\u8D44\u6E90\n\n\u624B\u52A8\u5B89\u88C5\u65F6\uFF0C\u8BF7\u5C06 `dayline.zip` \u89E3\u538B\u5230\u5E93\u5185\u7684 `.obsidian/plugins/dayline-journal/`\u3002\u4E5F\u53EF\u4EE5\u5355\u72EC\u4E0B\u8F7D `main.js`\u3001`manifest.json`\u3001`styles.css` \u548C `THIRD_PARTY_NOTICES.md`\u3002\n\n## 2.16.0 (2026-12-19)\n\nOpen **Insights** from the timeline\u2019s stats row or run **Open journal insights** to explore your writing and moods in a dedicated tab.\n\n### Added\n- **Year in pixels.** Choose a year to see five mood levels, days you wrote without logging a mood, and blank days. Open a journal entry from its date. On touch screens, tap a month first to expand it.\n- **Writing and mood trends.** See writing days, entry and favorite counts, current and longest streaks, and the mood distribution. Compare average mood with the number of records by week, month or year. Gaps show periods with no mood records.\n- **Explore the entries behind the numbers.** Insights follows timeline searches and filters. Select a mood level or a frequent feeling label to return to the matching entries.\n\n### Also included since 2.13.1\n- Browse monthly photo albums, swipe through photos in the Lightbox, choose covers, star entries and revisit random memories.\n- Faster journal indexing and filtering, clearer tablet icons, and more room above the floating toolbar on phones.\n\n### Release assets\n- For a manual installation, download `dayline.zip` and extract its contents into `.obsidian/plugins/dayline-journal/` in your vault.\n- Individual files are also available: `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.\n\n---\n\n\u5728\u65F6\u95F4\u7EBF\u7EDF\u8BA1\u680F\u70B9\u51FB\u300C\u6D1E\u5BDF\u300D\uFF0C\u6216\u4ECE\u547D\u4EE4\u9762\u677F\u8FD0\u884C\u300C\u6253\u5F00\u65E5\u8BB0\u6D1E\u5BDF\u300D\uFF0C\u5C31\u80FD\u5728\u72EC\u7ACB\u6807\u7B7E\u9875\u91CC\u56DE\u987E\u5199\u4F5C\u4E0E\u5FC3\u60C5\u53D8\u5316\u3002\n\n### \u65B0\u589E\n- **\u5E74\u5EA6\u5FC3\u60C5\u50CF\u7D20\u5899**\u3002\u6309\u5E74\u4EFD\u67E5\u770B\u4E94\u6863\u5FC3\u60C5\u3001\u5199\u4E86\u65E5\u8BB0\u4F46\u6CA1\u6709\u8BB0\u5F55\u5FC3\u60C5\u7684\u65E5\u5B50\uFF0C\u4EE5\u53CA\u7559\u767D\u7684\u65E5\u5B50\u3002\u70B9\u9009\u65E5\u671F\u5373\u53EF\u6253\u5F00\u65E5\u8BB0\uFF0C\u89E6\u5C4F\u8BBE\u5907\u4E0A\u5148\u70B9\u6708\u4EFD\u5C55\u5F00\u3002\n- **\u5199\u4F5C\u4E0E\u5FC3\u60C5\u8D8B\u52BF**\u3002\u67E5\u770B\u5199\u4F5C\u5929\u6570\u3001\u65E5\u8BB0\u7BC7\u6570\u3001\u6536\u85CF\u6570\u3001\u5F53\u524D\u548C\u6700\u957F\u8FDE\u7EED\u5199\u4F5C\u5929\u6570\uFF0C\u4EE5\u53CA\u5FC3\u60C5\u5206\u5E03\u3002\u6309\u5468\u3001\u6708\u6216\u5E74\u5BF9\u7167\u5FC3\u60C5\u5747\u5206\u548C\u8BB0\u5F55\u6B21\u6570\uFF0C\u7F3A\u5C11\u5FC3\u60C5\u8BB0\u5F55\u7684\u65F6\u6BB5\u4F1A\u7559\u7A7A\u3002\n- **\u4ECE\u7EDF\u8BA1\u56DE\u5230\u65E5\u8BB0**\u3002\u6D1E\u5BDF\u4F1A\u6CBF\u7528\u65F6\u95F4\u7EBF\u7684\u641C\u7D22\u548C\u7B5B\u9009\u6761\u4EF6\u3002\u70B9\u9009\u5FC3\u60C5\u6863\u4F4D\u6216\u9AD8\u9891\u5FC3\u60C5\u6807\u7B7E\uFF0C\u5373\u53EF\u56DE\u5230\u5217\u8868\u67E5\u770B\u5339\u914D\u7684\u65E5\u8BB0\u3002\n\n### \u4ECE 2.13.1 \u5347\u7EA7\u8FD8\u53EF\u4F53\u9A8C\n- \u6309\u6708\u6D4F\u89C8\u7167\u7247\u5899\uFF0C\u5728\u5927\u56FE\u9884\u89C8\u4E2D\u6ED1\u52A8\u5207\u6362\u7167\u7247\u3001\u8BBE\u7F6E\u5C01\u9762\uFF0C\u7ED9\u65E5\u8BB0\u52A0\u661F\u6536\u85CF\uFF0C\u6216\u968F\u673A\u91CD\u6E29\u5F80\u4E8B\u3002\n- \u65E5\u8BB0\u7D22\u5F15\u4E0E\u7B5B\u9009\u63D0\u901F\uFF0C\u5E73\u677F\u56FE\u6807\u66F4\u6E05\u6670\uFF0C\u624B\u673A\u5E95\u90E8\u4E3A\u6D6E\u52A8\u5DE5\u5177\u680F\u9884\u7559\u4E86\u66F4\u591A\u7A7A\u95F4\u3002\n\n### \u53D1\u5E03\u8D44\u6E90\n- \u624B\u52A8\u5B89\u88C5\u8BF7\u4E0B\u8F7D `dayline.zip`\uFF0C\u5C06\u5176\u4E2D\u7684\u6587\u4EF6\u89E3\u538B\u5230\u4ED3\u5E93\u7684 `.obsidian/plugins/dayline-journal/` \u76EE\u5F55\u3002\n- \u4E5F\u53EF\u5355\u72EC\u4E0B\u8F7D `main.js`\u3001`manifest.json`\u3001`styles.css` \u548C `THIRD_PARTY_NOTICES.md`\u3002\n\n## 2.15.0 (2026-12-14)\n\nBrowse your journal through photos, revisit a random entry or pick a cover without leaving the timeline.\n\n### Added\n- **A Day One\u2013style photo gallery in the timeline.** Switch between List and Photo gallery or use the **Open photo gallery** command. Browse monthly albums grouped by year, each with an edge-to-edge 1:1 square cover. Open a month to see its photos. Searching or filtering automatically lays out matching photos in a grid.\n- **One Lightbox for every photo.** Open it from the gallery, a timeline thumbnail or **Change cover photo** in the context menu. View the original image enlarged, check available EXIF details and move between photos with the on-screen arrows, arrow keys or a swipe. Set the day\'s cover, favorite the entry with one click or open the original journal entry.\n- **Random journal memory.** Draw past entries at random without repeats until the round ends. Press `R` or `Space` for another memory, or open the original entry.\n- **Journal actions in both views.** Star an entry on the timeline or right-click a calendar day or timeline card for Obsidian\'s native context menu. Dayline saves `favorite` and `cover` through Obsidian\'s native frontmatter API.\n\n### Verification\n- `npm run typecheck`, all 1,386 tests across 85 files, the build, packaging and checks of the release files and ZIP passed.\n- Desktop acceptance in the Obsidian 1.15.1 Sandbox covered the gallery, Lightbox, favorite and cover changes, and rejected writes after the underlying content changed. `dev:errors` reported no errors. This run used feature commit `6fe544f` before packaging. The final ZIP was verified separately and was not installed in the Sandbox.\n- Physical phones, real HEIC photos and an Obsidian 1.5 installation remain untested. Existing lint issues are tracked separately.\n\n### Release assets\n- `main.js`, `manifest.json`, `styles.css`, `THIRD_PARTY_NOTICES.md` and `dayline.zip`.\n\n---\n\n\u73B0\u5728\u53EF\u4EE5\u5728\u65F6\u95F4\u7EBF\u91CC\u6309\u7167\u7247\u7FFB\u9605\u65E5\u8BB0\u3001\u968F\u673A\u91CD\u6E29\u5F80\u4E8B\uFF0C\u6216\u6311\u4E00\u5F20\u7167\u7247\u4F5C\u4E3A\u5F53\u65E5\u5C01\u9762\u3002\n\n### \u65B0\u589E\n- **\u65F6\u95F4\u7EBF\u5185\u5D4C Day One \u98CE\u683C\u7684\u7167\u7247\u5899\u3002** \u53EF\u5728\u5217\u8868\u548C\u7167\u7247\u5899\u4E4B\u95F4\u5207\u6362\uFF0C\u4E5F\u53EF\u7528\u300C\u6253\u5F00\u7167\u7247\u5899\u300D\u547D\u4EE4\u76F4\u8FBE\u3002\u6708\u76F8\u518C\u6309\u5E74\u5206\u7EC4\uFF0C\u7167\u7247\u94FA\u6EE1 1:1 \u6B63\u65B9\u5F62\u6708\u5C01\u9762\u3002\u70B9\u8FDB\u6708\u4EFD\u5373\u53EF\u6D4F\u89C8\u5F53\u6708\u7167\u7247\uFF0C\u641C\u7D22\u6216\u7B5B\u9009\u65F6\u4F1A\u81EA\u52A8\u5E73\u94FA\u5339\u914D\u7684\u7167\u7247\u3002\n- **\u901A\u7528 Lightbox\u3002** \u4ECE\u7167\u7247\u5899\u3001\u65F6\u95F4\u7EBF\u7F29\u7565\u56FE\u6216\u53F3\u952E\u83DC\u5355\u7684\u300C\u66F4\u6362\u5C01\u9762\u56FE\u300D\u8FDB\u5165\uFF0C\u653E\u5927\u67E5\u770B\u539F\u56FE\u548C\u53EF\u7528\u7684 EXIF \u4FE1\u606F\u3002\u7528\u5DE6\u53F3\u6309\u94AE\u3001\u952E\u76D8\u65B9\u5411\u952E\u6216\u5DE6\u53F3\u6ED1\u52A8\u5207\u56FE\uFF0C\u8FD8\u53EF\u4EE5\u8BBE\u4E3A\u5F53\u65E5\u5C01\u9762\u3001\u4E00\u952E\u6536\u85CF\u65E5\u8BB0\u6216\u6253\u5F00\u539F\u65E5\u8BB0\u3002\n- **\u968F\u673A\u56DE\u5FC6\u3002** \u4ECE\u5386\u53F2\u65E5\u8BB0\u4E2D\u968F\u673A\u62BD\u53D6\uFF0C\u6BCF\u8F6E\u62BD\u5B8C\u524D\u4E0D\u91CD\u590D\u3002\u6309 `R` \u6216\u7A7A\u683C\u952E\u6362\u4E00\u7BC7\uFF0C\u4E5F\u53EF\u4EE5\u76F4\u63A5\u6253\u5F00\u539F\u65E5\u8BB0\u3002\n- **\u65E5\u5386\u548C\u65F6\u95F4\u7EBF\u5FEB\u6377\u64CD\u4F5C\u3002** \u53EF\u5728\u65F6\u95F4\u7EBF\u4E0A\u7ED9\u65E5\u8BB0\u52A0\u661F\u6807\uFF0C\u53F3\u952E\u70B9\u51FB\u65E5\u5386\u65E5\u671F\u683C\u6216\u65F6\u95F4\u7EBF\u5361\u7247\u53EF\u6253\u5F00 Obsidian \u539F\u751F\u83DC\u5355\u3002\u6536\u85CF\u548C\u5C01\u9762\u53D8\u66F4\u901A\u8FC7 Obsidian \u539F\u751F\u63A5\u53E3\u5199\u56DE\u65E5\u8BB0 frontmatter \u7684 `favorite` \u548C `cover` \u5B57\u6BB5\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u300185 \u4E2A\u6587\u4EF6\u4E2D\u7684\u5168\u90E8 1,386 \u9879\u6D4B\u8BD5\u3001\u6784\u5EFA\u3001\u6253\u5305\u3001\u53D1\u5E03\u6587\u4EF6\u548C ZIP \u6821\u9A8C\u5747\u901A\u8FC7\u3002\n- \u684C\u9762 Obsidian 1.15.1 Sandbox \u5B9E\u673A\u590D\u9A8C\u8986\u76D6\u7167\u7247\u5899\u3001Lightbox\u3001\u6536\u85CF\u3001\u8BBE\u7F6E\u5C01\u9762\u53CA\u5185\u5BB9\u53D8\u66F4\u540E\u62D2\u7EDD\u5199\u5165\uFF0C`dev:errors` \u65E0\u62A5\u9519\u3002\u5B9E\u673A\u590D\u9A8C\u4F7F\u7528\u6253\u5305\u524D\u7684\u529F\u80FD\u63D0\u4EA4 `6fe544f`\u3002\u6700\u7EC8 ZIP \u5DF2\u5355\u72EC\u6821\u9A8C\uFF0C\u672A\u5728 Sandbox \u5B89\u88C5\u5B9E\u6D4B\u3002\n- \u5C1A\u672A\u5728\u5B9E\u4F53\u624B\u673A\u6216 Obsidian 1.5 \u5B9E\u673A\u4E0A\u6D4B\u8BD5\uFF0C\u4E5F\u672A\u7528\u771F\u5B9E HEIC \u7167\u7247\u9A8C\u8BC1\u3002\u5386\u53F2 lint \u95EE\u9898\u53E6\u884C\u5904\u7406\u3002\n\n### \u53D1\u5E03\u8D44\u6E90\n- `main.js`\u3001`manifest.json`\u3001`styles.css`\u3001`THIRD_PARTY_NOTICES.md` \u548C `dayline.zip`\u3002\n\n## 2.14.0 (2026-12-13)\n\nDayline does the same work with far less of it. Indexing, timeline filtering and both views now reuse results instead of rebuilding them, so large vaults stay responsive. No setting, file format or behaviour changes.\n\n### Changed\n- **The journal index no longer re-reads the vault.** A note\'s excerpt and search text are computed the first time something needs them, and a rebuild interrupted by a file change keeps the notes it already read. Saving a note re-indexes that note, not the vault.\n- **Timeline search and filters compile once per query.** The query and the tag filter are normalized once instead of per entry, and each entry\'s location key, tags and displayable media are cached. Typing in the search box no longer re-normalizes the whole vault.\n- **Timeline cards and calendar days are reused across repaints.** An index event no longer destroys and rebuilds every card; an unchanged card keeps its nodes, its loaded thumbnail and its observers. Unchanged calendar days are reused the same way, while days with a cover or keyboard focus are still rebuilt.\n- **Card and day-cell interactions are delegated.** The timeline and the calendar bind one set of handlers to the list and the grid instead of four listeners per card and per cell.\n- **Media work is cheaper.** The cover cache promotes on hit, so scrolling back no longer re-decodes video and audio covers. EXIF parsing decodes only the ten tags it keeps. HEIC thumbnail eviction no longer recounts the index per removed entry.\n- **Repeated lookups are memoized.** Date formatters, the weather configuration key, link normalization and daily-note paths are cached instead of rebuilt on every render.\n\n### Verification\n- TypeScript checks, all 1,152 tests across 80 files, build and release archive checks pass.\n- Obsidian 1.15.1 acceptance covered timeline rendering and clicks, keyboard activation, thumbnails and lazy loading, paging, the mood button not also opening the date, calendar keyboard navigation, search and filtering, and month switching. No regression was observed.\n- Title saving, same-day grouping and the multi-entry chooser were not exercised: the test vault has no same-day entries, and the title editor also saves on blur.\n- **Benchmark speedups are measured on a synthetic vault only.** Real-host timings could not be isolated from other plugins during acceptance, so the measured ratios are not confirmed inside Obsidian.\n\n### Release assets\n- `main.js`, `manifest.json`, `styles.css`, `THIRD_PARTY_NOTICES.md` and `dayline.zip`.\n\n---\n\nDayline \u7528\u66F4\u5C11\u7684\u5DE5\u4F5C\u505A\u540C\u6837\u7684\u4E8B\u3002\u7D22\u5F15\u3001\u65F6\u95F4\u7EBF\u7B5B\u9009\u548C\u4E24\u4E2A\u89C6\u56FE\u73B0\u5728\u590D\u7528\u7ED3\u679C\u800C\u4E0D\u662F\u91CD\u5EFA\uFF0C\u5927\u5E93\u4FDD\u6301\u6D41\u7545\u3002\u8BBE\u7F6E\u3001\u6587\u4EF6\u683C\u5F0F\u548C\u884C\u4E3A\u90FD\u6CA1\u6709\u53D8\u5316\u3002\n\n### \u6539\u52A8\n- **\u65E5\u8BB0\u7D22\u5F15\u4E0D\u518D\u91CD\u8BFB\u6574\u4E2A\u5E93\u3002** \u7B14\u8BB0\u7684\u6458\u8981\u548C\u641C\u7D22\u6587\u672C\u6539\u4E3A\u9996\u6B21\u9700\u8981\u65F6\u624D\u8BA1\u7B97\uFF1B\u91CD\u5EFA\u88AB\u6587\u4EF6\u53D8\u66F4\u6253\u65AD\u65F6\u4F1A\u4FDD\u7559\u5DF2\u8BFB\u7ED3\u679C\u3002\u4FDD\u5B58\u4E00\u7BC7\u7B14\u8BB0\u53EA\u91CD\u65B0\u7D22\u5F15\u8FD9\u4E00\u7BC7\uFF0C\u4E0D\u518D\u7D22\u5F15\u6574\u4E2A\u5E93\u3002\n- **\u65F6\u95F4\u7EBF\u641C\u7D22\u4E0E\u7B5B\u9009\u6BCF\u6B21\u67E5\u8BE2\u53EA\u7F16\u8BD1\u4E00\u6B21\u3002** \u67E5\u8BE2\u8BCD\u548C\u6807\u7B7E\u7B5B\u9009\u53EA\u5F52\u4E00\u5316\u4E00\u6B21\uFF0C\u4E0D\u518D\u9010\u6761\u91CD\u590D\uFF1B\u6BCF\u4E2A\u6761\u76EE\u7684\u4F4D\u7F6E\u952E\u3001\u6807\u7B7E\u548C\u53EF\u5C55\u793A\u5A92\u4F53\u4F1A\u88AB\u7F13\u5B58\u3002\u5728\u641C\u7D22\u6846\u8F93\u5165\u4E0D\u518D\u91CD\u65B0\u5F52\u4E00\u5316\u6574\u4E2A\u5E93\u3002\n- **\u65F6\u95F4\u7EBF\u5361\u7247\u4E0E\u65E5\u5386\u65E5\u671F\u5728\u91CD\u7ED8\u95F4\u590D\u7528\u3002** \u7D22\u5F15\u4E8B\u4EF6\u4E0D\u518D\u9500\u6BC1\u5E76\u91CD\u5EFA\u6240\u6709\u5361\u7247\uFF1B\u672A\u53D8\u5316\u7684\u5361\u7247\u4FDD\u7559\u5176\u8282\u70B9\u3001\u5DF2\u52A0\u8F7D\u7684\u7F29\u7565\u56FE\u548C\u89C2\u5BDF\u5668\u3002\u672A\u53D8\u5316\u7684\u65E5\u5386\u65E5\u671F\u540C\u6837\u590D\u7528\uFF0C\u6709\u5C01\u9762\u6216\u6B63\u88AB\u805A\u7126\u7684\u65E5\u671F\u4ECD\u7136\u91CD\u5EFA\u3002\n- **\u5361\u7247\u4E0E\u65E5\u671F\u683C\u7684\u4E8B\u4EF6\u6539\u4E3A\u59D4\u6258\u3002** \u65F6\u95F4\u7EBF\u548C\u65E5\u5386\u5728\u5217\u8868\u4E0E\u7F51\u683C\u4E0A\u5404\u7ED1\u4E00\u5957\u5904\u7406\u51FD\u6570\uFF0C\u4E0D\u518D\u6BCF\u5F20\u5361\u7247\u3001\u6BCF\u4E2A\u65E5\u671F\u683C\u6302\u56DB\u4E2A\u76D1\u542C\u3002\n- **\u5A92\u4F53\u5904\u7406\u66F4\u7701\u3002** \u5C01\u9762\u7F13\u5B58\u5728\u547D\u4E2D\u65F6\u63D0\u5347\u987A\u5E8F\uFF0C\u56DE\u6EDA\u65F6\u4E0D\u518D\u91CD\u65B0\u89E3\u7801\u89C6\u9891\u548C\u97F3\u9891\u5C01\u9762\u3002EXIF \u89E3\u6790\u53EA\u89E3\u7801\u5B83\u5B9E\u9645\u4FDD\u7559\u7684\u5341\u4E2A\u6807\u7B7E\u3002HEIC \u7F29\u7565\u56FE\u6DD8\u6C70\u4E0D\u518D\u9010\u6761\u91CD\u65B0\u7EDF\u8BA1\u7D22\u5F15\u3002\n- **\u91CD\u590D\u67E5\u627E\u88AB\u8BB0\u5FC6\u5316\u3002** \u65E5\u671F\u683C\u5F0F\u5316\u5668\u3001\u5929\u6C14\u914D\u7F6E\u952E\u3001\u94FE\u63A5\u5F52\u4E00\u5316\u548C\u6BCF\u65E5\u7B14\u8BB0\u8DEF\u5F84\u90FD\u4F1A\u88AB\u7F13\u5B58\uFF0C\u4E0D\u518D\u6BCF\u6B21\u6E32\u67D3\u91CD\u5EFA\u3002\n\n### \u9A8C\u8BC1\n- \u7C7B\u578B\u68C0\u67E5\u300180 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u4E2D\u7684\u5168\u90E8 1,152 \u9879\u6D4B\u8BD5\u3001\u6784\u5EFA\u548C\u53D1\u5E03\u5305\u68C0\u67E5\u901A\u8FC7\u3002\n- Obsidian 1.15.1 \u9A8C\u6536\u8986\u76D6\u65F6\u95F4\u7EBF\u6E32\u67D3\u4E0E\u70B9\u51FB\u3001\u952E\u76D8\u6FC0\u6D3B\u3001\u7F29\u7565\u56FE\u4E0E\u61D2\u52A0\u8F7D\u3001\u7FFB\u9875\u3001\u5FC3\u60C5\u6309\u94AE\u4E0D\u540C\u65F6\u6253\u5F00\u65E5\u671F\u3001\u65E5\u5386\u952E\u76D8\u5BFC\u822A\u3001\u641C\u7D22\u4E0E\u7B5B\u9009\u3001\u6708\u4EFD\u5207\u6362\uFF0C\u672A\u89C2\u5BDF\u5230\u56DE\u5F52\u3002\n- \u6807\u9898\u4FDD\u5B58\u3001\u540C\u65E5\u5206\u7EC4\u548C\u591A\u6761\u76EE\u9009\u62E9\u5668\u672A\u9A8C\u8BC1\uFF1A\u6D4B\u8BD5\u5E93\u6CA1\u6709\u540C\u65E5\u6761\u76EE\uFF0C\u4E14\u6807\u9898\u7F16\u8F91\u6846\u5931\u7126\u4E5F\u4F1A\u89E6\u53D1\u4FDD\u5B58\u3002\n- **\u57FA\u51C6\u63D0\u901F\u53EA\u5728\u5408\u6210\u5E93\u4E0A\u6D4B\u5F97\u3002** \u9A8C\u6536\u65F6\u65E0\u6CD5\u4ECE\u5176\u4ED6\u63D2\u4EF6\u4E2D\u5206\u79BB\u51FA\u771F\u5B9E\u5BBF\u4E3B\u8017\u65F6\uFF0C\u56E0\u6B64\u8FD9\u4E9B\u6BD4\u4F8B\u672A\u5728 Obsidian \u4E2D\u5F97\u5230\u786E\u8BA4\u3002\n\n### \u53D1\u5E03\u8D44\u6E90\n- `main.js`\u3001`manifest.json`\u3001`styles.css`\u3001`THIRD_PARTY_NOTICES.md` \u548C `dayline.zip`\u3002\n\n## 2.13.1 (2026-11-03)\n\nDaily notes now open and create at the configured path, including year/month subfolders. Fixes #4.\n\n### Fixed\n- **Calendar paths match the daily-note configuration.** Existing notes such as `2026/11/2026-11-03.md` open without a duplicate creation prompt; new notes create their parent folders. Calendar, timeline indexing, mood records, reminders and weather lookups share the same path rules.\n- **Templates use the selected day and actual filename.** Standard `{{date}}` and `{{title}}` tokens follow the note being created, including custom filenames.\n\n### Changed\n- **Daily-note settings expose folder, date format and template**, with folder/template pickers and a full path preview. Formats such as `YYYY/MM/YYYY-MM-DD` and `YY/MM/YYYY-MM-DD` create year/month subfolders. An empty folder selects the vault root; an empty template selects no template. Changes take effect after Apply.\n- **Optional core Daily Notes following.** Enabling it immediately shows the core folder, date format, template and path preview. Disabling it restores the custom settings. Existing settings and notes are preserved; following stays off by default.\n\n### Verification\n- TypeScript checks, all 1,092 tests across 80 files, build and release archive checks pass.\n- Mac Sandbox checks cover nested-note creation and reopening, template expansion, indexing, Apply and mode switching, and normal/narrow settings layouts. Real-phone and live Templater acceptance remain open.\n\n### Release assets\n- `main.js`, `manifest.json`, `styles.css`, `THIRD_PARTY_NOTICES.md` and `dayline.zip`.\n\n---\n\n\u65E5\u8BB0\u73B0\u5728\u4F1A\u6309\u914D\u7F6E\u7684\u5B8C\u6574\u8DEF\u5F84\u6253\u5F00\u548C\u521B\u5EFA\uFF0C\u652F\u6301\u5E74\u6708\u5B50\u76EE\u5F55\u3002\u4FEE\u590D #4\u3002\n\n### \u4FEE\u590D\n- **\u65E5\u5386\u8DEF\u5F84\u4E0E\u6BCF\u65E5\u7B14\u8BB0\u914D\u7F6E\u4E00\u81F4\u3002** \u5DF2\u6709\u7684 `2026/11/2026-11-03.md` \u7B49\u5D4C\u5957\u65E5\u8BB0\u4F1A\u76F4\u63A5\u6253\u5F00\uFF0C\u4E0D\u518D\u8BEF\u63D0\u793A\u91CD\u590D\u521B\u5EFA\uFF1B\u65B0\u5EFA\u65F6\u81EA\u52A8\u5EFA\u7ACB\u7236\u76EE\u5F55\u3002\u65E5\u5386\u3001\u65F6\u95F4\u7EBF\u7D22\u5F15\u3001\u5FC3\u60C5\u8BB0\u5F55\u3001\u63D0\u9192\u548C\u5929\u6C14\u67E5\u627E\u5171\u7528\u540C\u4E00\u5957\u8DEF\u5F84\u89C4\u5219\u3002\n- **\u6A21\u677F\u4F7F\u7528\u6240\u9009\u65E5\u671F\u548C\u5B9E\u9645\u6587\u4EF6\u540D\u3002** \u6807\u51C6 `{{date}}`\u3001`{{title}}` \u53D8\u91CF\u8DDF\u968F\u6B63\u5728\u521B\u5EFA\u7684\u65E5\u8BB0\uFF0C\u81EA\u5B9A\u4E49\u6587\u4EF6\u540D\u4E5F\u80FD\u6B63\u786E\u586B\u5165\u3002\n\n### \u6539\u52A8\n- **\u6BCF\u65E5\u7B14\u8BB0\u8BBE\u7F6E\u53EF\u76F4\u63A5\u586B\u5199\u76EE\u5F55\u3001\u65E5\u671F\u683C\u5F0F\u548C\u6A21\u677F**\uFF0C\u652F\u6301\u76EE\u5F55\u4E0E\u6A21\u677F\u9009\u62E9\uFF0C\u5E76\u9884\u89C8\u5B8C\u6574\u8DEF\u5F84\u3002`YYYY/MM/YYYY-MM-DD`\u3001`YY/MM/YYYY-MM-DD` \u7B49\u683C\u5F0F\u4F1A\u81EA\u52A8\u5EFA\u7ACB\u5E74\u6708\u5B50\u76EE\u5F55\u3002\u6E05\u7A7A\u76EE\u5F55\u8868\u793A\u7B14\u8BB0\u5E93\u6839\u76EE\u5F55\uFF0C\u6E05\u7A7A\u6A21\u677F\u8868\u793A\u4E0D\u4F7F\u7528\u6A21\u677F\uFF1B\u70B9\u51FB\u201C\u5E94\u7528\u201D\u540E\u751F\u6548\u3002\n- **\u4FDD\u7559\u53EF\u9009\u7684\u201C\u8DDF\u968F\u5B98\u65B9\u6BCF\u65E5\u7B14\u8BB0\u201D\u3002** \u52FE\u9009\u540E\u7ACB\u5373\u663E\u793A\u5B98\u65B9\u76EE\u5F55\u3001\u65E5\u671F\u683C\u5F0F\u3001\u6A21\u677F\u548C\u8DEF\u5F84\u9884\u89C8\uFF1B\u53D6\u6D88\u540E\u6062\u590D\u81EA\u5B9A\u4E49\u8BBE\u7F6E\u3002\u4FDD\u7559\u73B0\u6709\u8BBE\u7F6E\u548C\u7B14\u8BB0\uFF0C\u8DDF\u968F\u5F00\u5173\u9ED8\u8BA4\u5173\u95ED\u3002\n\n### \u9A8C\u8BC1\n- \u7C7B\u578B\u68C0\u67E5\u300180 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u4E2D\u7684\u5168\u90E8 1,092 \u9879\u6D4B\u8BD5\u3001\u6784\u5EFA\u548C\u53D1\u5E03\u5305\u68C0\u67E5\u901A\u8FC7\u3002\n- Mac Sandbox \u9A8C\u8BC1\u4E86\u5D4C\u5957\u65E5\u8BB0\u521B\u5EFA\u4E0E\u91CD\u5F00\u3001\u6A21\u677F\u586B\u5145\u3001\u7D22\u5F15\u3001\u5E94\u7528\u4E0E\u6A21\u5F0F\u5207\u6362\uFF0C\u4EE5\u53CA\u666E\u901A\u548C\u7A84\u7A97\u53E3\u8BBE\u7F6E\u5E03\u5C40\u3002\u771F\u673A\u624B\u673A\u548C\u5B9E\u9645 Templater \u8054\u52A8\u5C1A\u672A\u9A8C\u6536\u3002\n\n### \u53D1\u5E03\u8D44\u6E90\n- `main.js`\u3001`manifest.json`\u3001`styles.css`\u3001`THIRD_PARTY_NOTICES.md` \u548C `dayline.zip`\u3002\n\n## 2.13.0 (2026-11-02)\n\nA guided first run that points at the real controls, and a preview cache so reopening a photo-heavy journal no longer decodes every original.\n\n### Added\n- **A first-run spotlight tour.** A brand-new install (no `data.json` yet) dims everything except one control at a time and explains it: the calendar cell that carries a day\'s cover and mood dot, opening that day, the mood picker, the weather card, the timeline entry in the ribbon, the timeline list, its search, and today. Desktop plays eight stops; a phone plays five, because it has no ribbon and no second pane; an empty library gets two, connecting the folder and writing today. Skip is on screen the whole time, `Esc` ends it, and `\u2190`/`\u2192` walk the stops. The marker is written when the tour ends, together with the view visibility it changed, so an interrupted first run writes nothing and is offered again. Settings \u2192 Dayline gains "Show the onboarding tour", and the palette the same command.\n- **Photo previews are cached.** Timeline cards and calendar cells used to paint straight from the original file, so a journal with dozens of phone photos decoded every 2\u20138 MB original on each launch only to paint it 120 px wide \u2014 and every HEIC was re-converted because the in-memory map starts empty. Dayline now writes a 640 px JPEG once into the same vault folder the HEIC thumbnails use: two conversions at a time, desktop only, skipped for sources that are already small, and a file that failed once is not retried. Later launches read a ~40 KB file instead. The toggle is "Cache image previews" in Media & privacy; the folder row, now shared by both caches, is called "Image cache folder" in all nine languages.\n\n### Fixed\n- **Two conversions on a fresh vault no longer fail on the folder.** When they raced to create the cache directory, the loser reported the "already exists" as an error. It is now treated as success; a real permission problem still fails at the write.\n\n### Verification\n- `npm run typecheck`, `npm test` (79 files / 1,058 tests), `npm run build`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` pass.\n- Obsidian Sandbox: `main.js`, `manifest.json` and `styles.css` deployed byte-identical and reloaded with no `dev:errors`; the running plugin reports `2.13.0`, exposes the tour command and a live preview cache.\n- Live: the preview cache generated and re-read a JPEG for a vault photo (`.dayline/thumbs/` gained the file and its index entry). The tour\'s replay painted the overlay over the calendar \u2014 four dim bands, the highlight on the month grid, eight dots \u2014 and Skip removed it.\n- `data.json` was rewritten by the plugin to persist the new `imagePreviewCache` default and restored from its byte-identical backup; `Calendar/journal-metadata.json` never changed.\n\n### Notes\n- The tour has not been seen on a real phone: the Sandbox is tablet-like, and the phone layout uses a bottom sheet this Mac window cannot show.\n- Preview generation is desktop-only by design; phones read the folder the desktop filled.\n\n---\n\n\u8FD9\u4E00\u7248\u52A0\u4E86\u4E00\u6B21\u771F\u6B63\u6307\u7740\u63A7\u4EF6\u7684\u65B0\u624B\u5F15\u5BFC\uFF0C\u4EE5\u53CA\u4E00\u4E2A\u56FE\u7247\u9884\u89C8\u7F13\u5B58\uFF1A\u7167\u7247\u591A\u7684\u65E5\u8BB0\u518D\u6B21\u6253\u5F00\u65F6\u4E0D\u518D\u89E3\u7801\u6BCF\u5F20\u539F\u56FE\u3002\n\n### \u65B0\u589E\n- **\u9996\u6B21\u4F7F\u7528\u7684\u805A\u5149\u706F\u5F15\u5BFC\u3002** \u5168\u65B0\u5B89\u88C5\uFF08\u8FD8\u6CA1\u6709 `data.json`\uFF09\u4F1A\u538B\u6697\u5176\u5B83\u533A\u57DF\uFF0C\u4E00\u6B21\u53EA\u7559\u4E00\u4E2A\u63A7\u4EF6\u5E76\u89E3\u91CA\u5B83\uFF1A\u5E26\u5C01\u9762\u548C\u5FC3\u60C5\u70B9\u7684\u65E5\u5B50\u683C\u3001\u70B9\u5F00\u90A3\u5929\u3001\u5FC3\u60C5\u9009\u62E9\u3001\u5929\u6C14\u5361\u3001\u4FA7\u680F\u7684\u65F6\u95F4\u7EBF\u5165\u53E3\u3001\u65F6\u95F4\u7EBF\u5217\u8868\u3001\u641C\u7D22\uFF0C\u4EE5\u53CA\u300C\u4ECA\u5929\u300D\u3002\u684C\u9762 8 \u6B65\uFF1B\u624B\u673A 5 \u6B65\uFF0C\u56E0\u4E3A\u624B\u673A\u6CA1\u6709 ribbon\u3001\u4E5F\u6CA1\u6709\u7B2C\u4E8C\u680F\uFF1B\u7A7A\u5E93\u53EA\u6709 2 \u6B65\u2014\u2014\u5148\u8FDE\u76EE\u5F55\uFF0C\u518D\u5199\u4ECA\u5929\u3002\u5168\u7A0B\u6709\u300C\u8DF3\u8FC7\u300D\uFF0C`Esc` \u4E5F\u80FD\u7ED3\u675F\uFF0C`\u2190`/`\u2192` \u524D\u540E\u8D70\u3002\u5F15\u5BFC\u7ED3\u675F\u65F6\u624D\u5199\u5165\u300C\u5DF2\u770B\u8FC7\u300D\u6807\u8BB0\uFF0C\u5E76\u4E14\u548C\u5B83\u6539\u52A8\u7684\u89C6\u56FE\u53EF\u89C1\u6027\u4E00\u8D77\u5199\uFF0C\u6240\u4EE5\u4E2D\u9014\u4E2D\u65AD\u4E0D\u4F1A\u7559\u4E0B\u75D5\u8FF9\u3001\u4E0B\u6B21\u8FD8\u4F1A\u518D\u51FA\u73B0\u3002\u8BBE\u7F6E \u2192 Dayline \u591A\u4E86\u300C\u663E\u793A\u65B0\u624B\u5F15\u5BFC\u300D\uFF0C\u547D\u4EE4\u9762\u677F\u91CC\u4E5F\u6709\u540C\u540D\u547D\u4EE4\u3002\n- **\u7167\u7247\u9884\u89C8\u505A\u4E86\u7F13\u5B58\u3002** \u65F6\u95F4\u7EBF\u5361\u7247\u548C\u65E5\u5386\u683C\u4EE5\u524D\u76F4\u63A5\u753B\u539F\u56FE\uFF0C\u51E0\u5341\u5F20\u624B\u673A\u7167\u7247\u7684\u65E5\u8BB0\u6BCF\u6B21\u6253\u5F00\u90FD\u8981\u89E3\u7801\u6BCF\u5F20 2\u20138 MB \u7684\u539F\u56FE\uFF0C\u6700\u540E\u53EA\u753B 120 \u50CF\u7D20\u5BBD\uFF1BHEIC \u8FD8\u4F1A\u56E0\u4E3A\u5185\u5B58\u8868\u662F\u7A7A\u7684\u800C\u91CD\u65B0\u8F6C\u6362\u3002\u73B0\u5728 Dayline \u628A\u7167\u7247\u8F6C\u6210 640 \u50CF\u7D20\u7684 JPEG \u5199\u8FDB HEIC \u7F29\u7565\u56FE\u7528\u7684\u540C\u4E00\u4E2A vault \u76EE\u5F55\uFF1A\u540C\u65F6\u6700\u591A\u4E24\u5F20\u3001\u53EA\u5728\u684C\u9762\u751F\u6210\u3001\u672C\u6765\u5C31\u5F88\u5C0F\u7684\u56FE\u8DF3\u8FC7\u3001\u5931\u8D25\u8FC7\u7684\u6587\u4EF6\u4E0D\u91CD\u8BD5\u3002\u4E4B\u540E\u542F\u52A8\u8BFB\u7684\u662F ~40 KB \u7684\u9884\u89C8\u3002\u5F00\u5173\u53EB\u300C\u7F13\u5B58\u56FE\u7247\u9884\u89C8\u300D\uFF0C\u5728\u300C\u5A92\u4F53\u4E0E\u9690\u79C1\u300D\u91CC\uFF1B\u4E24\u4E2A\u7F13\u5B58\u5171\u7528\u7684\u76EE\u5F55\u884C\u6539\u540D\u4E3A\u300C\u56FE\u7247\u7F13\u5B58\u76EE\u5F55\u300D\uFF08\u4E5D\u79CD\u8BED\u8A00\u90FD\u6539\u4E86\uFF09\u3002\n\n### \u4FEE\u590D\n- **\u5168\u65B0 vault \u4E0A\u4E24\u4E2A\u8F6C\u6362\u540C\u65F6\u5EFA\u76EE\u5F55\u4E0D\u518D\u62A5\u9519\u3002** \u4E24\u4E2A\u8F6C\u6362\u62A2\u7740\u521B\u5EFA\u7F13\u5B58\u76EE\u5F55\u65F6\uFF0C\u540E\u5230\u7684\u90A3\u4E2A\u4F1A\u628A\u300C\u5DF2\u5B58\u5728\u300D\u5F53\u6210\u9519\u8BEF\u629B\u51FA\u3002\u73B0\u5728\u89C6\u4E3A\u6210\u529F\uFF1B\u771F\u6B63\u7684\u6743\u9650\u95EE\u9898\u4ECD\u7136\u4F1A\u5728\u5199\u6587\u4EF6\u65F6\u62A5\u5931\u8D25\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0879 \u4E2A\u6587\u4EF6 / 1,058 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A`main.js`\u3001`manifest.json`\u3001`styles.css` \u9010\u5B57\u8282\u4E00\u81F4\u5730\u90E8\u7F72\u5E76 reload\uFF0C`dev:errors` \u65E0\u62A5\u9519\uFF1B\u8FD0\u884C\u4E2D\u7684\u63D2\u4EF6\u62A5\u544A `2.13.0`\uFF0C\u80FD\u53D6\u5230\u5F15\u5BFC\u547D\u4EE4\u548C\u6D3B\u7684\u9884\u89C8\u7F13\u5B58\u5B9E\u4F8B\u3002\n- \u5B9E\u673A\u884C\u4E3A\uFF1A\u5BF9 vault \u91CC\u4E00\u5F20\u771F\u5B9E\u7167\u7247\u751F\u6210\u5E76\u91CD\u65B0\u8BFB\u53D6\u4E86 JPEG \u9884\u89C8\uFF08`.dayline/thumbs/` \u91CC\u591A\u4E86\u6587\u4EF6\u548C\u7D22\u5F15\uFF09\u3002\u5F15\u5BFC\u91CD\u653E\u65F6\u906E\u7F69\u76D6\u5728\u6708\u5386\u4E0A\u2014\u2014\u56DB\u6761\u6697\u5E26\u3001\u9AD8\u4EAE\u843D\u5728\u6708\u683C\u3001\u516B\u4E2A\u5706\u70B9\u2014\u2014\u70B9\u300C\u8DF3\u8FC7\u300D\u540E\u906E\u7F69\u79FB\u9664\u3002\n- `data.json` \u88AB\u63D2\u4EF6\u91CD\u5199\u8FC7\u4E00\u6B21\u4EE5\u6301\u4E45\u5316\u65B0\u7684 `imagePreviewCache` \u9ED8\u8BA4\u503C\uFF0C\u5DF2\u7528\u9010\u5B57\u8282\u76F8\u540C\u7684\u5907\u4EFD\u8FD8\u539F\uFF1B`Calendar/journal-metadata.json` \u5168\u7A0B\u672A\u53D8\u3002\n\n### \u5907\u6CE8\n- \u5F15\u5BFC\u8FD8\u6CA1\u6709\u5728\u771F\u624B\u673A\u4E0A\u9A8C\u8BC1\u8FC7\uFF1ASandbox \u66F4\u63A5\u8FD1\u5E73\u677F\uFF0C\u624B\u673A\u7248\u7528\u7684\u662F\u5E95\u90E8\u62BD\u5C49\uFF0CMac \u7A97\u53E3\u91CC\u770B\u4E0D\u5230\u3002\n- \u9884\u89C8\u751F\u6210\u6309\u8BBE\u8BA1\u53EA\u5728\u684C\u9762\u8FDB\u884C\uFF0C\u624B\u673A\u8BFB\u684C\u9762\u5199\u597D\u7684\u76EE\u5F55\u3002\n\n## 2.12.0 (2026-10-31)\n\nA UI review pass: a day with two notes now behaves as one note, the calendar header and the settings pane are lighter, the dialogs share Obsidian\'s look, and the defects the review found are fixed.\n\n### Changed\n- **A day with several notes stands for one of them.** The cell follows the note that supplies the cover (or the first note when none has an image): its cover, its mood dot and the note that opens. Before, a day could show one note\'s photo, another note\'s mood and open the second. Opening such a day now asks which note to open, cover note first, each row "title \xB7 mood". The rows are plain text because macOS shows Obsidian menus natively, and a native menu keeps only the label\'s text.\n- **Lighter calendar header.** The month is plain left-aligned text with both arrows on the right, instead of three grey blocks of the same height. The weather card shows the place without the "Weather location:" label, in the same grey as the feels-like line.\n- **Weather icons only on journaled days.** A date whose weather was only browsed or backfilled no longer gets an icon, so the grid is no longer a month of sun icons.\n- **Timeline.** The mood dot grows from 6 px to 10 px, where the amber and coral levels can be told apart. "This month 10%" became "3 days this month", and the folded line hides once the stats panel is open.\n- **Dialogs.** The mood picker\'s second step no longer repeats its subtitle as a field label. The temperature dialog drops the floating "Temperature" label and uses Obsidian\'s default and accent buttons, like the mood picker. On This Day uses Obsidian\'s modal cover, panel and close button instead of its own blurred overlay.\n- **Shorter settings.** Rarely changed and maintenance rows (thumbnail filter, journal tools, weather timezone, cache and backfill, HEIC cache, mood data path, export, backup and maintenance) sit in a collapsed "Advanced" section. The journal source controls are inside their own card. "Recover mood records" moves to the Mood section and only appears when there are records to recover. In a 900 \xD7 700 settings window the pane went from 4,279 px to 3,274 px.\n\n### Fixed\n- **The daily reminder hour can be set again.** It used `window.prompt()`, which Obsidian desktop does not support, so the clock button did nothing. It is now an hour dropdown, and the reminder toggle lines up with every other toggle.\n- **Today stays marked after you write.** The today ring was the same accent as a written day\'s fill and disappeared under it. It is now drawn above the fill and photos, with an inner ring to separate it.\n- **The mood picker uses the note\'s own date.** A note named like `2026-07-05-evening.md` opened the picker on today\'s date. It now takes the indexed date and asks "How did that day feel?" for past days.\n- **Past days no longer say "Now".** A reading cached as "Now" only says so on its own day; past days show that day\'s high, or the reading with its fetch time.\n- **Keyboard on the calendar.** Day cells show a focus ring, and with a day focused the arrow keys move one day or one week, turning the month at the edges, instead of switching months.\n- **One tooltip on photo days.** Obsidian\'s date tooltip no longer sits half under the media panel; the panel carries the date and entry count, and the capture time is formatted for the interface language.\n- **Contrast.** Plain cells drop the photo halo behind their digits, and weather icons on written cells are white like the date (the bright set fell as low as 1.7:1 on the default purple).\n- **Restoring the mood backup asks first**, and its button is styled as destructive, because the restore overwrites the live store.\n- **Path fields show the whole path**, and setting descriptions no longer end on a single character.\n\n### Verification\n- `npm run typecheck`, `npm test` (76 files / 986 tests), `npm run build`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` pass.\n- Obsidian Sandbox: `main.js`, `manifest.json` and `styles.css` deployed byte-identical and reloaded with no `dev:errors`; the running plugin reports `2.12.0`.\n- Live checks: on 2026-07-05 (two notes) the mood dot changed from the evening note\'s "low" to the photo note\'s "good", and the chooser listed both notes, photo note first. October\'s weather icons dropped to the three journaled days. Every settings toggle ends at the same right edge, the reminder included. A real arrow-key press moved focus 15 \u2192 16 and 29 October \u2192 5 November.\n- `data.json` and `Calendar/journal-metadata.json` hashed the same before and after the release checks.\n\n### Notes\n- Not checked on a phone. On phones Obsidian shows menus as a bottom sheet, so the note chooser there has not been seen.\n\n---\n\n\u8FD9\u4E00\u7248\u6765\u81EA\u4E00\u8F6E\u754C\u9762\u8BC4\u5BA1\uFF1A\u4E00\u5929\u4E24\u7BC7\u65E5\u8BB0\u7684\u65E5\u5B50\u6309\u4E00\u7BC7\u6765\u663E\u793A\uFF0C\u65E5\u5386\u5934\u90E8\u548C\u8BBE\u7F6E\u9875\u66F4\u8F7B\uFF0C\u51E0\u4E2A\u5F39\u7A97\u6539\u7528 Obsidian \u81EA\u5DF1\u7684\u6837\u5F0F\uFF0C\u5E76\u4FEE\u597D\u8BC4\u5BA1\u4E2D\u53D1\u73B0\u7684\u7F3A\u9677\u3002\n\n### \u6539\u52A8\n- **\u4E00\u5929\u6709\u51E0\u7BC7\u65E5\u8BB0\u65F6\uFF0C\u683C\u5B50\u53EA\u4EE3\u8868\u5176\u4E2D\u4E00\u7BC7\u3002** \u683C\u5B50\u8DDF\u7740\u63D0\u4F9B\u5C01\u9762\u7684\u90A3\u7BC7\uFF08\u90FD\u6CA1\u6709\u56FE\u7247\u5C31\u53D6\u6392\u5E8F\u7B2C\u4E00\u7BC7\uFF09\uFF1A\u5C01\u9762\u3001\u5FC3\u60C5\u70B9\u3001\u70B9\u5F00\u7684\u7B14\u8BB0\u90FD\u6765\u81EA\u5B83\u3002\u4EE5\u524D\u53EF\u80FD\u51FA\u73B0\u7167\u7247\u662F\u4E00\u7BC7\u3001\u5FC3\u60C5\u662F\u53E6\u4E00\u7BC7\u3001\u70B9\u5F00\u53C8\u662F\u7B2C\u4E8C\u7BC7\u7684\u60C5\u51B5\u3002\u73B0\u5728\u70B9\u5F00\u8FD9\u6837\u7684\u65E5\u5B50\u4F1A\u5148\u95EE\u6253\u5F00\u54EA\u4E00\u7BC7\uFF0C\u6709\u5C01\u9762\u7684\u6392\u5728\u524D\u9762\uFF0C\u6BCF\u884C\u5199\u300C\u6807\u9898 \xB7 \u5FC3\u60C5\u300D\u3002\u7528\u7EAF\u6587\u5B57\u662F\u56E0\u4E3A macOS \u4E0A Obsidian \u7528\u7CFB\u7EDF\u539F\u751F\u83DC\u5355\uFF0C\u539F\u751F\u83DC\u5355\u53EA\u4FDD\u7559\u6587\u5B57\u3002\n- **\u65E5\u5386\u5934\u90E8\u53D8\u8F7B\u3002** \u6708\u4EFD\u6539\u6210\u5DE6\u5BF9\u9F50\u7684\u7EAF\u6587\u5B57\uFF0C\u4E24\u4E2A\u7BAD\u5934\u653E\u5230\u53F3\u8FB9\uFF0C\u4E0D\u518D\u662F\u4E09\u5757\u540C\u9AD8\u7684\u7070\u5E95\u3002\u5929\u6C14\u5361\u7684\u4F4D\u7F6E\u884C\u53BB\u6389\u300C\u5929\u6C14\u4F4D\u7F6E:\u300D\uFF0C\u989C\u8272\u548C\u4F53\u611F\u90A3\u4E00\u884C\u4E00\u6837\u3002\n- **\u5929\u6C14\u56FE\u6807\u53EA\u753B\u5728\u5199\u8FC7\u65E5\u8BB0\u7684\u65E5\u5B50\u3002** \u53EA\u662F\u6D4F\u89C8\u8FC7\u6216\u56DE\u586B\u8FC7\u5929\u6C14\u7684\u65E5\u671F\u4E0D\u518D\u753B\u56FE\u6807\uFF0C\u65E5\u5386\u4E0D\u518D\u6EE1\u6708\u90FD\u662F\u6674\u5929\u56FE\u6807\u3002\n- **\u65F6\u95F4\u7EBF\u3002** \u5FC3\u60C5\u8272\u70B9\u4ECE 6 \u50CF\u7D20\u653E\u5927\u5230 10 \u50CF\u7D20\uFF0C\u7425\u73C0\u548C\u73CA\u745A\u4E24\u6863\u80FD\u5206\u6E05\u4E86\u3002\u300C\u672C\u6708\u5B8C\u6210 10%\u300D\u6539\u6210\u300C\u672C\u6708\u5199\u4E86 3 \u5929\u300D\uFF0C\u7EDF\u8BA1\u5C55\u5F00\u540E\u6298\u53E0\u884C\u9690\u85CF\uFF0C\u4E0D\u518D\u91CD\u590D\u3002\n- **\u5F39\u7A97\u3002** \u5FC3\u60C5\u7B2C\u4E8C\u6B65\u4E0D\u518D\u628A\u526F\u6807\u9898\u91CD\u590D\u6210\u5206\u8282\u6807\u9898\u3002\u6C14\u6E29\u5F39\u7A97\u53BB\u6389\u53F3\u4FA7\u6F02\u7740\u7684\u300C\u6E29\u5EA6\u300D\uFF0C\u6309\u94AE\u6539\u7528 Obsidian \u7684\u9ED8\u8BA4\u6309\u94AE\u548C\u5F3A\u8C03\u8272\u6309\u94AE\uFF0C\u548C\u5FC3\u60C5\u5F39\u7A97\u4E00\u81F4\u3002\u53BB\u5E74\u4ECA\u65E5\u6539\u7528 Obsidian \u7684\u906E\u7F69\u3001\u9762\u677F\u548C\u5173\u95ED\u6309\u94AE\uFF0C\u4E0D\u518D\u7528\u81EA\u5DF1\u7684\u6A21\u7CCA\u906E\u7F69\u3002\n- **\u8BBE\u7F6E\u9875\u53D8\u77ED\u3002** \u4E0D\u5E38\u6539\u7684\u548C\u7EF4\u62A4\u7C7B\u8BBE\u7F6E\uFF08\u7F29\u7565\u56FE\u7B5B\u9009\u3001\u65E5\u8BB0\u5DE5\u5177\u3001\u5929\u6C14\u65F6\u533A\u3001\u7F13\u5B58\u4E0E\u56DE\u586B\u3001HEIC \u7F13\u5B58\u3001\u5FC3\u60C5\u6570\u636E\u8DEF\u5F84\u3001\u5BFC\u51FA\u3001\u5907\u4EFD\u4E0E\u7EF4\u62A4\uFF09\u6536\u8FDB\u9ED8\u8BA4\u6298\u53E0\u7684\u300C\u9AD8\u7EA7\u300D\u3002\u65E5\u8BB0\u6765\u6E90\u76EE\u5F55\u7684\u63A7\u4EF6\u6536\u56DE\u81EA\u5DF1\u7684\u5361\u7247\u91CC\u3002\u300C\u6062\u590D\u5FC3\u60C5\u8BB0\u5F55\u300D\u79FB\u5230\u5FC3\u60C5\u5206\u533A\uFF0C\u53EA\u5728\u6709\u53EF\u6062\u590D\u7684\u8BB0\u5F55\u65F6\u51FA\u73B0\u3002\u5728 900 \xD7 700 \u7684\u8BBE\u7F6E\u7A97\u53E3\u91CC\uFF0C\u9875\u9762\u4ECE 4,279 \u50CF\u7D20\u7F29\u5230 3,274 \u50CF\u7D20\u3002\n\n### \u4FEE\u590D\n- **\u6BCF\u65E5\u63D0\u9192\u7684\u65F6\u95F4\u53C8\u80FD\u6539\u4E86\u3002** \u539F\u6765\u7528 `window.prompt()`\uFF0CObsidian \u684C\u9762\u7248\u4E0D\u652F\u6301\uFF0C\u65F6\u949F\u6309\u94AE\u70B9\u4E86\u6CA1\u53CD\u5E94\u3002\u73B0\u5728\u662F\u5C0F\u65F6\u4E0B\u62C9\u6846\uFF0C\u63D0\u9192\u5F00\u5173\u4E5F\u548C\u5176\u5B83\u5F00\u5173\u5BF9\u9F50\u4E86\u3002\n- **\u5199\u5B8C\u4ECA\u5929\u7684\u65E5\u8BB0\u540E\uFF0C\u4ECA\u5929\u7684\u6807\u8BB0\u8FD8\u5728\u3002** \u4ECA\u5929\u7684\u63CF\u8FB9\u548C\u5199\u8FC7\u65E5\u8BB0\u7684\u586B\u5145\u662F\u540C\u4E00\u4E2A\u5F3A\u8C03\u8272\uFF0C\u4F1A\u88AB\u76D6\u4F4F\u3002\u73B0\u5728\u63CF\u8FB9\u753B\u5728\u586B\u5145\u548C\u7167\u7247\u4E4B\u4E0A\uFF0C\u5185\u4FA7\u518D\u52A0\u4E00\u5708\u80CC\u666F\u8272\u9694\u5F00\u3002\n- **\u5FC3\u60C5\u5F39\u7A97\u4F7F\u7528\u7B14\u8BB0\u81EA\u5DF1\u7684\u65E5\u671F\u3002** \u50CF `2026-07-05-evening.md` \u8FD9\u6837\u547D\u540D\u7684\u7B14\u8BB0\uFF0C\u5F39\u7A97\u91CC\u7684\u65E5\u671F\u4F1A\u53D8\u6210\u4ECA\u5929\u3002\u73B0\u5728\u53D6\u7D22\u5F15\u91CC\u7684\u65E5\u671F\uFF0C\u8FC7\u53BB\u7684\u65E5\u5B50\u95EE\u300C\u90A3\u5929\u7684\u611F\u53D7\u5982\u4F55\uFF1F\u300D\u3002\n- **\u8FC7\u53BB\u7684\u65E5\u5B50\u4E0D\u518D\u5199\u300C\u73B0\u5728\u300D\u3002** \u7F13\u5B58\u91CC\u6807\u4E3A\u300C\u73B0\u5728\u300D\u7684\u8BFB\u6570\u53EA\u5728\u5F53\u5929\u8FD9\u6837\u5199\uFF1B\u8FC7\u53BB\u7684\u65E5\u5B50\u663E\u793A\u5F53\u5929\u6700\u9AD8\u6E29\uFF0C\u6216\u8BFB\u6570\u52A0\u6293\u53D6\u65F6\u523B\u3002\n- **\u65E5\u5386\u7684\u952E\u76D8\u64CD\u4F5C\u3002** \u65E5\u671F\u683C\u6709\u7126\u70B9\u73AF\uFF1B\u7126\u70B9\u5728\u65E5\u671F\u683C\u4E0A\u65F6\uFF0C\u65B9\u5411\u952E\u79FB\u52A8\u4E00\u5929\u6216\u4E00\u5468\uFF0C\u5230\u8FB9\u7F18\u81EA\u52A8\u7FFB\u6708\uFF0C\u4E0D\u518D\u4E00\u6309\u5C31\u7FFB\u6708\u3002\n- **\u7167\u7247\u65E5\u53EA\u51FA\u73B0\u4E00\u4E2A\u63D0\u793A\u3002** Obsidian \u7684\u65E5\u671F\u63D0\u793A\u4E0D\u518D\u88AB\u5A92\u4F53\u9762\u677F\u538B\u4F4F\u4E00\u534A\uFF1B\u9762\u677F\u9996\u884C\u5E26\u65E5\u671F\u548C\u7BC7\u6570\uFF0C\u62CD\u6444\u65F6\u95F4\u6309\u754C\u9762\u8BED\u8A00\u683C\u5F0F\u5316\u3002\n- **\u5BF9\u6BD4\u5EA6\u3002** \u7A7A\u767D\u683C\u7684\u65E5\u671F\u6570\u5B57\u53BB\u6389\u7ED9\u7167\u7247\u7528\u7684\u9634\u5F71\uFF1B\u5199\u8FC7\u65E5\u8BB0\u7684\u683C\u5B50\u91CC\uFF0C\u5929\u6C14\u56FE\u6807\u548C\u65E5\u671F\u4E00\u6837\u7528\u767D\u8272\uFF08\u539F\u6765\u7684\u4EAE\u8272\u7EC4\u5728\u9ED8\u8BA4\u7D2B\u8272\u4E0A\u6700\u4F4E\u53EA\u6709 1.7:1\uFF09\u3002\n- **\u6062\u590D\u5FC3\u60C5\u5907\u4EFD\u524D\u5148\u786E\u8BA4**\uFF0C\u6309\u94AE\u6539\u6210\u5371\u9669\u64CD\u4F5C\u7684\u6837\u5F0F\uFF0C\u56E0\u4E3A\u6062\u590D\u4F1A\u76F4\u63A5\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\n- **\u8DEF\u5F84\u8F93\u5165\u6846\u663E\u793A\u5B8C\u6574\u8DEF\u5F84**\uFF0C\u8BBE\u7F6E\u8BF4\u660E\u7684\u672B\u884C\u4E0D\u518D\u53EA\u5269\u4E00\u4E2A\u5B57\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0876 \u4E2A\u6587\u4EF6 / 986 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A`main.js`\u3001`manifest.json`\u3001`styles.css` \u9010\u5B57\u8282\u4E00\u81F4\u5730\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\uFF1B\u8FD0\u884C\u4E2D\u7684\u63D2\u4EF6\u62A5\u544A `2.12.0`\u3002\n- \u5B9E\u6D4B\uFF1A2026-07-05\uFF08\u4E24\u7BC7\u65E5\u8BB0\uFF09\u7684\u5FC3\u60C5\u70B9\u4ECE\u665A\u95F4\u8BB0\u5F55\u7684\u300C\u8F83\u4F4E\u300D\u53D8\u6210\u7167\u7247\u7BC7\u7684\u300C\u8F83\u597D\u300D\uFF0C\u9009\u62E9\u83DC\u5355\u5217\u51FA\u4E24\u7BC7\uFF0C\u7167\u7247\u7BC7\u5728\u524D\u300210 \u6708\u7684\u5929\u6C14\u56FE\u6807\u53EA\u5269\u4E09\u4E2A\u5199\u8FC7\u65E5\u8BB0\u7684\u65E5\u5B50\u3002\u8BBE\u7F6E\u9875\u6240\u6709\u5F00\u5173\u7684\u53F3\u7F18\u5BF9\u9F50\uFF0C\u5305\u62EC\u6BCF\u65E5\u63D0\u9192\u3002\u771F\u5B9E\u65B9\u5411\u952E\u628A\u7126\u70B9\u4ECE 15 \u65E5\u79FB\u5230 16 \u65E5\u3001\u4ECE 10 \u6708 29 \u65E5\u79FB\u5230 11 \u6708 5 \u65E5\u3002\n- `data.json` \u548C `Calendar/journal-metadata.json` \u5728\u53D1\u5E03\u68C0\u67E5\u524D\u540E\u54C8\u5E0C\u4E00\u81F4\u3002\n\n### \u5907\u6CE8\n- \u6CA1\u6709\u5728\u624B\u673A\u4E0A\u9A8C\u8BC1\u3002\u624B\u673A\u4E0A Obsidian \u7684\u83DC\u5355\u662F\u5E95\u90E8\u5F39\u5C42\uFF0C\u4E00\u5929\u591A\u7BC7\u65F6\u7684\u9009\u62E9\u83DC\u5355\u5728\u624B\u673A\u4E0A\u8FD8\u6CA1\u770B\u8FC7\u3002\n\n## 2.11.0 (2026-10-27)\n\nA support section inside settings, an update check that reads the same catalogue Obsidian\'s plugin browser does, and manual temperature readings that outlive a forecast refresh.\n\n### Added\n- **A support section in the settings pane.** Two rows that read like every other setting: "About Dayline" shows the running version and offers "Check for updates", and "Buy the author a coffee" holds the WeChat tip code in a drawer that starts open. The code is bundled into `main.js` as a data URL, so a plugin folder is still just `main.js` and `styles.css`. The copy says up front that nothing is paywalled and offers a star as an equal alternative, in all nine UI languages.\n- **The update check reads the community catalogue.** It asks `obsidianmd/obsidian-releases` for the published version table \u2014 the same source the plugin browser uses \u2014 and compares versions numerically, because `2.10.0` has to beat `2.9.4`. That table is about 630 KB, so it is cached for ten minutes; `requestUrl` has no timeout of its own, so the check gives up after 15 seconds and says so instead of leaving the button on "checking" forever. It cannot install anything: a newer version is reported with a pointer to Settings \u2192 Community plugins.\n- **Manual temperature readings.** The pencil on the weather card opens a rail with the day\'s temperature. Dragging it snaps to whole degrees, arrow keys and PageUp/PageDown/Home/End work, a number can be typed directly, and the time of the reading is kept. The reading is journal data: it lives with the plugin\'s data rather than in `weatherCache`, so a forecast refresh, a cache prune or a units/location change cannot overwrite it, and clearing it falls back to the forecast.\n\n### Verification\n- `npm run typecheck`, `npm test` (76 files / 944 tests), `npm run build`, `npm run package:release`, `npm run verify:release` and `npm run verify:release:zip` all pass.\n- Obsidian Sandbox: `main.js`, `manifest.json` and `styles.css` deployed byte-identical and reloaded with no `dev:errors`. The live settings pane renders eight sections; the support block builds two ordinary `.setting-item` rows, the update button carries no styling of its own, the drawer starts open, and the tip code arrives as a 33 KB inlined data URL.\n- Update check, live: clicking "Check for updates" in the running app produced "\u5DF2\u662F\u6700\u65B0\u7248\u672C\uFF082.10.1\uFF09\u3002", and a second click answered from the ten-minute cache without touching the network.\n- The support rows first shipped with the theme\'s row padding zeroed, which made them 32 px wider than their neighbours and pushed the buttons past the pane edge. They now measure identically to a native `.setting-item`: 16 px inset, same left and right edges.\n- `data.json` was rewritten during the runs by the plugin\'s own weather cache (one entry for today) and restored from its byte-identical backup; `Calendar/journal-metadata.json` is unchanged.\n\n### Notes\n- The check needs the catalogue to be reachable. Where `raw.githubusercontent.com` is blocked it reports the failure; it deliberately does not fall back to the GitHub API.\n- Real iPhone and Android acceptance for the temperature modal is still open.\n\n---\n\n\u8BBE\u7F6E\u9875\u91CC\u591A\u4E86\u4E00\u5757\u300C\u652F\u6301\u300D\uFF0C\u68C0\u67E5\u66F4\u65B0\u6539\u4E3A\u8BFB Obsidian \u63D2\u4EF6\u6D4F\u89C8\u5668\u7528\u7684\u90A3\u4EFD\u7248\u672C\u8868\uFF0C\u624B\u52A8\u8BB0\u5F55\u7684\u4F53\u611F\u6E29\u5EA6\u4E0D\u518D\u88AB\u5929\u6C14\u9884\u62A5\u8986\u76D6\u3002\n\n### \u65B0\u589E\n- **\u8BBE\u7F6E\u9875\u91CC\u7684\u300C\u652F\u6301\u300D\u533A\u5757\u3002** \u4E24\u884C\u548C\u9875\u9762\u4E0A\u5176\u5B83\u8BBE\u7F6E\u957F\u5F97\u4E00\u6837\uFF1A\u300C\u5173\u4E8E Dayline\u300D\u663E\u793A\u5F53\u524D\u7248\u672C\u5E76\u5E26\u4E00\u4E2A\u300C\u68C0\u67E5\u66F4\u65B0\u300D\uFF0C\u300C\u8BF7\u4F5C\u8005\u559D\u676F\u5496\u5561\u300D\u628A\u5FAE\u4FE1\u8D5E\u8D4F\u7801\u653E\u5728\u9ED8\u8BA4\u5C55\u5F00\u7684\u62BD\u5C49\u91CC\u3002\u4E8C\u7EF4\u7801\u4EE5 data URL \u5185\u8054\u8FDB `main.js`\uFF0C\u63D2\u4EF6\u76EE\u5F55\u4ECD\u7136\u53EA\u6709 `main.js` \u548C `styles.css`\u3002\u6587\u6848\u5728\u4E8C\u7EF4\u7801\u4E4B\u524D\u5C31\u8BF4\u660E\u6CA1\u6709\u4EFB\u4F55\u529F\u80FD\u9700\u8981\u4ED8\u8D39\u89E3\u9501\uFF0C\u5E76\u7ED9\u51FA\u70B9 star \u8FD9\u6761\u540C\u7B49\u5206\u91CF\u7684\u66FF\u4EE3\u8DEF\u5F84\uFF1B\u4E5D\u79CD\u754C\u9762\u8BED\u8A00\u90FD\u5199\u4E86\u3002\n- **\u68C0\u67E5\u66F4\u65B0\u6539\u8BFB\u5546\u5E97\u7684\u7248\u672C\u8868\u3002** \u5411 `obsidianmd/obsidian-releases` \u8981\u90A3\u4EFD\u5DF2\u53D1\u5E03\u7248\u672C\u8868\u2014\u2014\u548C\u63D2\u4EF6\u6D4F\u89C8\u5668\u540C\u4E00\u4E2A\u6765\u6E90\u2014\u2014\u5E76\u6309\u6570\u5B57\u6BD4\u8F83\uFF0C\u56E0\u4E3A `2.10.0` \u5FC5\u987B\u5927\u4E8E `2.9.4`\u3002\u8FD9\u4EFD\u8868\u7EA6 630 KB\uFF0C\u6240\u4EE5\u7F13\u5B58\u5341\u5206\u949F\uFF1B`requestUrl` \u81EA\u5DF1\u6CA1\u6709\u8D85\u65F6\uFF0C\u68C0\u67E5\u5728 15 \u79D2\u540E\u653E\u5F03\u5E76\u5982\u5B9E\u63D0\u793A\uFF0C\u800C\u4E0D\u662F\u8BA9\u6309\u94AE\u4E00\u76F4\u505C\u5728\u300C\u68C0\u67E5\u4E2D\u2026\u300D\u3002\u5B83\u4E0D\u80FD\u5B89\u88C5\u4EFB\u4F55\u4E1C\u897F\uFF1A\u53D1\u73B0\u65B0\u7248\u672C\u53EA\u63D0\u793A\u53BB\u300C\u8BBE\u7F6E \u2192 \u7B2C\u4E09\u65B9\u63D2\u4EF6\u300D\u66F4\u65B0\u3002\n- **\u624B\u52A8\u8BB0\u5F55\u4F53\u611F\u6E29\u5EA6\u3002** \u5929\u6C14\u5361\u7247\u4E0A\u7684\u94C5\u7B14\u6253\u5F00\u4E00\u6761\u6E29\u6807\uFF1A\u62D6\u52A8\u6309\u6574\u5EA6\u5438\u9644\uFF0C\u65B9\u5411\u952E\u3001PageUp/PageDown/Home/End \u90FD\u80FD\u7528\uFF0C\u4E5F\u53EF\u4EE5\u76F4\u63A5\u8F93\u5165\u6570\u5B57\uFF0C\u5E76\u4FDD\u7559\u8BFB\u6570\u5BF9\u5E94\u7684\u65F6\u523B\u3002\u8FD9\u6761\u8BFB\u6570\u5C5E\u4E8E\u65E5\u8BB0\u6570\u636E\uFF0C\u548C\u63D2\u4EF6\u6570\u636E\u5B58\u5728\u4E00\u8D77\u3001\u4E0D\u8FDB `weatherCache`\uFF0C\u6240\u4EE5\u5929\u6C14\u9884\u62A5\u5237\u65B0\u3001\u7F13\u5B58\u6E05\u7406\u3001\u5355\u4F4D\u6216\u5730\u70B9\u53D8\u66F4\u90FD\u4E0D\u4F1A\u8986\u76D6\u5B83\uFF1B\u6E05\u9664\u540E\u56DE\u5230\u81EA\u52A8\u5929\u6C14\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0876 \u4E2A\u6587\u4EF6 / 944 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A`main.js`\u3001`manifest.json`\u3001`styles.css` \u9010\u5B57\u8282\u4E00\u81F4\u5730\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\u3002\u8FD0\u884C\u4E2D\u7684\u8BBE\u7F6E\u9875\u6E32\u67D3\u51FA\u516B\u4E2A\u5206\u533A\uFF1B\u300C\u652F\u6301\u300D\u533A\u5757\u751F\u6210\u7684\u662F\u4E24\u4E2A\u666E\u901A\u7684 `.setting-item` \u884C\uFF0C\u66F4\u65B0\u6309\u94AE\u4E0D\u5E26\u4EFB\u4F55\u81EA\u5E26\u6837\u5F0F\uFF0C\u62BD\u5C49\u9ED8\u8BA4\u5C55\u5F00\uFF0C\u4E8C\u7EF4\u7801\u4EE5 33 KB \u7684\u5185\u8054 data URL \u5448\u73B0\u3002\n- \u68C0\u67E5\u66F4\u65B0\uFF0C\u5B9E\u6D4B\uFF1A\u5728\u8FD0\u884C\u4E2D\u7684\u5E94\u7528\u91CC\u70B9\u300C\u68C0\u67E5\u66F4\u65B0\u300D\u5F97\u5230\u300C\u5DF2\u662F\u6700\u65B0\u7248\u672C\uFF082.10.1\uFF09\u3002\u300D\uFF0C\u518D\u70B9\u4E00\u6B21\u7531\u5341\u5206\u949F\u7F13\u5B58\u4F5C\u7B54\uFF0C\u6CA1\u6709\u518D\u8D70\u7F51\u7EDC\u3002\n- \u300C\u652F\u6301\u300D\u7684\u4E24\u884C\u6700\u521D\u628A\u4E3B\u9898\u8BBE\u7F6E\u884C\u7684\u5185\u8FB9\u8DDD\u6E05\u96F6\uFF0C\u5BFC\u81F4\u6BD4\u90BB\u5C45\u5BBD 32 \u50CF\u7D20\u3001\u6309\u94AE\u88AB\u9762\u677F\u88C1\u6389\u3002\u73B0\u5728\u4E0E\u539F\u751F `.setting-item` \u7684\u5EA6\u91CF\u5B8C\u5168\u4E00\u81F4\uFF1A\u5DE6\u53F3\u5404 16 \u50CF\u7D20\u5185\u8FB9\u8DDD\uFF0C\u5DE6\u53F3\u8FB9\u754C\u76F8\u540C\u3002\n- \u8FD0\u884C\u671F\u95F4 `data.json` \u88AB\u63D2\u4EF6\u81EA\u5DF1\u7684\u5929\u6C14\u7F13\u5B58\u6539\u5199\u8FC7\uFF08\u591A\u4E86\u4E00\u6761\u4ECA\u5929\u7684\u8BB0\u5F55\uFF09\uFF0C\u5DF2\u7528\u9010\u5B57\u8282\u5907\u4EFD\u8FD8\u539F\uFF1B`Calendar/journal-metadata.json` \u672A\u53D8\u3002\n\n### \u5907\u6CE8\n- \u68C0\u67E5\u66F4\u65B0\u9700\u8981\u5546\u5E97\u7684\u7248\u672C\u8868\u53EF\u8BBF\u95EE\u3002`raw.githubusercontent.com` \u88AB\u6321\u65F6\u4F1A\u5982\u5B9E\u62A5\u5931\u8D25\uFF0C\u4E0D\u4F1A\u9000\u56DE GitHub API\u3002\n- \u6E29\u5EA6\u5F39\u7A97\u7684\u771F\u673A iPhone / Android \u9A8C\u6536\u4ECD\u672A\u5B8C\u6210\u3002\n\n## 2.10.1 (2026-10-18)\n\nTwo phone fixes: a photo\'s metadata inside a note now opens with a long press instead of a button injected into the editor\'s DOM, and the settings pane keeps its scroll position when a toggle rebuilds it.\n\n### Fixed\n- **Return works on the line above an image.** In Live Preview on a phone, Dayline injected a small info button into the photo\'s own node. CodeMirror owns every node under `.cm-content` and reads unrecognised DOM back as editor content, so that button re-synced the line and swallowed Return whenever the line below the caret was an image. Phones now get a gesture on the embed itself: a 450 ms hold opens the photo\'s metadata, a drag past 10 px or a release before the hold elapsed cancels it, and a tap still reaches the editor as cursor placement. Nothing is added to the DOM. Reading view keeps its visible info button and fine-pointer desktops keep hover, because the gate is a coarse pointer *and* being inside `.cm-content`.\n- **iOS no longer answers that hold with its own image callout.** Embeds inside Live Preview on a touch device get `-webkit-touch-callout: none`, so the long press stays Dayline\'s gesture.\n- **Settings stop jumping back to the top.** Almost every toggle re-renders the whole pane, and while the old rows are gone and the new ones are still laying out, the scrollable ancestor loses its content height and clamps the offset to 0. Dayline now walks up from `containerEl` to the element that actually scrolls \u2014 it is a wrapper, and a different one on desktop than on mobile \u2014 remembers the offset, and restores it after the rebuild, re-asserting it for up to 8 frames while the layout settles. A pane that ends up shorter than the remembered offset stops the retry instead of spinning. Opening settings for the first time still starts at the top.\n\n### Verification\n- `npm run typecheck`, `npm test` (71 files / 861 tests, 15 of them new), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` all pass. The 47 jsdom-environment failures recorded under 2.10.0 are gone on this machine: the whole suite is green.\n- Obsidian Sandbox: `main.js`, `manifest.json` and `styles.css` deployed byte-identical and reloaded with no `dev:errors`. The running build reports `2.10.1`, and its live calendar view carries both `_bindNoteMediaMetadataControl` \u2014 whose source reads `shouldUseNoteMediaLongPress` \u2014 and `_addNoteMediaLongPress`.\n- Settings scroll, live: with the pane open the scroll host resolved to `.vertical-tab-content.dayline-settings-container` (3,002 px of scroll room); `scrollTop` 1500 survived a `display()` rebuild, and after forcing the mid-render clamp phones hit \u2014 making `empty()` zero the offset while the rows were gone \u2014 the rebuild still ended at 1500. On 2.10.0 that path ends at 0.\n- Long press, live: with `capabilities.coarsePointer` forced true and a stub `.internal-embed > img` inside a `.cm-content`, a 450 ms hold opened the metadata exactly once, a press that moved 40 px and released opened nothing, and the embed\'s child count stayed 1 \u2014 no control injected into editor DOM.\n- The `-webkit-touch-callout` rule reaches the live document but the Mac window keeps it with zero declarations (`style.length` 0): it is a WebKit-only property that Chromium does not implement, so this window cannot prove it.\n- `data.json` was rewritten once during the runs \u2014 `showCalendarView` flipped `false \u2192 true` because the calendar view was opened through `app.commands.executeCommandById` for the probes, a product effect of the probe rather than of this release \u2014 and was restored from its byte-identical backup. `Calendar/journal-metadata.json` is unchanged.\n\n### Notes\n- Real iPhone and Android acceptance is still open. The long press only runs on a coarse pointer, the callout rule only exists on WebKit, and the clamp the restore fixes is a mobile layout-timing effect; the Mac Sandbox is tablet-like and stands in for none of the three. Both paths are covered by unit tests and by the forced-condition probes above.\n\n---\n\n\u4E24\u5904\u624B\u673A\u4FEE\u590D\uFF1A\u7B14\u8BB0\u91CC\u7167\u7247\u7684\u5143\u6570\u636E\u6539\u4E3A\u957F\u6309\u6253\u5F00\uFF0C\u4E0D\u518D\u5F80\u7F16\u8F91\u5668 DOM \u6CE8\u5165\u6309\u94AE\uFF1B\u8BBE\u7F6E\u91CC\u4EFB\u4F55\u5F00\u5173\u91CD\u5EFA\u8BBE\u7F6E\u9762\u677F\u65F6\uFF0C\u6EDA\u52A8\u4F4D\u7F6E\u4FDD\u6301\u4E0D\u53D8\u3002\n\n### \u4FEE\u590D\n- **\u56FE\u7247\u4E0A\u4E00\u884C\u7684\u56DE\u8F66\u952E\u6062\u590D\u53EF\u7528\u3002** \u624B\u673A\u4E0A\u5728 Live Preview \u91CC\u7F16\u8F91\u7B14\u8BB0\u65F6\uFF0CDayline \u4F1A\u5F80\u56FE\u7247\u81EA\u8EAB\u7684\u8282\u70B9\u91CC\u6CE8\u5165\u4E00\u4E2A\u5C0F\u7684\u4FE1\u606F\u6309\u94AE\u3002CodeMirror \u62E5\u6709 `.cm-content` \u4E0B\u7684\u6BCF\u4E00\u4E2A\u8282\u70B9\uFF0C\u4F1A\u628A\u4E0D\u8BA4\u8BC6 DOM \u5F53\u4F5C\u7F16\u8F91\u5668\u5185\u5BB9\u8BFB\u56DE\u53BB\uFF0C\u4E8E\u662F\u8FD9\u4E2A\u6309\u94AE\u4F1A\u91CD\u65B0\u540C\u6B65\u8BE5\u884C\uFF0C\u53EA\u8981\u5149\u6807\u4E0B\u4E00\u884C\u662F\u56FE\u7247\uFF0C\u56DE\u8F66\u5C31\u88AB\u541E\u6389\u3002\u73B0\u5728\u624B\u673A\u4E0A\u6539\u4E3A\u957F\u6309\u56FE\u7247\u672C\u8EAB\uFF1A\u6309\u4F4F 450 \u6BEB\u79D2\u6253\u5F00\u7167\u7247\u5143\u6570\u636E\uFF0C\u62D6\u52A8\u8D85\u8FC7 10 \u50CF\u7D20\u6216\u5728\u5230\u65F6\u524D\u677E\u624B\u90FD\u4F1A\u53D6\u6D88\uFF0C\u666E\u901A\u70B9\u51FB\u4ECD\u7136\u4F5C\u4E3A"\u653E\u7F6E\u5149\u6807"\u4F20\u7ED9\u7F16\u8F91\u5668\uFF0C\u5E76\u4E14\u5B8C\u5168\u4E0D\u5F80 DOM \u91CC\u52A0\u4E1C\u897F\u3002\u9605\u8BFB\u89C6\u56FE\u4ECD\u4FDD\u7559\u53EF\u89C1\u7684\u4FE1\u606F\u6309\u94AE\uFF0C\u684C\u9762\u7CBE\u786E\u6307\u9488\u4ECD\u662F\u60AC\u505C\u2014\u2014\u5224\u5B9A\u6761\u4EF6\u662F"\u7C97\u6307\u9488 **\u4E14** \u4F4D\u4E8E `.cm-content` \u5185"\u3002\n- **iOS \u4E0D\u518D\u7528\u81EA\u5DF1\u7684\u56FE\u7247\u83DC\u5355\u56DE\u5E94\u8FD9\u6B21\u957F\u6309\u3002** \u89E6\u5C4F\u8BBE\u5907\u4E0A Live Preview \u91CC\u7684\u5185\u5D4C\u56FE\u7247\u52A0\u4E0A `-webkit-touch-callout: none`\uFF0C\u957F\u6309\u5F52 Dayline \u4F7F\u7528\u3002\n- **\u8BBE\u7F6E\u9875\u4E0D\u518D\u8DF3\u56DE\u9876\u90E8\u3002** \u51E0\u4E4E\u6BCF\u4E00\u4E2A\u5F00\u5173\u90FD\u4F1A\u6574\u4F53\u91CD\u5EFA\u8BBE\u7F6E\u9762\u677F\uFF0C\u800C\u5728\u65E7\u884C\u5DF2\u6E05\u7A7A\u3001\u65B0\u884C\u4ECD\u5728\u6392\u7248\u7684\u90A3\u6BB5\u65F6\u95F4\u91CC\uFF0C\u53EF\u6EDA\u52A8\u7684\u7956\u5148\u5143\u7D20\u5185\u5BB9\u9AD8\u5EA6\u5F52\u96F6\uFF0C\u628A\u504F\u79FB\u5939\u56DE 0\u3002Dayline \u73B0\u5728\u4ECE `containerEl` \u5F80\u4E0A\u627E\u5230\u771F\u6B63\u6EDA\u52A8\u7684\u90A3\u4E00\u5C42\uFF08\u5B83\u662F\u4E00\u4E2A\u5305\u88C5\u5143\u7D20\uFF0C\u684C\u9762\u548C\u624B\u673A\u7AEF\u8FD8\u5404\u4E0D\u76F8\u540C\uFF09\uFF0C\u8BB0\u4E0B\u504F\u79FB\uFF0C\u91CD\u5EFA\u5B8C\u6210\u540E\u6062\u590D\uFF1B\u5E03\u5C40\u672A\u7A33\u5B9A\u65F6\u6700\u591A\u9010\u5E27\u91CD\u7533 8 \u6B21\uFF0C\u82E5\u9762\u677F\u6700\u7EC8\u6BD4\u8BB0\u5F55\u7684\u504F\u79FB\u66F4\u77ED\u5C31\u505C\u6B62\u91CD\u8BD5\uFF0C\u4E0D\u4F1A\u7A7A\u8F6C\u3002\u7B2C\u4E00\u6B21\u6253\u5F00\u8BBE\u7F6E\u4ECD\u7136\u4ECE\u9876\u90E8\u5F00\u59CB\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0871 \u4E2A\u6587\u4EF6 / 861 \u9879\u6D4B\u8BD5\uFF0C\u5176\u4E2D 15 \u9879\u4E3A\u672C\u6B21\u65B0\u589E\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u30022.10.0 \u8BB0\u5F55\u7684 47 \u9879 jsdom \u73AF\u5883\u5931\u8D25\u5728\u672C\u673A\u5DF2\u6D88\u5931\uFF1A\u6574\u5957\u6D4B\u8BD5\u5168\u7EFF\u3002\n- Obsidian Sandbox\uFF1A`main.js`\u3001`manifest.json`\u3001`styles.css` \u9010\u5B57\u8282\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\u3002\u8FD0\u884C\u4E2D\u7684\u6784\u5EFA\u62A5\u544A `2.10.1`\uFF0C\u5176\u65E5\u5386\u89C6\u56FE\u5B9E\u4F8B\u4E0A\u540C\u65F6\u5B58\u5728 `_bindNoteMediaMetadataControl`\uFF08\u51FD\u6570\u6E90\u7801\u8BFB\u53D6 `shouldUseNoteMediaLongPress`\uFF09\u4E0E `_addNoteMediaLongPress`\u3002\n- \u8BBE\u7F6E\u6EDA\u52A8\uFF0C\u5B9E\u6D4B\uFF1A\u9762\u677F\u6253\u5F00\u65F6\u6EDA\u52A8\u5BBF\u4E3B\u89E3\u6790\u4E3A `.vertical-tab-content.dayline-settings-container`\uFF08\u53EF\u6EDA 3,002 \u50CF\u7D20\uFF09\uFF1B`scrollTop` 1500 \u5728\u4E00\u6B21 `display()` \u91CD\u5EFA\u540E\u4FDD\u6301\u4E0D\u53D8\uFF1B\u518D\u4EBA\u4E3A\u5236\u9020\u624B\u673A\u7AEF\u90A3\u79CD"\u6E32\u67D3\u4E2D\u88AB\u5939\u56DE 0"\u2014\u2014\u8BA9 `empty()` \u5728\u884C\u88AB\u6E05\u7A7A\u540E\u628A\u504F\u79FB\u7F6E 0\u2014\u2014\u91CD\u5EFA\u7ED3\u675F\u65F6\u4F9D\u65E7\u56DE\u5230 1500\u3002\u540C\u4E00\u6761\u8DEF\u5F84\u5728 2.10.0 \u4E0A\u4F1A\u505C\u5728 0\u3002\n- \u957F\u6309\uFF0C\u5B9E\u6D4B\uFF1A\u628A `capabilities.coarsePointer` \u5F3A\u5236\u7F6E\u4E3A true\uFF0C\u5E76\u5728\u4E00\u4E2A `.cm-content` \u91CC\u653E\u5165 `.internal-embed > img` \u7684\u4E34\u65F6\u8282\u70B9\uFF0C450 \u6BEB\u79D2\u957F\u6309\u6070\u597D\u6253\u5F00\u4E00\u6B21\u5143\u6570\u636E\uFF1B\u6309\u4F4F\u540E\u79FB\u52A8 40 \u50CF\u7D20\u518D\u677E\u5F00\u5219\u4E00\u6B21\u90FD\u4E0D\u6253\u5F00\uFF1B\u8BE5\u5185\u5D4C\u5143\u7D20\u7684\u5B50\u8282\u70B9\u6570\u4FDD\u6301\u4E3A 1\u2014\u2014\u6CA1\u6709\u5411\u7F16\u8F91\u5668 DOM \u6CE8\u5165\u4EFB\u4F55\u63A7\u4EF6\u3002\n- `-webkit-touch-callout` \u89C4\u5219\u8FDB\u5165\u4E86\u8FD0\u884C\u4E2D\u7684\u6587\u6863\uFF0C\u4F46 Mac \u7A97\u53E3\u91CC\u5B83\u7684\u58F0\u660E\u6570\u4E3A 0\uFF08`style.length` \u4E3A 0\uFF09\uFF1A\u8FD9\u662F WebKit \u72EC\u6709\u3001Chromium \u4E0D\u5B9E\u73B0\u7684\u5C5E\u6027\uFF0C\u6240\u4EE5\u8FD9\u4E2A\u7A97\u53E3\u8BC1\u660E\u4E0D\u4E86\u5B83\u3002\n- \u8FD0\u884C\u671F\u95F4 `data.json` \u88AB\u6539\u5199\u8FC7\u4E00\u6B21\u2014\u2014`showCalendarView` \u7531 `false` \u53D8\u4E3A `true`\uFF0C\u539F\u56E0\u662F\u5B9E\u6D4B\u8FC7\u7A0B\u4E2D\u7528 `app.commands.executeCommandById` \u6253\u5F00\u4E86\u65E5\u5386\u89C6\u56FE\uFF0C\u5C5E\u4E8E\u63A2\u6D4B\u52A8\u4F5C\u7684\u4EA7\u54C1\u6548\u679C\u3001\u4E0E\u672C\u6B21\u53D1\u5E03\u7684\u884C\u4E3A\u6539\u52A8\u65E0\u5173\u2014\u2014\u5DF2\u7528\u9010\u5B57\u8282\u5907\u4EFD\u8FD8\u539F\u3002`Calendar/journal-metadata.json` \u672A\u53D8\u3002\n\n### \u5907\u6CE8\n- \u771F\u673A iPhone \u4E0E Android \u9A8C\u6536\u4ECD\u672A\u5B8C\u6210\uFF1A\u957F\u6309\u53EA\u5728\u7C97\u6307\u9488\u8BBE\u5907\u4E0A\u751F\u6548\uFF0Ccallout \u5C5E\u6027\u53EA\u6709 WebKit \u652F\u6301\uFF0C\u800C\u9700\u8981\u6062\u590D\u7684\u90A3\u4E2A"\u5939\u56DE 0"\u662F\u79FB\u52A8\u7AEF\u5E03\u5C40\u65F6\u5E8F\u9020\u6210\u7684\uFF1BMac Sandbox \u662F\u5E73\u677F\u5F62\u6001\uFF0C\u4E09\u8005\u90FD\u66FF\u4EE3\u4E0D\u4E86\u3002\u4E24\u6761\u8DEF\u5F84\u7531\u5355\u5143\u6D4B\u8BD5\u548C\u4E0A\u8FF0\u5F3A\u5236\u6761\u4EF6\u7684\u5B9E\u6D4B\u8986\u76D6\u3002\n\n---\n\n## 2.10.0 (2026-10-08)\n\nHEIC photos taken on an iPhone now appear on every device: the desktop converts each one once into a shared thumbnail cache inside the vault, and phones and tablets read that cache directly without decoding anything.\n\n### Added\n- **Cross-device HEIC thumbnails.** Every desktop conversion is persisted into a configurable vault folder (default `.dayline/thumbs`; empty disables the cache) as one JPEG per source file plus an `index.json` manifest. Calendar day cells, timeline covers, On This Day photos, and HEIC note embeds on phones and tablets all read that cache. Matching needs only the source path and byte size, because a phone filesystem may re-report modification times in seconds, in local time, or rounded. The shared folder is written by the desktop only; mobile devices are read-only.\n- **Background pre-warm.** Once the journal index is ready, the desktop converts the HEICs the journal references (embeds, `media`/`photos` frontmatter, and the frontmatter `cover`) that the cache is still missing, up to 300 per session, through idle callbacks.\n- **Generate everything now.** A desktop-only settings action under Media metadata and privacy converts every referenced HEIC in one run, with inline progress and no per-session cap.\n- **Mobile diagnostics report the shared cache state**: enabled, entry count, and the reason the last read missed (`index-missing`, `index-empty`, `no-entry`, `size-mismatch`, `file-missing`, `no-url-api`), with no paths included.\n\n### Fixed\n- **A phone no longer deletes the shared cache.** Media events on a mobile device used to run the same "retire this entry" path as the desktop, so a phone deleted the shared thumbnail and its index entry and synced that deletion back upstream, breaking every device. Only the converting desktop may write the shared folder now.\n- **An emptied cache folder rebuilds.** A thumbnail that is still in memory now restores the shared copy when the file has gone, and a cache file deleted on another device invalidates the in-memory index instead of being trusted as fresh.\n- **Day cells with an unresolvable cover fall back to the no-image placeholder** instead of showing an empty tile that still claimed to have an image.\n\n### Verification\n- `npm run typecheck`, `npm test` (70 files / 800 tests, 39 of them new), `npm run build`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` pass. On this machine 47 tests in the jsdom-environment suites fail for a pre-existing reason (Node/Vite externalize `node:fs`/`node:path` there); the failing set is byte-identical before and after this change.\n- Obsidian Sandbox: the built bundle deployed byte-identical and reloaded with no `dev:errors`. A real HEIC (947,758 bytes) converted to a 33,188-byte 900\xD7675 JPEG, was served back as a blob URL, still matched after an 8-hour mtime shift, and the settings action rebuilt the cache from an emptied folder. `data.json` was rewritten by the plugin itself during the runs (weather cache only) and was restored from its byte-identical backup; `Calendar/journal-metadata.json` is unchanged.\n- iPhone 13 mini (real device, Syncthing test vault): confirmed \u2014 the HEIC note, its calendar day cell, and the timeline show the photo once the phone ran the read-only build. Android and the Obsidian Sync hint stay open: hidden cache folders are not synced by Obsidian Sync, so those users should point the setting at a visible folder.\n\n---\n\niPhone \u62CD\u7684 HEIC \u7167\u7247\u73B0\u5728\u80FD\u5728\u6240\u6709\u8BBE\u5907\u4E0A\u663E\u793A\uFF1A\u684C\u9762\u7AEF\u628A\u6BCF\u5F20\u7167\u7247\u8F6C\u6362\u4E00\u6B21\u3001\u5199\u5165 vault \u5185\u7684\u5171\u4EAB\u7F29\u7565\u56FE\u7F13\u5B58\uFF0C\u624B\u673A\u548C\u5E73\u677F\u76F4\u63A5\u8BFB\u53D6\u7F13\u5B58\uFF0C\u5B8C\u5168\u4E0D\u9700\u8981\u89E3\u7801\u3002\n\n### \u65B0\u589E\n- **\u8DE8\u8BBE\u5907 HEIC \u7F29\u7565\u56FE\u3002** \u684C\u9762\u7AEF\u6BCF\u6B21\u8F6C\u6362\u90FD\u4F1A\u5199\u8FDB\u4E00\u4E2A\u53EF\u914D\u7F6E\u7684 vault \u76EE\u5F55\uFF08\u9ED8\u8BA4 `.dayline/thumbs`\uFF0C\u7559\u7A7A\u5173\u95ED\uFF09\uFF0C\u6BCF\u5F20\u6E90\u6587\u4EF6\u4E00\u4E2A JPEG\uFF0C\u5916\u52A0 `index.json` \u6E05\u5355\u3002\u624B\u673A\u548C\u5E73\u677F\u4E0A\u7684\u65E5\u5386\u683C\u5B50\u3001\u65F6\u95F4\u7EBF\u5C01\u9762\u3001"\u53BB\u5E74\u4ECA\u65E5"\u7167\u7247\u3001\u7B14\u8BB0\u5185\u5D4C HEIC \u90FD\u8BFB\u8FD9\u4EFD\u7F13\u5B58\u3002\u547D\u4E2D\u5224\u5B9A\u53EA\u770B\u6E90\u6587\u4EF6\u8DEF\u5F84\u548C\u5B57\u8282\u5927\u5C0F\u2014\u2014\u624B\u673A\u6587\u4EF6\u7CFB\u7EDF\u53EF\u80FD\u628A\u4FEE\u6539\u65F6\u95F4\u62A5\u6210\u79D2\u3001\u672C\u5730\u65F6\u95F4\u6216\u53D6\u6574\u503C\u3002\u5171\u4EAB\u76EE\u5F55\u53EA\u7531\u684C\u9762\u7AEF\u5199\u5165\uFF0C\u79FB\u52A8\u7AEF\u53EA\u8BFB\u3002\n- **\u540E\u53F0\u9884\u70ED\u3002** \u65E5\u8BB0\u7D22\u5F15\u5C31\u7EEA\u540E\uFF0C\u684C\u9762\u7AEF\u4F1A\u5728\u7A7A\u95F2\u65F6\u628A\u65E5\u8BB0\u5F15\u7528\u5230\uFF08\u6B63\u6587\u5185\u5D4C\u3001frontmatter `media`/`photos`\uFF0C\u4EE5\u53CA frontmatter `cover`\uFF09\u4F46\u7F13\u5B58\u91CC\u8FD8\u7F3A\u7684 HEIC \u9010\u5F20\u8F6C\u6362\uFF0C\u6BCF\u4F1A\u8BDD\u4E0A\u9650 300 \u5F20\u3002\n- **\u7ACB\u5373\u8865\u9F50\u5168\u5E93\u7F13\u5B58\u3002** "\u5A92\u4F53\u5143\u6570\u636E\u4E0E\u9690\u79C1"\u91CC\u7684\u684C\u9762\u7AEF\u64CD\u4F5C\uFF0C\u4E00\u6B21\u8DD1\u5B8C\u5168\u90E8\u5F15\u7528\u7684 HEIC\uFF0C\u884C\u5185\u663E\u793A\u8FDB\u5EA6\uFF0C\u4E0D\u53D7\u6BCF\u4F1A\u8BDD\u4E0A\u9650\u9650\u5236\u3002\n- **\u79FB\u52A8\u7AEF\u8BCA\u65AD\u65B0\u589E\u5171\u4EAB\u7F13\u5B58\u72B6\u6001**\uFF1A\u662F\u5426\u542F\u7528\u3001\u6761\u76EE\u6570\uFF0C\u4EE5\u53CA\u4E0A\u6B21\u8BFB\u53D6\u5931\u8D25\u7684\u539F\u56E0\uFF08`index-missing`\u3001`index-empty`\u3001`no-entry`\u3001`size-mismatch`\u3001`file-missing`\u3001`no-url-api`\uFF09\uFF0C\u4E0D\u542B\u4EFB\u4F55\u8DEF\u5F84\u3002\n\n### \u4FEE\u590D\n- **\u624B\u673A\u4E0D\u518D\u5220\u9664\u5171\u4EAB\u7F13\u5B58\u3002** \u4EE5\u524D\u79FB\u52A8\u7AEF\u7684\u5A92\u4F53\u4E8B\u4EF6\u4F1A\u8D70\u548C\u684C\u9762\u7AEF\u76F8\u540C\u7684"\u6CE8\u9500\u6761\u76EE"\u8DEF\u5F84\uFF0C\u4E8E\u662F\u624B\u673A\u5220\u6389\u5171\u4EAB\u7F29\u7565\u56FE\u548C\u7D22\u5F15\u6761\u76EE\uFF0C\u53C8\u628A\u8FD9\u6B21\u5220\u9664\u540C\u6B65\u56DE\u4E0A\u6E38\uFF0C\u5BFC\u81F4\u6240\u6709\u8BBE\u5907\u90FD\u574F\u6389\u3002\u73B0\u5728\u53EA\u6709\u6267\u884C\u8F6C\u6362\u7684\u684C\u9762\u7AEF\u53EF\u4EE5\u5199\u5165\u5171\u4EAB\u76EE\u5F55\u3002\n- **\u7F13\u5B58\u76EE\u5F55\u88AB\u6E05\u7A7A\u540E\u80FD\u91CD\u5EFA\u3002** \u5185\u5B58\u91CC\u4ECD\u6301\u6709\u7684\u7F29\u7565\u56FE\u4F1A\u5728\u5171\u4EAB\u6587\u4EF6\u6D88\u5931\u65F6\u91CD\u65B0\u8865\u5199\uFF1B\u88AB\u5176\u4ED6\u8BBE\u5907\u5220\u9664\u7684\u7F13\u5B58\u6587\u4EF6\u4F1A\u8BA9\u5185\u5B58\u7D22\u5F15\u5931\u6548\uFF0C\u800C\u4E0D\u518D\u88AB\u5F53\u4F5C"\u4ECD\u7136\u65B0\u9C9C"\u3002\n- **\u65E0\u6CD5\u89E3\u6790\u5C01\u9762\u7684\u65E5\u683C\u56DE\u9000\u4E3A"\u65E0\u56FE\u7247"\u5360\u4F4D**\uFF0C\u4E0D\u518D\u663E\u793A\u4E00\u5757\u4ECD\u6807\u8BB0\u7740"\u6709\u56FE\u7247"\u7684\u7A7A\u683C\u5B50\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0870 \u4E2A\u6587\u4EF6 / 800 \u9879\u6D4B\u8BD5\uFF0C\u5176\u4E2D 39 \u9879\u4E3A\u672C\u6B21\u65B0\u589E\uFF09\u3001`npm run build`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\u672C\u673A\u6709 47 \u9879 jsdom \u73AF\u5883\u6D4B\u8BD5\u56E0\u65E2\u6709\u539F\u56E0\u5931\u8D25\uFF08Node/Vite \u5728\u8BE5\u73AF\u5883\u4E0B\u628A `node:fs`/`node:path` \u5916\u7F6E\uFF09\uFF0C\u5931\u8D25\u96C6\u5408\u5728\u672C\u6B21\u6539\u52A8\u524D\u540E\u9010\u5B57\u8282\u4E00\u81F4\u3002\n- Obsidian Sandbox\uFF1A\u6784\u5EFA\u4EA7\u7269\u9010\u5B57\u8282\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\u3002\u4E00\u5F20\u771F\u5B9E HEIC\uFF08947,758 \u5B57\u8282\uFF09\u8F6C\u6362\u6210 33,188 \u5B57\u8282\u3001900\xD7675 \u7684 JPEG\uFF0C\u80FD\u4F5C\u4E3A blob URL \u8BFB\u56DE\uFF1B\u628A mtime \u4EBA\u4E3A\u632A 8 \u5C0F\u65F6\u540E\u4ECD\u80FD\u547D\u4E2D\uFF1B\u8BBE\u7F6E\u91CC\u7684\u6309\u94AE\u80FD\u4ECE\u88AB\u6E05\u7A7A\u7684\u76EE\u5F55\u91CD\u5EFA\u7F13\u5B58\u3002\u8FD0\u884C\u671F\u95F4 `data.json` \u7531\u63D2\u4EF6\u81EA\u8EAB\u6539\u5199\uFF08\u4EC5\u5929\u6C14\u7F13\u5B58\uFF09\uFF0C\u5DF2\u7528\u9010\u5B57\u8282\u5907\u4EFD\u8FD8\u539F\uFF1B`Calendar/journal-metadata.json` \u672A\u53D8\u3002\n- iPhone 13 mini\uFF08\u771F\u673A\uFF0CSyncthing \u6D4B\u8BD5\u5E93\uFF09\uFF1A\u5DF2\u786E\u8BA4\u2014\u2014\u624B\u673A\u8FD0\u884C\u53EA\u8BFB\u6784\u5EFA\u540E\uFF0CHEIC \u7B14\u8BB0\u3001\u65E5\u5386\u683C\u5B50\u548C\u65F6\u95F4\u7EBF\u90FD\u80FD\u663E\u793A\u7167\u7247\u3002Android \u4E0E Obsidian Sync \u63D0\u793A\u4ECD\u4E3A\u5F85\u529E\uFF1AObsidian Sync \u4E0D\u540C\u6B65\u9690\u85CF\u76EE\u5F55\uFF0C\u8FD9\u7C7B\u7528\u6237\u5E94\u628A\u8BBE\u7F6E\u6307\u5411\u53EF\u89C1\u76EE\u5F55\u3002\n\n---\n\n## 2.9.4 (2026-10-06)\n\nReviewing old diary entries no longer registers weather for those past days under the current address, and weather already recorded for a past day stays pinned.\n\n### Fixed\n- **Browsing a past date no longer registers weather.** Opening an old daily note (weather overlay) or selecting an old date in the calendar (weather card) used to fetch that day\'s weather from Open-Meteo using the currently configured coordinates and persist it into the weather cache \u2014 so after moving, or enabling weather later, old entries quietly acquired "weather at the current address" that was never recorded there. Settled historical dates (older than the 7-day revisable window) are now served from the cache only on the passive path; they gain weather only through an explicit act: the card/overlay refresh button, the refresh command, or the settings backfill. Recent dates (today and the revisable window) keep their previous behavior. A past date without recorded weather now shows the card\'s "no data" state instead of the error state.\n- **A historical record can no longer be overwritten from a different place.** The weather cache entry for a past day is the only remaining copy of that day, so persistence now refuses a snapshot that was fetched under different coordinates (a refresh or backfill run after moving) and keeps the pinned record. Same-place refetches \u2014 a units or timezone change, sub-kilometre drift \u2014 still update the entry.\n\n### Verification\n- `npm run typecheck`, `npm test` (69 files / 807 tests, including seven new regression tests), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` all pass.\n- Obsidian Sandbox: `main.js` and `manifest.json` deployed byte-identical and reloaded with no `dev:errors`. The running build reports `2.9.4`, its weather service carries both guards, and a live probe confirmed `getSnapshot` on a settled historical date resolves `null` with zero network requests and no cache write. `data.json` was rewritten once during the day \u2014 the legitimate TTL refresh of the `2026-10-06` (today) cache entry \u2014 and was restored from its byte-identical backup. `Calendar/journal-metadata.json` is unchanged.\n\n---\n\n\u56DE\u987E\u4EE5\u524D\u7684\u65E5\u8BB0\u65F6\uFF0C\u4E0D\u518D\u6309\u73B0\u5728\u7684\u5730\u5740\u4E3A\u90A3\u4E9B\u8FC7\u53BB\u7684\u65E5\u5B50\u767B\u8BB0\u5929\u6C14\uFF1B\u5DF2\u7ECF\u8BB0\u5F55\u8FC7\u7684\u8FC7\u53BB\u65E5\u671F\u5929\u6C14\u4F1A\u88AB\u56FA\u5B9A\u4E0B\u6765\u3002\n\n### \u4FEE\u590D\n- **\u6D4F\u89C8\u8FC7\u53BB\u65E5\u671F\u4E0D\u518D\u767B\u8BB0\u5929\u6C14\u3002** \u4EE5\u524D\u6253\u5F00\u65E7\u65E5\u8BB0\uFF08\u5929\u6C14\u6D6E\u5C42\uFF09\u6216\u5728\u65E5\u5386\u91CC\u9009\u4E2D\u8FC7\u53BB\u7684\u65E5\u671F\uFF08\u5929\u6C14\u5361\u7247\uFF09\u65F6\uFF0C\u63D2\u4EF6\u4F1A\u7528\u5F53\u524D\u914D\u7F6E\u7684\u5750\u6807\u5411 Open-Meteo \u8BF7\u6C42\u90A3\u4E00\u5929\u7684\u5929\u6C14\u5E76\u5199\u5165\u5929\u6C14\u7F13\u5B58\u2014\u2014\u4E8E\u662F\u642C\u8FC7\u5BB6\u3001\u6216\u540E\u6765\u624D\u5F00\u542F\u5929\u6C14\u7684\u5E93\uFF0C\u65E7\u6761\u76EE\u4F1A\u6084\u6084\u591A\u51FA\u4E00\u4EFD"\u6309\u73B0\u5728\u5730\u5740\u767B\u8BB0"\u7684\u5929\u6C14\u3002\u73B0\u5728\u5BF9\u4E8E\u5DF2\u5B9A\u578B\u7684\u5386\u53F2\u65E5\u671F\uFF08\u65E9\u4E8E 7 \u5929\u53EF\u4FEE\u8BA2\u7A97\u53E3\uFF09\uFF0C\u88AB\u52A8\u6D4F\u89C8\u8DEF\u5F84\u53EA\u8BFB\u7F13\u5B58\uFF1B\u8981\u4E3A\u8FC7\u53BB\u7684\u65E5\u5B50\u8865\u5929\u6C14\uFF0C\u5FC5\u987B\u663E\u5F0F\u64CD\u4F5C\uFF1A\u5361\u7247/\u6D6E\u5C42\u7684\u5237\u65B0\u6309\u94AE\u3001\u5237\u65B0\u547D\u4EE4\uFF0C\u6216\u8BBE\u7F6E\u91CC\u7684\u6279\u91CF\u8865\u5168\u3002\u4ECA\u5929\u4E0E 7 \u5929\u7A97\u53E3\u5185\u7684\u65E5\u671F\u884C\u4E3A\u4E0D\u53D8\u3002\u6CA1\u6709\u5929\u6C14\u8BB0\u5F55\u7684\u8FC7\u53BB\u65E5\u671F\uFF0C\u5361\u7247\u4F1A\u663E\u793A"\u65E0\u6570\u636E"\u72B6\u6001\u800C\u4E0D\u662F\u9519\u8BEF\u72B6\u6001\u3002\n- **\u5386\u53F2\u8BB0\u5F55\u4E0D\u518D\u88AB\u4E0D\u540C\u5730\u70B9\u7684\u6570\u636E\u8986\u76D6\u3002** \u8FC7\u53BB\u67D0\u5929\u7684\u5929\u6C14\u7F13\u5B58\u6761\u76EE\u662F\u90A3\u4E00\u5929\u4EC5\u5B58\u7684\u526F\u672C\uFF0C\u56E0\u6B64\u6301\u4E45\u5316\u73B0\u5728\u4F1A\u62D2\u7EDD\u4E00\u4EFD\u7528\u4E0D\u540C\u5750\u6807\u53D6\u56DE\u7684\u5FEB\u7167\uFF08\u642C\u5BB6\u540E\u7684\u5237\u65B0\u6216\u6279\u91CF\u8865\u5168\uFF09\uFF0C\u4FDD\u7559\u5DF2\u56FA\u5B9A\u7684\u8BB0\u5F55\u3002\u540C\u4E00\u5730\u70B9\u7684\u91CD\u53D6\u2014\u2014\u6539\u6E29\u5EA6\u5355\u4F4D\u6216\u65F6\u533A\u3001\u4E9A\u516C\u91CC\u7EA7\u7684\u6F02\u79FB\u2014\u2014\u4ECD\u4F1A\u6B63\u5E38\u66F4\u65B0\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0869 \u4E2A\u6587\u4EF6 / 807 \u9879\u6D4B\u8BD5\uFF0C\u542B 7 \u9879\u65B0\u589E\u56DE\u5F52\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A`main.js` \u4E0E `manifest.json` \u9010\u5B57\u8282\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\u3002\u8FD0\u884C\u4E2D\u7684\u6784\u5EFA\u62A5\u544A `2.9.4`\uFF0C\u5176\u5929\u6C14\u670D\u52A1\u5E26\u6709\u4E24\u5904\u4FEE\u590D\uFF0C\u5B9E\u6D4B\u5BF9\u5386\u53F2\u65E5\u671F\u8C03\u7528 `getSnapshot` \u8FD4\u56DE `null`\u3001\u96F6\u7F51\u7EDC\u8BF7\u6C42\u3001\u65E0\u7F13\u5B58\u5199\u5165\u3002\u8FD0\u884C\u671F\u95F4 `data.json` \u88AB\u6539\u5199\u8FC7\u4E00\u6B21\u2014\u2014`2026-10-06`\uFF08\u4ECA\u5929\uFF09\u7F13\u5B58\u6761\u76EE\u7684\u6B63\u5E38 TTL \u5237\u65B0\u2014\u2014\u5DF2\u7528\u9010\u5B57\u8282\u5907\u4EFD\u8FD8\u539F\u3002`Calendar/journal-metadata.json` \u672A\u53D8\u3002\n\n---\n\n## 2.9.3 (2026-10-05)\n\nThree performance changes: full journal index rebuilds read entries concurrently, the timeline reuses its date formatters instead of building one per row, and calendar day backgrounds load lazily on mobile.\n\n### Performance\n- **Full journal index rebuilds read entries with bounded concurrency.** The rebuild walked every candidate markdown file one at a time, so vault-wide indexing paid the full serial cost of every read. It now fans out across four worker readers pulling from a shared candidate queue, keeping the same abort semantics \u2014 a refresh or mutation token change still stops every worker before anything is committed. A regression test drives overlapping reads and asserts the peak stays within the cap of four.\n- **The timeline view reuses its Intl.DateTimeFormatters per locale.** Every entry row built a fresh formatter for its weekday/day glyph and its "Updated" stamp, and every month header built another for the month label. Formatter construction is one of the most expensive things Intl does, and long timelines paid it for every rendered node. The three call sites now share module-level caches keyed by locale.\n- **Calendar day background images load lazily.** The per-day background node was created with `loading="eager"`, so opening a month asked the browser to fetch every day\'s background at once. Days now request theirs as they approach the viewport (`loading="lazy"`; `decoding="async"` unchanged).\n\n### Verification\n- `npm run typecheck`, `npm test` (69 files / 800 tests), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` all pass.\n- Obsidian Sandbox: `main.js` and `manifest.json` deployed byte-identical and reloaded with no `dev:errors` (`styles.css` is unchanged this release). The running build reports `2.9.3`, and the timeline rendered from it stays correct through the new formatter caches \u2014 31 entries with month headers (2026\u5E749\u6708 / 2026\u5E747\u6708 / 2025\u5E749\u6708), weekday/day glyphs (\u5468\u4E8C29), and "Updated" stamps all intact. The deployed bundle contains the four-reader constant and `loading:"lazy"` with no `loading:"eager"`, while the 2.9.2 bundle has neither.\n- `data.json` was rewritten once during the run \u2014 a weather-cache refresh plus the first persistence of the pre-existing `showCalendarWrittenMarker` default (`true`, behaviorally a no-op) \u2014 and was restored from its byte-identical backup. `Calendar/journal-metadata.json` is unchanged.\n\n### Notes\n- Sandbox only, and partly mobile-only: the lazy-background change lives in the mobile branch (desktop renders a CSS background div, so the Mac window cannot produce an `img`), and the concurrency win shows at vault scales the demo vault cannot stage. Both are covered by the unit suite and deployed-bundle inspection; real-phone behavior stays a residual risk.\n\n---\n\n\u4E09\u5904\u6027\u80FD\u6539\u52A8\uFF1A\u65E5\u8BB0\u7D22\u5F15\u5168\u91CF\u91CD\u5EFA\u6539\u4E3A\u5E76\u53D1\u8BFB\u53D6\uFF0C\u65F6\u95F4\u7EBF\u590D\u7528\u65E5\u671F\u683C\u5F0F\u5316\u5668\u800C\u4E0D\u662F\u6BCF\u884C\u65B0\u5EFA\u4E00\u4E2A\uFF0C\u65E5\u5386\u683C\u5B50\u7684\u80CC\u666F\u56FE\u5728\u79FB\u52A8\u7AEF\u6539\u4E3A\u61D2\u52A0\u8F7D\u3002\n\n### \u6027\u80FD\n- **\u65E5\u8BB0\u7D22\u5F15\u5168\u91CF\u91CD\u5EFA\u6539\u4E3A\u6709\u4E0A\u9650\u7684\u5E76\u53D1\u8BFB\u53D6\u3002** \u4EE5\u524D\u91CD\u5EFA\u9010\u4E2A\u4E32\u884C\u904D\u5386\u6240\u6709\u5019\u9009 markdown \u6587\u4EF6\uFF0C\u5168\u5E93\u7D22\u5F15\u8981\u4ED8\u5B8C\u6574\u7684\u4E32\u884C\u8BFB\u53D6\u6210\u672C\u3002\u73B0\u5728\u7531 4 \u4E2A worker \u4ECE\u5171\u4EAB\u5019\u9009\u961F\u5217\u5E76\u53D1\u8BFB\u53D6\uFF0C\u5E76\u4FDD\u7559\u540C\u6837\u7684\u4E2D\u6B62\u8BED\u4E49\u2014\u2014refresh \u6216 mutation token \u4E00\u53D8\uFF0C\u6240\u6709 worker \u90FD\u4F1A\u5728\u63D0\u4EA4\u4EFB\u4F55\u7ED3\u679C\u524D\u505C\u6B62\u3002\u65B0\u589E\u56DE\u5F52\u6D4B\u8BD5\u9A71\u52A8\u5E76\u53D1\u8BFB\u53D6\uFF0C\u5E76\u65AD\u8A00\u5CF0\u503C\u4E0D\u8D85\u8FC7 4 \u7684\u4E0A\u9650\u3002\n- **\u65F6\u95F4\u7EBF\u89C6\u56FE\u6309 locale \u590D\u7528 Intl.DateTimeFormatter\u3002** \u4EE5\u524D\u6BCF\u6761\u76EE\u884C\u90FD\u4E3A\u661F\u671F/\u65E5\u671F\u5B57\u7B26\u548C"\u66F4\u65B0\u4E8E"\u65F6\u95F4\u5404\u65B0\u5EFA\u4E00\u4E2A formatter\uFF0C\u6BCF\u4E2A\u6708\u6807\u9898\u518D\u5EFA\u4E00\u4E2A\u3002formatter \u7684\u6784\u9020\u6210\u672C\u662F Intl \u91CC\u6700\u8D35\u7684\u64CD\u4F5C\u4E4B\u4E00\uFF0C\u957F\u65F6\u95F4\u7EBF\u5728\u6BCF\u4E2A\u6E32\u67D3\u8282\u70B9\u4E0A\u90FD\u8981\u4ED8\u4E00\u6B21\u3002\u4E09\u5904\u8C03\u7528\u70B9\u73B0\u5728\u5171\u4EAB\u4EE5 locale \u4E3A\u952E\u7684\u6A21\u5757\u7EA7\u7F13\u5B58\u3002\n- **\u65E5\u5386\u683C\u5B50\u80CC\u666F\u56FE\u6539\u4E3A\u61D2\u52A0\u8F7D\u3002** \u4EE5\u524D\u6BCF\u65E5\u80CC\u666F\u8282\u70B9\u7528 `loading="eager"` \u521B\u5EFA\uFF0C\u6253\u5F00\u4E00\u4E2A\u6708\u5C31\u8981\u6C42\u6D4F\u89C8\u5668\u7ACB\u523B\u6293\u53D6\u6574\u6708\u7684\u80CC\u666F\u56FE\u3002\u73B0\u5728\u968F\u6EDA\u52A8\u63A5\u8FD1\u89C6\u53E3\u624D\u52A0\u8F7D\uFF08`loading="lazy"`\uFF1B`decoding="async"` \u4E0D\u53D8\uFF09\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0869 \u4E2A\u6587\u4EF6 / 800 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A`main.js` \u4E0E `manifest.json` \u9010\u5B57\u8282\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\uFF08\u672C\u6B21 release \u672A\u6539 `styles.css`\uFF09\u3002\u8FD0\u884C\u4E2D\u7684\u6784\u5EFA\u62A5\u544A `2.9.3`\uFF0C\u7531\u5B83\u6E32\u67D3\u7684\u65F6\u95F4\u7EBF\u7ECF\u8FC7\u65B0\u7684 formatter \u7F13\u5B58\u540E\u4F9D\u65E7\u6B63\u786E\u2014\u201431 \u6761\u6761\u76EE\uFF0C\u6708\u4EFD\u6807\u9898\uFF082026\u5E749\u6708 / 2026\u5E747\u6708 / 2025\u5E749\u6708\uFF09\u3001\u661F\u671F\u65E5\u671F\u5B57\u7B26\uFF08\u5468\u4E8C29\uFF09\u3001"\u66F4\u65B0\u4E8E"\u65F6\u95F4\u5168\u90E8\u5B8C\u597D\u3002\u90E8\u7F72\u5305\u91CC\u542B 4-reader \u5E38\u91CF\u4E0E `loading:"lazy"` \u4E14\u6CA1\u6709 `loading:"eager"`\uFF0C\u800C 2.9.2 \u7684\u5305\u4E24\u8005\u76F8\u53CD\u3002\n- \u8FD0\u884C\u671F\u95F4 `data.json` \u88AB\u6539\u5199\u8FC7\u4E00\u6B21\u2014\u2014\u5929\u6C14\u7F13\u5B58\u5237\u65B0\uFF0C\u5916\u52A0\u65E2\u6709\u7684 `showCalendarWrittenMarker` \u9ED8\u8BA4\u503C\uFF08`true`\uFF0C\u884C\u4E3A\u4E0A\u65E0\u53D8\u5316\uFF09\u9996\u6B21\u88AB\u6301\u4E45\u5316\u2014\u2014\u5DF2\u7528\u9010\u5B57\u8282\u5907\u4EFD\u8FD8\u539F\u3002`Calendar/journal-metadata.json` \u672A\u53D8\u3002\n\n### \u5907\u6CE8\n- \u4EC5\u6709 Sandbox \u8BC1\u636E\uFF0C\u4E14\u90E8\u5206\u6539\u52A8\u53EA\u5728\u79FB\u52A8\u7AEF\u751F\u6548\uFF1A\u61D2\u52A0\u8F7D\u4F4D\u4E8E\u79FB\u52A8\u7AEF\u5206\u652F\uFF08\u684C\u9762\u7AEF\u6E32\u67D3 CSS \u80CC\u666F\u7684 div\uFF0CMac \u7A97\u53E3\u4EA7\u751F\u4E0D\u51FA `img`\uFF09\uFF0C\u5E76\u53D1\u8BFB\u53D6\u7684\u6536\u76CA\u4E5F\u8981\u5728\u5927\u5E93\u91CC\u624D\u663E\u73B0\uFF0C\u6F14\u793A\u5E93\u65E0\u6CD5\u5448\u73B0\u3002\u4E24\u8005\u7531\u5355\u5143\u6D4B\u8BD5\u5957\u4EF6\u4E0E\u90E8\u7F72\u5305\u6BD4\u5BF9\u8BC1\u660E\uFF1B\u771F\u673A\u884C\u4E3A\u4ECD\u662F\u6B8B\u7559\u98CE\u9669\u3002\n\n---\n\n## 2.9.2 (2026-10-05)\n\nOne fix: timeline entries written on the same day now read as one group instead of looking like two unrelated days.\n\n### Fixed\n- **Timeline entries written on the same day read as one group.** Every card drew a separator below it and repeated the weekday/day glyph in the left column, so two notes of one day looked like two unrelated days. Adjacent cards sharing a journal date now drop the separator between them, and only the group\'s first card shows the weekday and day; each card keeps its own mood dot and "Updated" time.\n\n### Verification\n- `npm run typecheck`, `npm test` (69 files / 799 tests), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` all pass.\n- Obsidian Sandbox: deployed byte-identical and reloaded with no `dev:errors`. The timeline rendered from the running build keeps the demo\'s same-day pair (`2026-07-05-evening` before `2026-07-05`) as one group \u2014 `dev:dom` counts exactly one `.journal-timeline-entry.has-same-day-next`, that card\'s computed `border-bottom-color` is transparent, and the following card renders no weekday/day glyph while keeping its mood dot; neighboring different days keep both separator and date.\n\n### Notes\n- Sandbox only: the grouped cards were verified in the Mac desktop window; phone and tablet layouts share the same renderer and CSS but were not exercised on a real device, which stays a residual risk.\n\n---\n\n\u4E00\u5904\u4FEE\u590D\uFF1A\u540C\u4E00\u5929\u5199\u4E0B\u7684\u65F6\u95F4\u7EBF\u6761\u76EE\u73B0\u5728\u5F52\u4E3A\u4E00\u7EC4\uFF0C\u800C\u4E0D\u662F\u770B\u8D77\u6765\u50CF\u4E92\u4E0D\u76F8\u5E72\u7684\u4E24\u5929\u3002\n\n### \u4FEE\u590D\n- **\u540C\u4E00\u5929\u5199\u4E0B\u7684\u65F6\u95F4\u7EBF\u6761\u76EE\u5F52\u4E3A\u4E00\u7EC4\u3002** \u4EE5\u524D\u6BCF\u5F20\u5361\u7247\u4E0B\u65B9\u90FD\u753B\u5206\u9694\u7EBF\uFF0C\u5DE6\u5217\u8FD8\u91CD\u590D\u661F\u671F\u548C\u65E5\u671F\uFF0C\u540C\u4E00\u5929\u7684\u4E24\u6761\u8BB0\u5F55\u770B\u8D77\u6765\u50CF\u4E92\u4E0D\u76F8\u5E72\u7684\u4E24\u5929\u3002\u73B0\u5728\u76F8\u90BB\u7684\u540C\u65E5\u671F\u5361\u7247\u4E4B\u95F4\u4E0D\u518D\u6709\u5206\u9694\u7EBF\uFF0C\u661F\u671F\u548C\u65E5\u671F\u53EA\u51FA\u73B0\u5728\u8BE5\u7EC4\u7B2C\u4E00\u5F20\u5361\u7247\u4E0A\uFF1B\u6BCF\u5F20\u5361\u7247\u4FDD\u7559\u81EA\u5DF1\u7684\u5FC3\u60C5\u5706\u70B9\u548C"\u66F4\u65B0\u4E8E"\u65F6\u95F4\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0869 \u4E2A\u6587\u4EF6 / 799 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A\u9010\u5B57\u8282\u90E8\u7F72\uFF0C\u91CD\u8F7D\u540E `dev:errors` \u65E0\u9519\u8BEF\u3002\u8FD0\u884C\u4E2D\u7684\u6784\u5EFA\u628A\u6F14\u793A\u5E93\u91CC\u540C\u4E00\u5929\u7684\u4E24\u6761\u8BB0\u5F55\uFF08`2026-07-05-evening` \u5728 `2026-07-05` \u4E4B\u524D\uFF09\u5F52\u4E3A\u4E00\u7EC4\u2014\u2014`dev:dom` \u6070\u597D\u6570\u5230\u4E00\u4E2A `.journal-timeline-entry.has-same-day-next`\uFF0C\u8BE5\u5361\u7247\u7684\u8BA1\u7B97 `border-bottom-color` \u4E3A\u900F\u660E\uFF0C\u540E\u4E00\u5F20\u5361\u7247\u4E0D\u518D\u6E32\u67D3\u661F\u671F\u548C\u65E5\u671F\u4F46\u4FDD\u7559\u5FC3\u60C5\u5706\u70B9\uFF1B\u76F8\u90BB\u7684\u4E0D\u540C\u65E5\u671F\u4ECD\u4FDD\u7559\u5206\u9694\u7EBF\u548C\u65E5\u671F\u3002\n\n### \u5907\u6CE8\n- \u4EC5\u6709 Sandbox \u8BC1\u636E\uFF1A\u5206\u7EC4\u5361\u7247\u5728 Mac \u684C\u9762\u7A97\u53E3\u9A8C\u8BC1\uFF1B\u624B\u673A\u4E0E\u5E73\u677F\u5E03\u5C40\u5171\u7528\u540C\u4E00\u6E32\u67D3\u5668\u548C CSS\uFF0C\u4F46\u672A\u5728\u771F\u673A\u4E0A\u9A8C\u8BC1\uFF0C\u4ECD\u662F\u6B8B\u7559\u98CE\u9669\u3002\n\n---\n\n## 2.9.1 (2026-10-05)\n\nThree fixes: editor placeholder images stop claiming media info controls, Windows desktops without touch hardware stop being treated as touch devices, and the language dropdown becomes readable no matter which UI language you landed in.\n\n### Fixed\n- **Editor placeholder images no longer get media info controls.** Live Preview scatters CodeMirror placeholder widgets (`img.cm-widgetBuffer`) through the editor, and the note-media scan instrumented every `<img>` it found \u2014 each line\'s placeholder carried an `aria-label`, a tabindex, hover listeners, and, on touch devices, a visible info button that flashed as lines activated. The scan now skips placeholder widgets and requires a real image source, the same extension validation the embed path already had; real `![[\u2026]]` images keep hover EXIF and the touch button.\n- **Windows desktops without touch hardware are no longer treated as touch devices.** Chromium on Windows reports `maxTouchPoints = 10` on machines with no touchscreen, and that alone flipped the plugin into its touch behavior \u2014 oversized targets and always-visible media info buttons. Touch now requires a coarse-pointer media query (primary or any pointer) or Obsidian\'s own mobile flag; touch-point counts only corroborate when no pointer query exists.\n- **Every display language is listed under its own name.** The language dropdown translated language names into the active UI language, so a user facing an unfamiliar UI \u2014 Russian showing "\u0423\u043F\u0440\u043E\u0449\u0435\u043D\u043D\u044B\u0439 \u043A\u0438\u0442\u0430\u0439\u0441\u043A\u0438\u0439" \u2014 had no readable way back. Each language now appears as its endonym (English, \u7B80\u4F53\u4E2D\u6587, \u7E41\u9AD4\u4E2D\u6587, \u65E5\u672C\u8A9E, \uD55C\uAD6D\uC5B4, Fran\xE7ais, Deutsch, Espa\xF1ol, \u0420\u0443\u0441\u0441\u043A\u0438\u0439) in every UI language; only the "system" entry stays localized, because it is an instruction rather than a language name.\n\n### Verification\n- `npm run typecheck`, `npm test` (69 files / 796 tests), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` all pass.\n- Obsidian Sandbox: deployed byte-identical and reloaded with no `dev:errors`. Before the fix, 91 of 91 `img.cm-widgetBuffer` placeholders in the live DOM carried the media `aria-label`; after, 46 of 46 are clean while a real `![[007.png]]` embed keeps its instrumentation. The language dropdown rendered from the running build lists endonyms under the Chinese, Russian, and Traditional Chinese UIs alike \u2014 `\u0421\u0438\u0441\u0442\u0435\u043C\u0430` stays localized, every language entry is its own name.\n- `data.json` was rewritten once by a weather-cache fetch and nothing else; restored from its byte-identical backup. `Calendar/journal-metadata.json` is unchanged.\n\n### Notes\n- Sandbox only: it is a Mac desktop window with a fine pointer and `maxTouchPoints = 0`, so the Windows `coarsePointer` fix is proven by unit tests that simulate Chromium\'s reported values, not by a real Windows machine, and the touch info button flow was not exercised on a real phone. Both stay residual risks.\n\n---\n\n\u4E09\u5904\u4FEE\u590D\uFF1A\u7F16\u8F91\u5668\u5360\u4F4D\u56FE\u7247\u4E0D\u518D\u5192\u9886\u5A92\u4F53\u4FE1\u606F\u6309\u94AE\uFF0C\u6CA1\u6709\u89E6\u5C4F\u786C\u4EF6\u7684 Windows \u684C\u9762\u4E0D\u518D\u88AB\u5F53\u6210\u89E6\u5C4F\u8BBE\u5907\uFF0C\u8BED\u8A00\u4E0B\u62C9\u4E0D\u7BA1\u843D\u5728\u54EA\u79CD\u754C\u9762\u8BED\u8A00\u91CC\u90FD\u8BFB\u5F97\u61C2\u3002\n\n### \u4FEE\u590D\n- **\u7F16\u8F91\u5668\u5360\u4F4D\u56FE\u7247\u4E0D\u518D\u5192\u9886\u5A92\u4F53\u4FE1\u606F\u63A7\u4EF6\u3002** Live Preview \u4F1A\u5728\u7F16\u8F91\u5668\u91CC\u6563\u5E03 CodeMirror \u5360\u4F4D widget\uFF08`img.cm-widgetBuffer`\uFF09\uFF0C\u800C\u7B14\u8BB0\u5A92\u4F53\u626B\u63CF\u89C1 `<img>` \u5C31\u5904\u7406\u2014\u2014\u6BCF\u4E00\u884C\u7684\u5360\u4F4D\u7B26\u90FD\u5E26\u7740 `aria-label`\u3001tabindex\u3001\u60AC\u505C\u76D1\u542C\uFF0C\u89E6\u5C4F\u8BBE\u5907\u4E0A\u8FD8\u4F1A\u51FA\u73B0\u968F\u884C\u6FC0\u6D3B\u95EA\u73B0\u7684\u53EF\u89C1 info \u6309\u94AE\u3002\u73B0\u5728\u626B\u63CF\u8DF3\u8FC7\u5360\u4F4D widget\uFF0C\u5E76\u8981\u6C42\u771F\u5B9E\u7684\u56FE\u7247 src\uFF0C\u4E0E embed \u8DEF\u5DF2\u6709\u7684\u6269\u5C55\u540D\u6821\u9A8C\u5BF9\u9F50\uFF1B\u771F\u6B63\u7684 `![[\u2026]]` \u56FE\u7247\u4FDD\u7559\u60AC\u505C EXIF \u548C\u89E6\u5C4F\u6309\u94AE\u3002\n- **\u6CA1\u6709\u89E6\u5C4F\u786C\u4EF6\u7684 Windows \u684C\u9762\u4E0D\u518D\u88AB\u5F53\u6210\u89E6\u5C4F\u8BBE\u5907\u3002** Windows \u4E0A\u7684 Chromium \u5728\u65E0\u89E6\u5C4F\u7684\u673A\u5668\u4E0A\u4E5F\u62A5 `maxTouchPoints = 10`\uFF0C\u4EC5\u8FD9\u4E00\u6761\u5C31\u628A\u63D2\u4EF6\u5207\u8FDB\u89E6\u5C4F\u884C\u4E3A\u2014\u2014\u653E\u5927\u7684\u70B9\u51FB\u76EE\u6807\u548C\u5E38\u9A7B\u7684\u5A92\u4F53\u4FE1\u606F\u6309\u94AE\u3002\u73B0\u5728\u89E6\u5C4F\u5224\u5B9A\u8981\u6C42 coarse \u6307\u9488\u5A92\u4F53\u67E5\u8BE2\uFF08\u4E3B\u6307\u9488\u6216\u4EFB\u610F\u6307\u9488\uFF09\u547D\u4E2D\uFF0C\u6216 Obsidian \u81EA\u5DF1\u7684\u79FB\u52A8\u7AEF\u6807\u5FD7\uFF1B\u89E6\u70B9\u6570\u53EA\u5728\u6307\u9488\u67E5\u8BE2\u5B8C\u5168\u4E0D\u53EF\u7528\u65F6\u4F5C\u4E3A\u56DE\u9000\u3002\n- **\u6BCF\u79CD\u8BED\u8A00\u90FD\u7528\u5B83\u81EA\u5DF1\u7684\u540D\u5B57\u5217\u51FA\u3002** \u8BED\u8A00\u4E0B\u62C9\u4F1A\u628A\u8BED\u8A00\u540D\u7FFB\u8BD1\u6210\u5F53\u524D\u754C\u9762\u8BED\u8A00\uFF0C\u9762\u5BF9\u964C\u751F\u754C\u9762\u7684\u4EBA\uFF08\u4FC4\u8BED\u754C\u9762\u663E\u793A"\u0423\u043F\u0440\u043E\u0449\u0435\u043D\u043D\u044B\u0439 \u043A\u0438\u0442\u0430\u0439\u0441\u043A\u0438\u0439"\uFF09\u627E\u4E0D\u5230\u56DE\u53BB\u7684\u8DEF\u3002\u73B0\u5728\u6BCF\u79CD\u8BED\u8A00\u5728\u6240\u6709\u754C\u9762\u8BED\u8A00\u4E0B\u90FD\u4EE5\u672C\u65CF\u8BED\u540D\u51FA\u73B0\uFF08English\u3001\u7B80\u4F53\u4E2D\u6587\u3001\u7E41\u9AD4\u4E2D\u6587\u3001\u65E5\u672C\u8A9E\u3001\uD55C\uAD6D\uC5B4\u3001Fran\xE7ais\u3001Deutsch\u3001Espa\xF1ol\u3001\u0420\u0443\u0441\u0441\u043A\u0438\u0439\uFF09\uFF1B\u53EA\u6709"\u7CFB\u7EDF"\u4E00\u9879\u4FDD\u6301\u672C\u5730\u5316\uFF0C\u56E0\u4E3A\u5B83\u662F\u6307\u4EE4\u800C\u4E0D\u662F\u8BED\u8A00\u540D\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0869 \u4E2A\u6587\u4EF6 / 796 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A\u9010\u5B57\u8282\u90E8\u7F72\uFF0C\u91CD\u8F7D\u540E `dev:errors` \u65E0\u9519\u8BEF\u3002\u4FEE\u590D\u524D\u771F\u5B9E DOM \u91CC 91 \u4E2A `img.cm-widgetBuffer` \u5360\u4F4D\u7B26\u5168\u90E8\u5E26\u7740\u5A92\u4F53 `aria-label`\uFF1B\u4FEE\u590D\u540E 46 \u4E2A\u5168\u90E8\u5E72\u51C0\uFF0C\u800C\u771F\u5B9E\u7684 `![[007.png]]` \u5D4C\u5165\u4FDD\u7559\u5B8C\u6574\u4EEA\u8868\u3002\u7528\u8FD0\u884C\u4E2D\u7684\u6784\u5EFA\u6E32\u67D3\u8BED\u8A00\u4E0B\u62C9\uFF0C\u4E2D\u6587\u3001\u4FC4\u8BED\u3001\u7E41\u4E2D\u4E09\u79CD\u754C\u9762\u4E0B\u5217\u51FA\u7684\u90FD\u662F\u672C\u65CF\u8BED\u540D\u2014\u2014`\u0421\u0438\u0441\u0442\u0435\u043C\u0430` \u4FDD\u6301\u672C\u5730\u5316\uFF0C\u8BED\u8A00\u9879\u5168\u90E8\u7528\u81EA\u5DF1\u7684\u540D\u5B57\u3002\n- \u8FD0\u884C\u671F\u95F4 `data.json` \u88AB\u6539\u5199\u8FC7\u4E00\u6B21\uFF0C\u5185\u5BB9\u4EC5\u4E3A\u5929\u6C14\u7F13\u5B58\u6293\u53D6\uFF0C\u522B\u65E0\u6539\u52A8\uFF1B\u5DF2\u7528\u9010\u5B57\u8282\u5907\u4EFD\u8FD8\u539F\u3002`Calendar/journal-metadata.json` \u672A\u53D8\u3002\n\n### \u5907\u6CE8\n- \u4EC5\u6709 Sandbox \u8BC1\u636E\uFF1A\u90A3\u662F Mac \u684C\u9762\u7A97\u53E3\uFF0C\u7CBE\u786E\u6307\u9488\u3001`maxTouchPoints = 0`\uFF0C\u6240\u4EE5 Windows \u7684 `coarsePointer` \u4FEE\u590D\u7531\u6A21\u62DF Chromium \u4E0A\u62A5\u503C\u7684\u5355\u5143\u6D4B\u8BD5\u8BC1\u660E\uFF0C\u800C\u4E0D\u662F\u771F\u5B9E Windows \u673A\u5668\uFF1B\u89E6\u5C4F info \u6309\u94AE\u6D41\u7A0B\u4E5F\u6CA1\u6709\u5728\u771F\u624B\u673A\u4E0A\u8D70\u8FC7\u3002\u8FD9\u4E24\u9879\u90FD\u8FD8\u662F\u6B8B\u7559\u98CE\u9669\u3002\n\n---\n\n## 2.9.0 (2026-10-04)\n\nThree things: a journaled date now fills its whole calendar cell with the accent color, mood marks survive file sync and finally appear on phones, and the phone cell row lost one control.\n\n### Added\n- **Written days fill with the accent color** (`showCalendarWrittenMarker`, on by default). A journaled date without a photo fills its entire cell with the theme accent, so a month of writing reads at a glance; photo dates already fill with the image itself. The toggle sits in the calendar display group and is localized in all nine languages. Today changes from an accent fill to an accent ring for the same reason: the fill now means *written*, so an unwritten today must not claim otherwise.\n- **The calendar mood pip on phones.** The phone layout suppressed every in-cell control, which left a phone\'s month grid with no mood marker at all. The pip claims its own press, so it never starts the date gesture; entry count and media controls stay outside the cell. It keeps the compact tablet sizing \u2014 a roomy touch-desktop pip would swallow most of a 48px cell \u2014 and the empty state stays faintly visible, since neither a phone nor a tablet has hover to reveal it.\n\n### Fixed\n- **Mood marks survive file sync.** The metadata file was committed by writing a temporary file and renaming it over the original, which a sync engine can observe as the primary file going missing and propagate as a deletion to other devices. Commits now happen in place behind a `.bak` copy.\n- **A stale synced copy heals instead of overwriting.** Every real deletion leaves a tombstone, so a record that exists in the merge base, is unchanged locally and is simply absent on disk was lost to an older synced file rather than deleted: the next write re-seeds it, and a reconcile pass on load does the same, so two devices converge instead of clobbering each other. Tombstones are deliberately excluded \u2014 a recreated note must stay able to expose a fresh record even while this session still holds the old deletion.\n- **An orphaned mood returns when its note does.** Sync engines replace files as delete + recreate, which moved the mood to the recovery list and hid it until the user restored it by hand; it now restores itself once the file reappears at the same path. A live record at the destination always wins, and a file created before the orphaning is not a recreation.\n\n### Removed\n- **The phone return-to-note arrow.** Phone navigation is swipe-first \u2014 the panel and the note are one swipe apart \u2014 so the arrow, its always-visible hint, the return-leaf plumbing and the nine-language strings came out; the cell row is one control shorter.\n\n### Verification\n- `npm run typecheck`, `npm test` (69 files / 791 tests), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release`, `npm run verify:release:zip` and `git diff --check` all pass.\n- Obsidian Sandbox: 2.9.0 deployed byte-identical (`main.js` `6201135f\u2026`, `manifest.json` `aa896e07\u2026`, `styles.css` `cc4eb753\u2026`), reloaded with no `dev:errors`. The loaded manifest reports `2.9.0` and `showCalendarWrittenMarker` is a boolean `true`. In the live DOM, September 2026 renders 7 `.cal-written` cells with the accent background and white day numbers, while today in October \u2014 unwritten \u2014 carries the inset accent ring and no fill.\n- `data.json` was rewritten during the run by a weather-cache fetch of 2026-10-04 and nothing else; restored from its byte-identical backup. `Calendar/journal-metadata.json` is unchanged.\n\n### Notes\n- Sandbox only: it is a tablet-like desktop window, so the phone mood pip, the compact sizing, and the swipe-first row without the arrow were not exercised on a real device, and the sync fixes need two devices behind a real sync engine. All four stay residual risks.\n- The fill ships on by default, so an existing install changes appearance the moment it updates: written days fill, today becomes a ring.\n\n---\n\n\u4E09\u4EF6\u4E8B\uFF1A\u5199\u4E86\u65E5\u8BB0\u7684\u65E5\u671F\u4F1A\u7528\u4E3B\u9898\u8272\u586B\u6EE1\u6574\u4E2A\u65E5\u5386\u683C\u5B50\uFF0C\u5FC3\u60C5\u6807\u8BB0\u625B\u5F97\u4F4F\u6587\u4EF6\u540C\u6B65\u5E76\u7EC8\u4E8E\u5728\u624B\u673A\u4E0A\u51FA\u73B0\uFF0C\u624B\u673A\u7AEF\u7684\u683C\u5B50\u884C\u5C11\u6389\u4E00\u4E2A\u63A7\u4EF6\u3002\n\n### \u65B0\u589E\n- **\u5DF2\u5199\u65E5\u671F\u7528\u4E3B\u9898\u8272\u586B\u6EE1**\uFF08`showCalendarWrittenMarker`\uFF0C\u9ED8\u8BA4\u5F00\u542F\uFF09\u3002\u6709\u65E5\u8BB0\u4F46\u6CA1\u6709\u7167\u7247\u7684\u65E5\u671F\u7528\u4E3B\u9898\u5F3A\u8C03\u8272\u586B\u6EE1\u6574\u4E2A\u683C\u5B50\uFF0C\u4E00\u4E2A\u6708\u7684\u4E66\u5199\u91CF\u4E00\u773C\u53EF\u8BFB\uFF1B\u6709\u7167\u7247\u7684\u65E5\u671F\u672C\u6765\u5C31\u7528\u7167\u7247\u586B\u6EE1\u3002\u5F00\u5173\u5728\u65E5\u5386\u663E\u793A\u8BBE\u7F6E\u7EC4\u91CC\uFF0C\u4E5D\u79CD\u8BED\u8A00\u90FD\u5DF2\u7FFB\u8BD1\u3002\u4ECA\u5929\u4E5F\u56E0\u6B64\u4ECE\u586B\u5145\u6539\u6210\u63CF\u8FB9\uFF1A\u586B\u5145\u73B0\u5728\u8868\u793A"\u5DF2\u5199"\uFF0C\u6CA1\u5199\u7684\u4ECA\u5929\u4E0D\u80FD\u8C0E\u79F0\u5199\u4E86\u3002\n- **\u624B\u673A\u7AEF\u663E\u793A\u65E5\u5386\u5FC3\u60C5\u5C0F\u5706\u70B9\u3002** \u624B\u673A\u5E03\u5C40\u6B64\u524D\u5C4F\u853D\u4E86\u6240\u6709\u683C\u5B50\u5185\u63A7\u4EF6\uFF0C\u7ED3\u679C\u624B\u673A\u7684\u6708\u89C6\u56FE\u538B\u6839\u6CA1\u6709\u5FC3\u60C5\u6807\u8BB0\u3002\u5C0F\u5706\u70B9\u81EA\u5DF1\u63A5\u7BA1\u6309\u538B\uFF0C\u4E0D\u4F1A\u89E6\u53D1\u8D77\u65E5\u671F\u624B\u52BF\uFF1B\u6761\u76EE\u6570\u548C\u5A92\u4F53\u63A7\u4EF6\u4ECD\u7136\u653E\u5728\u683C\u5B50\u5916\u3002\u5B83\u6CBF\u7528\u5E73\u677F\u7684\u7D27\u51D1\u5C3A\u5BF8\u2014\u2014\u684C\u9762\u90A3\u79CD\u5927\u5706\u70B9\u5728 48px \u7684\u683C\u5B50\u91CC\u4F1A\u5360\u6389\u5927\u534A\u3001\u8FD8\u4F1A\u62A2\u6389\u60F3\u70B9\u65E5\u671F\u7684\u624B\u52BF\u2014\u2014\u5E76\u4E14\u56E0\u4E3A\u624B\u673A\u548C\u5E73\u677F\u90FD\u6CA1\u6709 hover\uFF0C\u7A7A\u72B6\u6001\u4FDD\u6301\u9690\u7EA6\u53EF\u89C1\u3002\n\n### \u4FEE\u590D\n- **\u5FC3\u60C5\u6807\u8BB0\u4E0D\u518D\u88AB\u540C\u6B65\u5403\u6389\u3002** \u5143\u6570\u636E\u539F\u5148\u662F"\u5199\u4E34\u65F6\u6587\u4EF6\u518D rename \u8986\u76D6"\u63D0\u4EA4\u7684\uFF0C\u540C\u6B65\u5F15\u64CE\u53EF\u80FD\u628A\u4E3B\u6587\u4EF6\u77ED\u6682\u7F3A\u5931\u5F53\u6210\u5220\u9664\uFF0C\u5E76\u4F20\u64AD\u5230\u5176\u4ED6\u8BBE\u5907\u3002\u73B0\u5728\u6539\u4E3A\u539F\u5730\u63D0\u4EA4\uFF0C\u5E76\u7559\u4E00\u4EFD `.bak`\u3002\n- **\u8FC7\u671F\u7684\u540C\u6B65\u526F\u672C\u4F1A\u81EA\u6108\uFF0C\u800C\u4E0D\u662F\u8986\u76D6\u3002** \u771F\u6B63\u7684\u5220\u9664\u90FD\u4F1A\u7559\u4E0B tombstone\uFF0C\u6240\u4EE5"\u5408\u5E76\u57FA\u51C6\u91CC\u6709\u3001\u672C\u5730\u6CA1\u6539\u3001\u78C1\u76D8\u4E0A\u5374\u4E0D\u89C1\u4E86"\u7684\u8BB0\u5F55\u662F\u88AB\u65E7\u526F\u672C\u51B2\u6389\uFF0C\u800C\u4E0D\u662F\u88AB\u5220\u9664\uFF1A\u4E0B\u4E00\u6B21\u5199\u5165\u4F1A\u91CD\u65B0\u8865\u56DE\uFF0C\u52A0\u8F7D\u65F6\u4E5F\u591A\u4E86\u4E00\u6B21\u5BF9\u8D26\u505A\u540C\u6837\u7684\u4E8B\uFF0C\u4E24\u53F0\u8BBE\u5907\u56E0\u6B64\u6536\u655B\u800C\u4E0D\u662F\u4E92\u76F8\u62B9\u6389\u3002tombstone \u6545\u610F\u4E0D\u5BF9\u8D26\u2014\u2014\u672C\u6B21\u4F1A\u8BDD\u4ECD\u6301\u6709\u65E7\u5220\u9664\u65F6\uFF0C\u91CD\u5EFA\u7684\u7B14\u8BB0\u4F9D\u7136\u8981\u80FD\u5E26\u51FA\u4E00\u6761\u65B0\u8BB0\u5F55\u3002\n- **\u7B14\u8BB0\u56DE\u6765\uFF0C\u5B64\u513F\u5FC3\u60C5\u4E5F\u56DE\u6765\u3002** \u540C\u6B65\u5F15\u64CE\u7528"\u5220\u9664 + \u91CD\u5EFA"\u66FF\u6362\u6587\u4EF6\uFF0C\u8FD9\u4F1A\u628A\u5FC3\u60C5\u632A\u8FDB\u6062\u590D\u5217\u8868\u3001\u85CF\u8D77\u6765\u7B49\u7528\u6237\u624B\u52A8\u6062\u590D\uFF1B\u73B0\u5728\u6587\u4EF6\u5728\u540C\u4E00\u4F4D\u7F6E\u91CD\u65B0\u51FA\u73B0\u5C31\u81EA\u52A8\u6062\u590D\u3002\u76EE\u6807\u4F4D\u7F6E\u5DF2\u6709\u6709\u6548\u8BB0\u5F55\u65F6\u4EE5\u5B83\u4E3A\u51C6\uFF0C\u521B\u5EFA\u65F6\u95F4\u65E9\u4E8E\u5B64\u513F\u5316\u65F6\u523B\u7684\u6587\u4EF6\u4E0D\u7B97\u91CD\u5EFA\u3002\n\n### \u79FB\u9664\n- **\u624B\u673A\u7AEF\u7684"\u8FD4\u56DE\u7B14\u8BB0"\u7BAD\u5934\u3002** \u624B\u673A\u5BFC\u822A\u4EE5\u6ED1\u52A8\u4E3A\u4E3B\u2014\u2014\u9762\u677F\u4E0E\u7B14\u8BB0\u4E4B\u95F4\u5C31\u4E00\u6B21\u6ED1\u52A8\u2014\u2014\u6309\u94AE\u3001\u5E38\u9A7B\u63D0\u793A\u3001return-leaf \u76F8\u5173\u4EE3\u7801\u548C\u4E5D\u79CD\u8BED\u8A00\u7684\u6587\u6848\u4E00\u8D77\u53BB\u6389\uFF0C\u683C\u5B50\u884C\u5C11\u4E00\u4E2A\u63A7\u4EF6\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0869 \u4E2A\u6587\u4EF6 / 791 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A2.9.0 \u5DF2\u9010\u5B57\u8282\u90E8\u7F72\uFF08`main.js` `6201135f\u2026`\u3001`manifest.json` `aa896e07\u2026`\u3001`styles.css` `cc4eb753\u2026`\uFF09\uFF0C\u63D2\u4EF6\u91CD\u8F7D\u540E `dev:errors` \u65E0\u9519\u8BEF\u3002\u8FD0\u884C\u4E2D\u7684 manifest \u62A5 `2.9.0`\uFF0C`showCalendarWrittenMarker` \u662F\u5E03\u5C14 `true`\u3002\u771F\u5B9E DOM \u91CC\u4E5D\u6708 2026 \u6E32\u67D3\u51FA 7 \u4E2A `.cal-written` \u683C\u5B50\uFF0C\u4E3B\u9898\u8272\u80CC\u666F\u914D\u767D\u8272\u6570\u5B57\uFF1B\u5341\u6708\u6CA1\u5199\u7684\u4ECA\u5929\u53EA\u6709\u5185\u5D4C\u5F3A\u8C03\u8272\u5706\u73AF\u3001\u6CA1\u6709\u586B\u5145\u3002\n- \u8FD0\u884C\u671F\u95F4 `data.json` \u88AB\u6539\u5199\uFF0C\u5185\u5BB9\u4EC5\u4E3A\u65B0\u589E 2026-10-04 \u7684\u5929\u6C14\u7F13\u5B58\uFF0C\u522B\u65E0\u6539\u52A8\uFF1B\u5DF2\u7528\u9010\u5B57\u8282\u5907\u4EFD\u8FD8\u539F\u3002`Calendar/journal-metadata.json` \u672A\u53D8\u3002\n\n### \u5907\u6CE8\n- \u4EC5\u6709 Sandbox \u8BC1\u636E\uFF1A\u90A3\u662F\u63A5\u8FD1\u5E73\u677F\u5F62\u6001\u7684\u684C\u9762\u7A97\u53E3\uFF0C\u624B\u673A\u5FC3\u60C5\u5C0F\u5706\u70B9\u3001\u7D27\u51D1\u5C3A\u5BF8\u3001\u53BB\u6389\u7BAD\u5934\u540E\u7684\u6ED1\u52A8\u8DEF\u5F84\u90FD\u6CA1\u5728\u771F\u673A\u4E0A\u8D70\u8FC7\uFF1B\u540C\u6B65\u76F8\u5173\u7684\u4FEE\u590D\u9700\u8981\u4E24\u53F0\u8BBE\u5907\u52A0\u771F\u5B9E\u540C\u6B65\u5F15\u64CE\u3002\u8FD9\u56DB\u9879\u90FD\u8FD8\u662F\u6B8B\u7559\u98CE\u9669\u3002\n- \u586B\u5145\u9ED8\u8BA4\u5F00\u542F\uFF0C\u6240\u4EE5\u8001\u7248\u672C\u7528\u6237\u4E00\u66F4\u65B0\uFF0C\u65E5\u5386\u5916\u89C2\u7ACB\u523B\u53D8\u5316\uFF1A\u5DF2\u5199\u7684\u586B\u6EE1\uFF0C\u4ECA\u5929\u53D8\u6210\u63CF\u8FB9\u3002\n\n---\n\n## 2.8.1 (2026-10-02)\n\nA one-bug patch: a title that happens to read like journal-template filler was silently replaced by the empty placeholder, so the title looked unsaved.\n\n### Fixed\n- **A title you type is always shown.** The timeline\'s inline title editor writes frontmatter `title`, but a title that matched the generic list \u2014 `freewrite`, `daily note`, `journal entry`, `entry`, `untitled` \u2014 was treated as template filler and replaced by the "Title" placeholder, so typing `Freewrite` looked like the title had never been saved; any other wording displayed normally. That list exists to hide daily-template headings, not a deliberate choice, so only an inferred title (the note\'s first `# Heading`, or its filename) is screened against it now. A frontmatter title is what the user wrote and always renders, and On This Day\'s title split follows the same rule, so a memory card keeps such a title too. The list itself is unchanged, so template headings are still hidden as before.\n\n### Verification\n- `npm run typecheck`, `npm test` (69 files / 779 tests), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release:zip` and `git diff --check` all pass.\n- Obsidian Sandbox: the new build was deployed and reloaded with no `dev:errors`. A demo note whose frontmatter is `title: Freewrite` rendered its card title as `Freewrite` instead of the placeholder, while the empty notes beside it \u2014 whose titles fall back to their filename dates \u2014 kept the placeholder.\n\n### Notes\n- Sandbox only: it is a tablet-like desktop window, so the timeline title area was not exercised on a real phone, and the fix\'s mobile behaviour stays a residual risk.\n- Titles are read through the journal index, so the fix applies wherever `explicitTitle` travels: the timeline card and the On This Day card and modal.\n\n---\n\n\u4E00\u4E2A\u53EA\u6709\u4E00\u5904\u4FEE\u590D\u7684\u8865\u4E01\u7248\uFF1A\u770B\u8D77\u6765\u50CF\u65E5\u8BB0\u6A21\u677F\u586B\u5145\u6587\u5B57\u7684\u6807\u9898\u4F1A\u88AB\u6084\u6084\u6362\u6210\u7A7A\u5360\u4F4D\u7B26\uFF0C\u4E8E\u662F\u6807\u9898\u50CF\u662F\u6CA1\u4FDD\u5B58\u4E0A\u3002\n\n### \u4FEE\u590D\n- **\u4F60\u8F93\u5165\u7684\u6807\u9898\u4E00\u5B9A\u4F1A\u663E\u793A\u3002** \u65F6\u95F4\u7EBF\u7684\u884C\u5185\u6807\u9898\u7F16\u8F91\u5668\u5199\u7684\u662F frontmatter `title`\uFF0C\u4F46\u547D\u4E2D\u901A\u7528\u8BCD\u8868\u7684\u6807\u9898\u4F1A\u88AB\u5F53\u6210\u6A21\u677F\u586B\u5145\u6587\u5B57\uFF0C\u66FF\u6362\u6210"\u6807\u9898"\u5360\u4F4D\u7B26\u2014\u2014\u6240\u4EE5\u8F93\u5165 `Freewrite` \u770B\u8D77\u6765\u50CF\u6839\u672C\u6CA1\u4FDD\u5B58\uFF0C\u800C\u6362\u4EFB\u4F55\u522B\u7684\u5B57\u8BCD\u90FD\u6B63\u5E38\u3002\u8FD9\u5F20\u8BCD\u8868\uFF08`freewrite`\u3001`daily note`\u3001`journal entry`\u3001`entry`\u3001`untitled`\uFF09\u662F\u4E3A\u4E86\u9690\u85CF\u65E5\u8BB0\u6A21\u677F\u81EA\u5E26\u7684\u6807\u9898\uFF0C\u800C\u4E0D\u662F\u5426\u5B9A\u7528\u6237\u7684\u660E\u786E\u9009\u62E9\uFF0C\u56E0\u6B64\u73B0\u5728\u53EA\u5BF9\u63A8\u65AD\u51FA\u6765\u7684\u6807\u9898\uFF08\u7B14\u8BB0\u7684\u7B2C\u4E00\u4E2A `# \u6807\u9898`\uFF0C\u6216\u6587\u4EF6\u540D\uFF09\u505A\u8FC7\u6EE4\u3002frontmatter \u6807\u9898\u662F\u7528\u6237\u5199\u4E0B\u7684\u5185\u5BB9\uFF0C\u4E00\u5F8B\u7167\u5E38\u663E\u793A\uFF1B\u300C\u5F80\u5E74\u4ECA\u65E5\u300D\u7684\u6807\u9898\u62C6\u5206\u9075\u5FAA\u540C\u4E00\u89C4\u5219\uFF0C\u56DE\u5FC6\u5361\u7247\u91CC\u7684\u8FD9\u7C7B\u6807\u9898\u4E5F\u4F1A\u4FDD\u7559\u3002\u8BCD\u8868\u672C\u8EAB\u6CA1\u6709\u6539\u52A8\uFF0C\u6A21\u677F\u6807\u9898\u4F9D\u65E7\u88AB\u9690\u85CF\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0869 \u4E2A\u6587\u4EF6 / 779 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A\u65B0\u6784\u5EFA\u5DF2\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\u3002frontmatter \u4E3A `title: Freewrite` \u7684\u793A\u4F8B\u7B14\u8BB0\uFF0C\u5361\u7247\u6807\u9898\u6E32\u67D3\u4E3A `Freewrite` \u800C\u4E0D\u518D\u662F\u5360\u4F4D\u7B26\uFF1B\u5B83\u65C1\u8FB9\u90A3\u4E9B\u7A7A\u7B14\u8BB0\uFF08\u6807\u9898\u56DE\u9000\u5230\u6587\u4EF6\u540D\u65E5\u671F\uFF09\u4ECD\u663E\u793A\u5360\u4F4D\u7B26\u3002\n\n### \u5907\u6CE8\n- \u4EC5 Sandbox \u8BC1\u636E\uFF1A\u90A3\u662F\u63A5\u8FD1\u5E73\u677F\u5F62\u6001\u7684\u684C\u9762\u7A97\u53E3\uFF0C\u6807\u9898\u533A\u672A\u5728\u771F\u673A\u4E0A\u9A8C\u8BC1\uFF0C\u79FB\u52A8\u7AEF\u8868\u73B0\u4ECD\u5C5E\u6B8B\u7559\u98CE\u9669\u3002\n- \u6807\u9898\u7EDF\u4E00\u7ECF\u65E5\u8BB0\u7D22\u5F15\u8BFB\u53D6\uFF0C\u56E0\u6B64\u4FEE\u590D\u8986\u76D6\u6240\u6709\u643A\u5E26 `explicitTitle` \u7684\u754C\u9762\uFF1A\u65F6\u95F4\u7EBF\u5361\u7247\uFF0C\u4EE5\u53CA\u300C\u5F80\u5E74\u4ECA\u65E5\u300D\u5361\u7247\u4E0E\u5F39\u7A97\u3002\n\n## 2.8.0 (2026-10-01)\n\nThe 2026-09-29 review round lands in full, and the calendar\'s past-year dot marker is removed. The marker was read as "this day has been written" often enough \u2014 by users and by the maintainer \u2014 that keeping it was worse than dropping it; the reasoning is recorded under **Removed**.\n\n### Added\n- **Use current location** in the weather settings reads the device location once, only when the button is tapped, fills the coordinates rounded to two decimals (about 1 km) and clears a location name that no longer matches the coordinates. It is shown on Obsidian mobile only, because desktop Electron usually has no location service; desktop users enter coordinates by hand. Denied, timed-out, unavailable, and failed reads each report in the display language. The stored coordinates travel to Open-Meteo with the weather request, which all three READMEs now state.\n- **Insert-time EXIF/GPS persistence** (`exifPersistMetadata`, off by default) writes location metadata to the journal note when an image is newly embedded or changed. The previous hover-driven path had no call site and never ran; the resolved place name now goes to a separate `exif_place` field instead of overwriting the shared EXIF data.\n- **Keyboard and screen-reader access for the calendar grid.** Day cells are focusable buttons carrying the localized date instead of the raw ISO string, and focus returns to the same date after a re-render.\n- **CLDR plural forms** for count labels. Languages that need more than an English two-form rule select their own category through `Intl.PluralRules`, with a fallback for older embedded Chromium.\n- Sixteen previously English-only settings, validation and error strings are localized: coordinate parsing and range checks, the mood metadata path errors, the journal-source/daily-folder mismatch, a mood save timeout, and the mobile back-to-note hint.\n\n### Changed\n- **Recent weather reads the forecast endpoint.** Days inside the recent window request `past_days` from the forecast host rather than the archive API, which lags by days and often had nothing for them.\n- **The weather cache no longer deletes its own history.** The sweep used to drop entries by `fetchedAt` at 90 days, which was the only copy of that weather, and it now bounds the cache by entry count instead; recent records keep the short TTL so a failed fetch is still retried.\n- **Coordinate fields save on blur or after about 0.8 s** instead of on every keystroke, and invalid or out-of-range input is reported inline and never saved.\n- **External settings changes are honoured.** `onExternalSettingsChange` re-reads `data.json`, so a value synced from another device is no longer overwritten by the stale in-memory copy on the next save.\n- **Mood metadata is last-writer-wins by `updatedAt`,** scores are validated on `set()`, a single unreadable record or a newer schema no longer rolls the whole file back to `.bak`, and a read-only store surfaces a warning instead of silently showing stale values.\n- **February 29 memories appear in the February 28 view** of a common year, on every On This Day surface.\n- A fresh install defaults the display language to `system`; a stored language is never rewritten.\n\n### Fixed\n- **Mobile.** Opening a journal no longer replaces the calendar in the right drawer, and no longer leaves an extra drawer leaf behind on each open; "Back to note" no longer turns the calendar leaf into an empty markdown view; a leaf the user has closed is not reused; the daily reminder waits for the journal index instead of firing early, and does not repeat; recording a mood no longer creates an empty daily note that bypasses the Daily Notes or Templater template; unload cleanup runs before the asynchronous flushes, so a flush that fails cannot skip the DOM teardown.\n- **Calendar.** The weather card revalidates instead of never refreshing after its first failure and refetching on every redraw; the On This Day modal no longer orphans containers after a reload or leaves a global keydown handler behind; duplicate redraws, grid rebuilds, and EXIF-cache wipes were removed; the mood control appears only where a mood or a journal entry exists, instead of drawing an empty target on every date and stealing the date tap.\n- **Journal index, search and excerpts.** An empty or unparsable date field falls back to the filename again, so those notes stay in the calendar and timeline; summary templates no longer treat `$&` and `$$` in the note body as replacement patterns; search normalizes and debounces instead of re-normalizing the whole index on every keystroke; titles no longer come from a `#` inside a code block; tag scanning no longer reads colours, `#123`, or code-block content as tags; nested journal sources are validated against the daily folder; thumbnails whose filename contains parentheses render.\n- **Media and EXIF.** Each HEIC conversion no longer leaks a libheif WASM context; a GPS rational with a zero denominator no longer decodes as `(0, 0)`; `requestUrl` timeouts are actually applied; a resolved place name no longer mutates the shared EXIF arrays.\n- **Mood.** CSV export neutralizes cells that a spreadsheet would evaluate as a formula; deleting a mood no longer rewrites frontmatter unconditionally; a tombstone no longer hides the frontmatter mood of a note re-created at the same path; the native date input no longer locks mid-edit.\n- **Accessibility and i18n.** Several hints that lived only in a `title` are reachable without hovering, and the strings listed under **Added** are no longer English-only.\n\n### Removed\n- **The calendar past-year dot marker.** It drew a 4px accent dot in the bottom-right corner of every date whose `MM-DD` has an entry in an earlier year. That is the vocabulary calendars use for "this day has an entry", and because the index only covers years before the current one the signal read backwards: a date written this year drew nothing, a date never written this year drew a dot, and today\'s cell was suppressed on top of it \u2014 so "a dot means written, and today is not written yet" was a self-consistent misreading. For someone who writes every day every past cell qualifies, so the marker carried no information either, and a count in its place would only have made the crowding visible. Removed with it: the `onThisDayDot` setting, the render block, its nine translations, the `styles.css` rule, and the two README rows. The merged On This Day strip, the header entry mode with its badge, and the memory modal are unchanged; a stale `onThisDayDot: true` in an existing `data.json` is inert, which a regression test covers.\n\n### Verification\n- `npm run typecheck`, `npm test` (69 files / 774 tests), `npm run build`, `npm run build:tablet`, `npm run package:release`, `npm run verify:release:zip` and `git diff --check` all pass.\n- Obsidian Sandbox: the new build was deployed and reloaded with no `dev:errors`. The calendar rendered 35 day cells for October 2026 with zero dot markers, and a September 2026 view \u2014 whose past-year index still contains `09-14`, the date the previous build marked \u2014 rendered zero as well.\n\n### Notes\n- The review\'s M-11 finding, a non-colour cue for the calendar mood level, stays open **by product decision**: two encodings of the level in the marker\'s geometry were rejected in Sandbox acceptance, and at 6\u201310px the difference is imperceptible. The level remains carried by colour and the tooltip. If colour-blind legibility ever matters, the answer is a separate non-visual channel, not a marker tweak.\n- The mood picker\'s cross-date draft queue was deleted by the same kind of decision; changing the date discards that date\'s unsaved edit, and Save is the only commit point.\n- Not verified here: real phone and iPad leaf topology, native per-segment date input behaviour, device geolocation on iOS and Android, and HEIC `infe`/`iloc` versions other than the synthetic containers the tests build.\n- `exif_place` is written to frontmatter but nothing renders it yet; the EXIF tooltip still reads the media metadata.\n\n---\n\n2026-09-29 \u90A3\u4E00\u8F6E\u5BA1\u67E5\u7684\u4FEE\u590D\u5168\u90E8\u843D\u5730\uFF0C\u540C\u65F6\u79FB\u9664\u4E86\u65E5\u5386\u4E0A\u7684"\u5F80\u5E74\u4ECA\u65E5"\u5C0F\u5706\u70B9\u3002\u90A3\u4E2A\u6807\u8BB0\u88AB\u5F53\u6210"\u8FD9\u5929\u5DF2\u5199"\u7684\u6B21\u6570\u592A\u591A\u4E86\uFF08\u7528\u6237\u548C\u4F5C\u8005\u672C\u4EBA\u90FD\u4E2D\u62DB\u8FC7\uFF09\uFF0C\u7559\u7740\u4E0D\u5982\u62FF\u6389\uFF1B\u7406\u7531\u8BB0\u5728 **\u79FB\u9664** \u4E00\u8282\u3002\n\n### \u65B0\u589E\n- \u5929\u6C14\u8BBE\u7F6E\u65B0\u589E **\u4F7F\u7528\u5F53\u524D\u4F4D\u7F6E**\uFF1A\u53EA\u5728\u4F60\u70B9\u51FB\u6309\u94AE\u65F6\u8BFB\u53D6\u4E00\u6B21\u8BBE\u5907\u5B9A\u4F4D\uFF0C\u586B\u5165\u4FDD\u7559\u4E24\u4F4D\u5C0F\u6570\uFF08\u7EA6 1 km \u7CBE\u5EA6\uFF09\u7684\u5750\u6807\uFF0C\u5E76\u5728\u5750\u6807\u53D8\u5316\u540E\u6E05\u6389\u4E0D\u518D\u5339\u914D\u7684\u5730\u70B9\u540D\u3002\u8BE5\u6309\u94AE\u53EA\u5728 Obsidian \u624B\u673A\u7AEF\u663E\u793A\uFF0C\u56E0\u4E3A\u684C\u9762\u7AEF Electron \u901A\u5E38\u6CA1\u6709\u5B9A\u4F4D\u670D\u52A1\uFF0C\u684C\u9762\u7528\u6237\u624B\u52A8\u8F93\u5165\u5750\u6807\u3002\u88AB\u62D2\u7EDD\u3001\u8D85\u65F6\u3001\u4E0D\u53EF\u7528\u548C\u8BFB\u53D6\u5931\u8D25\u90FD\u6309\u5F53\u524D\u663E\u793A\u8BED\u8A00\u5C31\u5730\u63D0\u793A\u3002\u586B\u5165\u7684\u5750\u6807\u4F1A\u968F\u5929\u6C14\u8BF7\u6C42\u53D1\u9001\u5230 Open-Meteo\uFF0C\u4E09\u4EFD README \u90FD\u5DF2\u5199\u660E\u3002\n- **\u63D2\u5165\u65F6\u5199\u5165 EXIF/GPS**\uFF08`exifPersistMetadata`\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09\uFF1A\u56FE\u7247\u88AB\u65B0\u5D4C\u5165\u6216\u53D1\u751F\u53D8\u5316\u65F6\uFF0C\u628A\u4F4D\u7F6E\u5143\u6570\u636E\u5199\u8FDB\u65E5\u8BB0\u3002\u6B64\u524D"\u60AC\u505C\u89E6\u53D1"\u7684\u90A3\u6761\u8DEF\u5F84\u6CA1\u6709\u4EFB\u4F55\u8C03\u7528\u70B9\uFF0C\u4ECE\u672A\u771F\u6B63\u6267\u884C\uFF1B\u89E3\u6790\u51FA\u7684\u5730\u540D\u73B0\u5728\u5199\u5165\u72EC\u7ACB\u7684 `exif_place` \u5B57\u6BB5\uFF0C\u4E0D\u518D\u8986\u76D6\u5171\u4EAB\u7684 EXIF \u6570\u636E\u3002\n- **\u65E5\u5386\u683C\u5B50\u652F\u6301\u952E\u76D8\u4E0E\u8BFB\u5C4F\u64CD\u4F5C\u3002** \u65E5\u671F\u683C\u5B50\u662F\u53EF\u805A\u7126\u7684\u6309\u94AE\uFF0C\u6807\u7B7E\u4F7F\u7528\u672C\u5730\u5316\u65E5\u671F\u800C\u4E0D\u662F\u539F\u59CB ISO \u5B57\u7B26\u4E32\uFF1B\u91CD\u7ED8\u540E\u7126\u70B9\u56DE\u5230\u540C\u4E00\u5929\u3002\n- **\u8BA1\u6570\u6807\u7B7E\u652F\u6301 CLDR \u590D\u6570\u5F62\u5F0F\u3002** \u9700\u8981\u8D85\u8FC7\u82F1\u8BED\u53CC\u5F62\u5F0F\u89C4\u5219\u7684\u8BED\u8A00\u901A\u8FC7 `Intl.PluralRules` \u9009\u62E9\u81EA\u5DF1\u7684\u590D\u6570\u7C7B\u522B\uFF0C\u5E76\u4E3A\u8F83\u65E7\u7684 Chromium \u5185\u6838\u4FDD\u7559\u56DE\u9000\u3002\n- \u8865\u672C\u5730\u5316\u5341\u516D\u5904\u6B64\u524D\u53EA\u6709\u82F1\u6587\u7684\u8BBE\u7F6E\u3001\u6821\u9A8C\u4E0E\u9519\u8BEF\u6587\u6848\uFF1A\u5750\u6807\u89E3\u6790\u4E0E\u8303\u56F4\u6821\u9A8C\u3001\u5FC3\u60C5\u5143\u6570\u636E\u8DEF\u5F84\u9519\u8BEF\u3001\u65E5\u8BB0\u6765\u6E90\u4E0E\u65E5\u8BB0\u76EE\u5F55\u51B2\u7A81\u3001\u5FC3\u60C5\u4FDD\u5B58\u8D85\u65F6\uFF0C\u4EE5\u53CA\u79FB\u52A8\u7AEF"\u8FD4\u56DE\u7B14\u8BB0"\u63D0\u793A\u3002\n\n### \u53D8\u66F4\n- **\u8FD1\u51E0\u5929\u7684\u5929\u6C14\u6539\u8D70\u9884\u62A5\u63A5\u53E3\u3002** \u6700\u8FD1\u7A97\u53E3\u5185\u7684\u65E5\u671F\u6539\u7528\u9884\u62A5\u4E3B\u673A\u7684 `past_days`\uFF0C\u4E0D\u518D\u8BF7\u6C42\u6EDE\u540E\u6570\u5929\u3001\u5F80\u5F80\u6CA1\u6709\u6570\u636E\u7684\u5F52\u6863\u63A5\u53E3\u3002\n- **\u5929\u6C14\u7F13\u5B58\u4E0D\u518D\u5220\u9664\u81EA\u5DF1\u7684\u5386\u53F2\u3002** \u65E7\u903B\u8F91\u6309 `fetchedAt` \u5728 90 \u5929\u540E\u6E05\u7406\u6761\u76EE\uFF0C\u800C\u90A3\u662F\u8BE5\u5929\u6C14\u7684\u552F\u4E00\u526F\u672C\uFF1B\u73B0\u5728\u6539\u4E3A\u6309\u6761\u76EE\u4E0A\u9650\u7EA6\u675F\u7F13\u5B58\uFF0C\u8FD1\u671F\u8BB0\u5F55\u4ECD\u4FDD\u7559\u77ED TTL\uFF0C\u4EE5\u4FBF\u5931\u8D25\u7684\u8BF7\u6C42\u4E4B\u540E\u91CD\u8BD5\u3002\n- **\u5750\u6807\u8F93\u5165\u6539\u4E3A\u5931\u7126\u6216\u505C\u6B62\u8F93\u5165\u7EA6 0.8 \u79D2\u540E\u4FDD\u5B58**\uFF0C\u4E0D\u518D\u6BCF\u6309\u4E00\u4E2A\u952E\u5C31\u4FDD\u5B58\u4E00\u6B21\uFF1B\u4E0D\u5408\u6CD5\u6216\u8D85\u51FA\u8303\u56F4\u7684\u8F93\u5165\u5C31\u5730\u63D0\u793A\u4E14\u4E0D\u4F1A\u4FDD\u5B58\u3002\n- **\u5916\u90E8\u8BBE\u7F6E\u53D8\u66F4\u4F1A\u88AB\u91C7\u7EB3\u3002** `onExternalSettingsChange` \u4F1A\u91CD\u65B0\u8BFB\u53D6 `data.json`\uFF0C\u4ECE\u5176\u4ED6\u8BBE\u5907\u540C\u6B65\u6765\u7684\u503C\u4E0D\u518D\u88AB\u5185\u5B58\u4E2D\u7684\u65E7\u526F\u672C\u5728\u4E0B\u6B21\u4FDD\u5B58\u65F6\u8986\u76D6\u3002\n- **\u5FC3\u60C5\u5143\u6570\u636E\u6309 `updatedAt` \u540E\u5199\u8005\u80DC**\uFF0C`set()` \u4F1A\u6821\u9A8C\u5206\u6570\uFF0C\u5355\u6761\u65E0\u6CD5\u89E3\u6790\u7684\u8BB0\u5F55\u6216\u66F4\u65B0\u7684 schema \u4E0D\u518D\u5BFC\u81F4\u6574\u4EFD\u6587\u4EF6\u56DE\u9000\u5230 `.bak`\uFF0C\u53EA\u8BFB\u72B6\u6001\u4F1A\u7ED9\u51FA\u8B66\u544A\u800C\u4E0D\u662F\u9759\u9ED8\u663E\u793A\u8FC7\u671F\u6570\u636E\u3002\n- **\u5E73\u5E74\u7684 2 \u6708 28 \u65E5\u4F1A\u663E\u793A 2 \u6708 29 \u65E5\u7684\u56DE\u5FC6**\uFF0C\u5728\u6240\u6709"\u5F80\u5E74\u4ECA\u65E5"\u754C\u9762\u4E00\u81F4\u3002\n- \u5168\u65B0\u5B89\u88C5\u7684\u9ED8\u8BA4\u663E\u793A\u8BED\u8A00\u4E3A\u300C\u8DDF\u968F\u7CFB\u7EDF\u300D\uFF1B\u5DF2\u5B58\u50A8\u7684\u8BED\u8A00\u6C38\u4E0D\u88AB\u6539\u5199\u3002\n\n### \u4FEE\u590D\n- **\u79FB\u52A8\u7AEF\u3002** \u6253\u5F00\u65E5\u8BB0\u4E0D\u518D\u628A\u53F3\u62BD\u5C49\u91CC\u7684\u65E5\u5386\u66FF\u6362\u6389\uFF0C\u4E5F\u4E0D\u4F1A\u6BCF\u6253\u5F00\u4E00\u6B21\u5C31\u591A\u7559\u4E00\u4E2A\u62BD\u5C49 leaf\uFF1B\u300C\u8FD4\u56DE\u7B14\u8BB0\u300D\u4E0D\u518D\u628A\u65E5\u5386 leaf \u53D8\u6210\u4E00\u4E2A\u7A7A\u7684 markdown \u89C6\u56FE\uFF1B\u7528\u6237\u5DF2\u5173\u95ED\u7684 leaf \u4E0D\u4F1A\u88AB\u590D\u7528\uFF1B\u6BCF\u65E5\u63D0\u9192\u4F1A\u7B49\u7D22\u5F15\u5C31\u7EEA\u518D\u53D1\uFF0C\u4E14\u4E0D\u4F1A\u91CD\u590D\uFF1B\u8BB0\u5F55\u5FC3\u60C5\u4E0D\u518D\u521B\u5EFA\u7ED5\u8FC7 Daily Notes / Templater \u6A21\u677F\u7684\u7A7A\u65E5\u8BB0\uFF1B\u5378\u8F7D\u6E05\u7406\u6539\u5230\u5F02\u6B65 flush \u4E4B\u524D\uFF0Cflush \u5931\u8D25\u4E0D\u4F1A\u8FDE\u5E26\u8DF3\u8FC7 DOM \u6E05\u7406\u3002\n- **\u65E5\u5386\u3002** \u5929\u6C14\u5361\u7247\u6062\u590D\u91CD\u6821\u9A8C\uFF0C\u4E0D\u518D\u9996\u6B21\u5931\u8D25\u540E\u6C38\u4E0D\u5237\u65B0\u3001\u4E5F\u4E0D\u518D\u6BCF\u6B21\u91CD\u7ED8\u90FD\u91CD\u590D\u8BF7\u6C42\uFF1B\u300C\u5F80\u5E74\u4ECA\u65E5\u300D\u5F39\u7A97\u91CD\u8F7D\u540E\u4E0D\u518D\u6B8B\u7559\u5BB9\u5668\uFF0C\u4E5F\u4E0D\u518D\u7559\u4E0B\u5168\u5C40 keydown \u76D1\u542C\uFF1B\u79FB\u9664\u4E86\u91CD\u590D\u7684\u91CD\u7ED8\u3001\u7F51\u683C\u91CD\u5EFA\u548C EXIF \u7F13\u5B58\u6E05\u7A7A\uFF1B\u5FC3\u60C5\u63A7\u4EF6\u53EA\u5728\u5DF2\u6709\u5FC3\u60C5\u6216\u5DF2\u6709\u65E5\u8BB0\u7684\u65E5\u671F\u51FA\u73B0\uFF0C\u4E0D\u518D\u5728\u6BCF\u4E2A\u65E5\u671F\u4E0A\u753B\u4E00\u4E2A\u7A7A\u76EE\u6807\u62A2\u8D70\u65E5\u671F\u70B9\u51FB\u3002\n- **\u65E5\u8BB0\u7D22\u5F15\u3001\u641C\u7D22\u4E0E\u6458\u8981\u3002** \u65E5\u671F\u5B57\u6BB5\u4E3A\u7A7A\u6216\u65E0\u6CD5\u89E3\u6790\u65F6\u91CD\u65B0\u56DE\u9000\u5230\u6587\u4EF6\u540D\uFF0C\u8FD9\u4E9B\u7B14\u8BB0\u4F1A\u7EE7\u7EED\u51FA\u73B0\u5728\u65E5\u5386\u4E0E\u65F6\u95F4\u7EBF\uFF1B\u6458\u8981\u6A21\u677F\u4E0D\u518D\u628A\u6B63\u6587\u91CC\u7684 `$&`\u3001`$$` \u5F53\u4F5C\u66FF\u6362\u6A21\u5F0F\uFF1B\u641C\u7D22\u6539\u4E3A\u5F52\u4E00\u5316 + \u9632\u6296\uFF0C\u4E0D\u518D\u6BCF\u6B21\u6309\u952E\u90FD\u91CD\u65B0\u5F52\u4E00\u5316\u6574\u4E2A\u7D22\u5F15\uFF1B\u6807\u9898\u4E0D\u518D\u53D6\u81EA\u4EE3\u7801\u5757\u91CC\u7684 `#`\uFF1B\u6807\u7B7E\u626B\u63CF\u4E0D\u518D\u628A\u989C\u8272\u503C\u3001`#123`\u3001\u4EE3\u7801\u5757\u5185\u5BB9\u5F53\u6210\u6807\u7B7E\uFF1B\u5D4C\u5957\u65E5\u8BB0\u6765\u6E90\u4F1A\u4E0E\u65E5\u8BB0\u76EE\u5F55\u505A\u6821\u9A8C\uFF1B\u6587\u4EF6\u540D\u542B\u62EC\u53F7\u7684\u7F29\u7565\u56FE\u53EF\u4EE5\u663E\u793A\u3002\n- **\u5A92\u4F53\u4E0E EXIF\u3002** \u6BCF\u6B21 HEIC \u8F6C\u6362\u4E0D\u518D\u6CC4\u6F0F\u4E00\u4E2A libheif WASM context\uFF1B\u5206\u6BCD\u4E3A 0 \u7684 GPS \u6709\u7406\u6570\u4E0D\u518D\u88AB\u89E3\u6790\u6210 `(0, 0)`\uFF1B`requestUrl` \u7684\u8D85\u65F6\u771F\u6B63\u751F\u6548\uFF1B\u89E3\u6790\u51FA\u7684\u5730\u540D\u4E0D\u518D\u6539\u5199\u5171\u4EAB\u7684 EXIF \u6570\u7EC4\u3002\n- **\u5FC3\u60C5\u3002** CSV \u5BFC\u51FA\u4F1A\u4E2D\u548C\u53EF\u88AB\u8868\u683C\u8F6F\u4EF6\u5F53\u4F5C\u516C\u5F0F\u6C42\u503C\u7684\u5355\u5143\u683C\uFF1B\u5220\u9664\u5FC3\u60C5\u4E0D\u518D\u65E0\u6761\u4EF6\u6539\u5199 frontmatter\uFF1Btombstone \u4E0D\u518D\u6C38\u4E45\u906E\u853D\u540C\u8DEF\u5F84\u65B0\u5EFA\u7B14\u8BB0\u7684 frontmatter \u5FC3\u60C5\uFF1B\u539F\u751F\u65E5\u671F\u8F93\u5165\u6846\u4E0D\u518D\u5728\u8F93\u5165\u4E2D\u9014\u88AB\u9501\u4F4F\u3002\n- **\u65E0\u969C\u788D\u4E0E i18n\u3002** \u82E5\u5E72\u53EA\u653E\u5728 `title` \u91CC\u7684\u63D0\u793A\u5728\u89E6\u5C4F\u4E0A\u4E5F\u80FD\u83B7\u5F97\uFF0C**\u65B0\u589E** \u4E00\u8282\u5217\u51FA\u7684\u6587\u6848\u4E0D\u518D\u53EA\u6709\u82F1\u6587\u3002\n\n### \u79FB\u9664\n- **\u65E5\u5386\u4E0A\u7684\u300C\u5F80\u5E74\u4ECA\u65E5\u300D\u5C0F\u5706\u70B9\u3002** \u5B83\u4F1A\u5728\u6240\u6709"\u5F80\u5E74\u540C\u6708\u65E5\u6709\u8BB0\u5F55"\u7684\u65E5\u671F\u53F3\u4E0B\u89D2\u753B\u4E00\u4E2A 4px \u7684 accent \u8272\u5706\u70B9\u3002\u8FD9\u6B63\u597D\u662F\u65E5\u5386\u4EA7\u54C1\u8868\u8FBE"\u8FD9\u5929\u6709\u5185\u5BB9"\u7684\u901A\u7528\u5199\u6CD5\uFF0C\u800C\u5B83\u7684\u6570\u636E\u53EA\u53D6\u4ECA\u5E74\u4E4B\u524D\u7684\u5E74\u4EFD\uFF0C\u4E8E\u662F\u4FE1\u53F7\u662F\u53CD\u7684\uFF1A\u4ECA\u5E74\u5199\u8FC7\u7684\u65E5\u671F\u4EC0\u4E48\u90FD\u4E0D\u663E\u793A\uFF0C\u4ECA\u5E74\u6CA1\u5199\u3001\u5F80\u5E74\u5199\u8FC7\u7684\u65E5\u671F\u53CD\u800C\u6709\u70B9\uFF0C\u4ECA\u5929\u90A3\u683C\u53C8\u88AB\u989D\u5916\u6392\u9664\u2014\u2014"\u6709\u70B9\u8868\u793A\u5DF2\u5199\u3001\u4ECA\u5929\u8FD8\u6CA1\u5199"\u56E0\u6B64\u6210\u4E86\u4E00\u4E2A\u81EA\u6D3D\u7684\u8BEF\u8BFB\u3002\u5BF9\u6BCF\u5929\u5199\u4F5C\u7684\u4EBA\u6765\u8BF4\uFF0C\u6BCF\u4E2A\u5386\u53F2\u683C\u5B50\u90FD\u7B26\u5408\u6761\u4EF6\uFF0C\u6807\u8BB0\u4E5F\u5C31\u6CA1\u6709\u4EFB\u4F55\u4FE1\u606F\u91CF\uFF0C\u6362\u6210\u6570\u5B57\u53EA\u4F1A\u8BA9\u62E5\u6324\u53D8\u5F97\u53EF\u89C1\u3002\u4E00\u5E76\u79FB\u9664\uFF1A`onThisDayDot` \u8BBE\u7F6E\u9879\u3001\u6E32\u67D3\u4EE3\u7801\u3001\u4E5D\u79CD\u8BED\u8A00\u7684\u6587\u6848\u3001`styles.css` \u89C4\u5219\u548C\u4E24\u884C README\u3002\u5408\u5E76\u8FDB\u5929\u6C14\u5361\u7684\u5F80\u5E74\u6761\u5E26\u3001\u9876\u680F\u5165\u53E3\u53CA\u5176\u89D2\u6807\u3001\u56DE\u5FC6\u5F39\u7A97\u5747\u672A\u6539\u52A8\uFF1B\u65E7 `data.json` \u91CC\u6B8B\u7559\u7684 `onThisDayDot: true` \u4E0D\u4F1A\u751F\u6548\uFF0C\u5DF2\u6709\u56DE\u5F52\u6D4B\u8BD5\u8986\u76D6\u3002\n\n### \u9A8C\u8BC1\n- `npm run typecheck`\u3001`npm test`\uFF0869 \u4E2A\u6587\u4EF6 / 774 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run package:release`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- Obsidian Sandbox\uFF1A\u65B0\u6784\u5EFA\u5DF2\u90E8\u7F72\u5E76\u91CD\u8F7D\uFF0C`dev:errors` \u65E0\u9519\u8BEF\u30022026 \u5E74 10 \u6708\u7684\u65E5\u5386\u6E32\u67D3\u51FA 35 \u4E2A\u65E5\u671F\u683C\u5B50\u30010 \u4E2A\u5706\u70B9\u6807\u8BB0\uFF1B2026 \u5E74 9 \u6708\u2014\u2014\u5176\u5F80\u5E74\u7D22\u5F15\u91CC\u4ECD\u5B58\u5728 `09-14`\uFF0C\u6B63\u662F\u65E7\u6784\u5EFA\u4F1A\u6807\u8BB0\u7684\u90A3\u4E00\u5929\u2014\u2014\u540C\u6837\u6E32\u67D3\u51FA 0 \u4E2A\u3002\n\n### \u5907\u6CE8\n- \u5BA1\u67E5\u4E2D\u7684 M-11\uFF08\u4E3A\u65E5\u5386\u5FC3\u60C5\u7B49\u7EA7\u63D0\u4F9B\u975E\u989C\u8272\u7EBF\u7D22\uFF09**\u6309\u4EA7\u54C1\u51B3\u5B9A\u4FDD\u6301\u672A\u5B9E\u73B0**\uFF1A\u4E24\u6B21\u628A\u7B49\u7EA7\u7F16\u7801\u8FDB\u6807\u8BB0\u51E0\u4F55\u5F62\u72B6\u7684\u5C1D\u8BD5\u90FD\u5728 Sandbox \u9A8C\u6536\u88AB\u5426\uFF0C\u800C\u5728 6\u201310px \u5C3A\u5EA6\u4E0A\u8FD9\u79CD\u5DEE\u5F02\u6839\u672C\u770B\u4E0D\u51FA\u6765\u3002\u7B49\u7EA7\u4ECD\u7531\u989C\u8272\u548C\u63D0\u793A\u627F\u8F7D\u3002\u82E5\u5C06\u6765\u8272\u76F2\u53EF\u8BFB\u6027\u771F\u7684\u91CD\u8981\uFF0C\u7B54\u6848\u662F\u53E6\u52A0\u4E00\u6761\u975E\u89C6\u89C9\u901A\u9053\uFF0C\u800C\u4E0D\u662F\u6539\u6807\u8BB0\u3002\n- \u5FC3\u60C5\u9009\u62E9\u5668\u7684\u8DE8\u65E5\u671F\u8349\u7A3F\u961F\u5217\u4E5F\u6309\u540C\u7C7B\u51B3\u5B9A\u5220\u9664\uFF1A\u5207\u6362\u65E5\u671F\u4F1A\u4E22\u5F03\u8BE5\u65E5\u671F\u672A\u4FDD\u5B58\u7684\u7F16\u8F91\uFF0CSave \u662F\u552F\u4E00\u7684\u63D0\u4EA4\u70B9\u3002\n- \u672C\u6B21\u672A\u9A8C\u8BC1\uFF1A\u771F\u673A\u4E0A\u7684\u624B\u673A/\u5E73\u677F leaf \u62D3\u6251\u3001\u539F\u751F\u65E5\u671F\u8F93\u5165\u7684\u5206\u6BB5\u884C\u4E3A\u3001iOS/Android \u7684\u8BBE\u5907\u5B9A\u4F4D\uFF0C\u4EE5\u53CA\u6D4B\u8BD5\u7528\u5408\u6210\u5BB9\u5668\u4E4B\u5916\u7684 HEIC `infe`/`iloc` \u7248\u672C\u3002\n- `exif_place` \u5DF2\u5199\u5165 frontmatter\uFF0C\u4F46\u5C1A\u65E0\u4EFB\u4F55\u754C\u9762\u6E32\u67D3\u5B83\uFF1BEXIF \u60AC\u505C\u4ECD\u8BFB\u53D6\u5A92\u4F53\u5143\u6570\u636E\u3002\n\n## 2.7.0 (2026-09-29)\n\n### Added\n- The display language setting offers nine languages \u2014 Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish, and Russian \u2014 plus `system`, which resolves the host locale at call time. `src/i18n.ts` exports the supported list so the settings dropdown, the migration path, and the tests read one source instead of repeating it; the legacy weather key column still names the resolved language for the weather, EXIF, media, and On This Day surfaces.\n- Weather conditions are localized. `src/weather-service.ts` keeps one English `condition` per WMO code because cached snapshots already store that text, so `src/weather-conditions.ts` maps 24 conditions plus a "Weather code N" fallback into all nine languages and `weatherConditionLabel()` resolves a snapshot from its `weatherCode`. A snapshot without a code keeps its stored text, and an unlisted code degrades to the localized fallback rather than throwing.\n- The settings header shows the Dayline brand mark ahead of the wordmark.\n\n### Changed\n- The HEIC decoder ships inside `main.js`. It used to be `libheif-bundle.js` next to the plugin, loaded with a runtime `require()` of an absolute path inside the plugin folder. Obsidian\'s installer only downloads `main.js`, `manifest.json`, and `styles.css`, so community-store installs never received that file and HEIC thumbnails fell back to the raw attachment silently. The decoder is now a lazy `import()` in `src/heic-codec.ts` that calls the bundled Emscripten factory on the first conversion, the sidecar leaves the release set, and `THIRD_PARTY_NOTICES.md` plus the bundle banner cover the bundled libheif-js (LGPL-3.0). `main.js` grows from 1.18 MB to about 2.9 MB.\n- Ten user-visible strings that were still hardcoded English \u2014 the copy-mobile-diagnostics command and its two notices, the calendar-leaf and mood notices, the weather timezone placeholder, the unknown-error fallback, the date-overlay title, and the mobile view group and back-button aria-labels \u2014 now resolve through `t()`. What deliberately stays English is recorded in `docs/2026-09-29-nine-language-display.md`: console diagnostics, the mobile-diagnostics report body, error detail inside `{error}`, vault paths, and the canonical WMO labels.\n\n### Fixed\n- The vault root works as a journal source. Picking the root in the folder picker stored `/`, which path normalization collapsed to an empty string, and validation then rejected it with "enter a default daily-note folder" \u2014 the picker offered a folder the plugin refused to save. A root source now matches the files directly at the top level only (an empty folder used as a prefix would claim every note in the vault), and an empty folder setting still means "unset" and keeps resolving to the default, so vaults that stored an empty string are not flipped to the root. Every `${dailyFolder}/${date}.md` join goes through `joinVaultPath`, so a root folder no longer produces a leading slash that `getAbstractFileByPath` does not resolve, and `ensureJournalFile` derives parents with `parentVaultPath` instead of turning a root-level `note.md` into `note.m`.\n- On This Day opens a memory in the journal leaf instead of splitting a new pane, and the card\'s title and body are separate rows rather than one run-on excerpt.\n- "How long ago" is measured from today on every On This Day surface, so opening a past-year memory no longer reads "0\u5E74\u524D \xB7 7\u670818\u65E5".\n- The timeline title keeps its text height on touch devices; the 44px tap box it had been given left 18px of dead space above the excerpt.\n\n### Verification\n- `npm run typecheck`, `npm test` (61 files, 555 tests), `npm run build`, `npm run build:tablet`, `npm run verify:release:zip`, and `git diff --check` pass on the merged tree.\n- The bundled HEIC decoder decoded a real sample end to end under the same esbuild settings the plugin uses: one image, 850x236, 200,600 opaque RGBA pixels, and a second load returned the same decoder. Loading the bundle costs about 5 ms and instantiates no WASM, so the payload is only touched on the first conversion.\n- Both merges were re-tested as a combination, not just per branch: the nine-language tables, the weather-condition table, the On This Day rewrites, the HEIC decoder, and the vault-root path helpers all pass together.\n\n### Notes\n- HEIC conversion remains desktop-only. `src/platform-capabilities.ts` disables the route on mobile because a decode can allocate a large buffer; that is a memory decision, not a limitation of where the codec comes from.\n- `dayline.zip` was rebuilt without `libheif-bundle.js`. An archive from an earlier release still lists the sidecar; it is simply unused now.\n- The `libheif-js` notice points at the upstream source and the exact version, and replacing `libheif-bundle.js` before a rebuild replaces the library. Shipping the GPL/LGPL license texts themselves next to that notice is a known follow-up.\n\n---\n\n## 2.7.0\uFF082026-09-29\uFF09\n\n### \u65B0\u589E\n- \u663E\u793A\u8BED\u8A00\u8BBE\u7F6E\u63D0\u4F9B\u4E5D\u79CD\u8BED\u8A00\u2014\u2014\u7B80\u4F53\u4E2D\u6587\u3001\u7E41\u9AD4\u4E2D\u6587\u3001English\u3001\u65E5\u672C\u8A9E\u3001\uD55C\uAD6D\uC5B4\u3001Fran\xE7ais\u3001Deutsch\u3001Espa\xF1ol\u3001\u0420\u0443\u0441\u0441\u043A\u0438\u0439\u2014\u2014\u5916\u52A0 `system`\uFF0C\u5728\u8C03\u7528\u65F6\u89E3\u6790\u5BBF\u4E3B\u8BED\u8A00\u3002`src/i18n.ts` \u5BFC\u51FA\u53D7\u652F\u6301\u7684\u8BED\u8A00\u5217\u8868\uFF0C\u8BBE\u7F6E\u4E0B\u62C9\u6846\u3001\u8FC1\u79FB\u8DEF\u5F84\u548C\u6D4B\u8BD5\u90FD\u8BFB\u540C\u4E00\u4EFD\u6765\u6E90\uFF1B\u65E7\u7684 weather \u8BED\u8A00\u5217\u4ECD\u4E3A\u5929\u6C14\u3001EXIF\u3001\u5A92\u4F53\u548C\u300C\u53BB\u5E74\u4ECA\u65E5\u300D\u754C\u9762\u8BB0\u5F55\u89E3\u6790\u540E\u7684\u8BED\u8A00\u3002\n- \u5929\u6C14\u72B6\u51B5\u5DF2\u672C\u5730\u5316\u3002`src/weather-service.ts` \u4E3A\u6BCF\u4E2A WMO \u4EE3\u7801\u4FDD\u7559\u4E00\u6761\u82F1\u6587 `condition`\uFF0C\u56E0\u4E3A\u7F13\u5B58\u5FEB\u7167\u91CC\u5B58\u7684\u5C31\u662F\u90A3\u6BB5\u6587\u672C\uFF0C\u56E0\u6B64\u65B0\u589E `src/weather-conditions.ts`\uFF0C\u628A 24 \u79CD\u72B6\u51B5\u52A0\u4E0A\u300CWeather code N\u300D\u56DE\u9000\u7FFB\u8BD1\u8FDB\u4E5D\u79CD\u8BED\u8A00\uFF0C`weatherConditionLabel()` \u901A\u8FC7\u5FEB\u7167\u7684 `weatherCode` \u89E3\u6790\u6807\u7B7E\u3002\u6CA1\u6709 code \u7684\u5FEB\u7167\u4FDD\u7559\u539F\u6587\u672C\uFF0C\u672A\u6536\u5F55\u7684\u4EE3\u7801\u964D\u7EA7\u4E3A\u672C\u5730\u5316\u56DE\u9000\u6587\u6848\u800C\u4E0D\u662F\u629B\u9519\u3002\n- \u8BBE\u7F6E\u9875\u5934\u90E8\u5728\u6587\u5B57\u6807\u8BC6\u524D\u663E\u793A Dayline \u54C1\u724C\u56FE\u6807\u3002\n\n### \u53D8\u66F4\n- HEIC \u89E3\u7801\u5668\u5E76\u5165 `main.js`\u3002\u5B83\u539F\u672C\u662F\u63D2\u4EF6\u76EE\u5F55\u91CC\u7684 `libheif-bundle.js`\uFF0C\u901A\u8FC7\u8FD0\u884C\u65F6 `require()` \u7EDD\u5BF9\u8DEF\u5F84\u52A0\u8F7D\u3002Obsidian \u5B89\u88C5\u5668\u53EA\u4E0B\u8F7D `main.js`\u3001`manifest.json` \u548C `styles.css`\uFF0C\u6240\u4EE5\u5546\u5E97\u5B89\u88C5\u7684\u7528\u6237\u6C38\u8FDC\u62FF\u4E0D\u5230\u8FD9\u4E2A\u6587\u4EF6\uFF0CHEIC \u7F29\u7565\u56FE\u9759\u9ED8\u56DE\u9000\u6210\u539F\u56FE\u3002\u73B0\u5728\u7531 `src/heic-codec.ts` \u91CC\u7684\u61D2\u52A0\u8F7D `import()` \u5728\u9996\u6B21\u8F6C\u6362\u65F6\u8C03\u7528\u5185\u7F6E\u7684 Emscripten \u5DE5\u5382\uFF0C\u65C1\u6302\u6587\u4EF6\u9000\u51FA\u53D1\u5E03\u96C6\uFF0C`THIRD_PARTY_NOTICES.md` \u4E0E bundle \u5934\u90E8\u6CE8\u91CA\u8986\u76D6\u4E86\u5185\u7F6E\u7684 libheif-js\uFF08LGPL-3.0\uFF09\u3002`main.js` \u4ECE 1.18 MB \u589E\u957F\u5230\u7EA6 2.9 MB\u3002\n- \u5341\u5904\u4ECD\u662F\u786C\u7F16\u7801\u82F1\u6587\u7684\u7528\u6237\u53EF\u89C1\u6587\u6848\u2014\u2014\u590D\u5236\u79FB\u52A8\u7AEF\u8BCA\u65AD\u547D\u4EE4\u53CA\u5176\u4E24\u6761\u63D0\u793A\u3001\u65E5\u5386\u9875\u5931\u8D25\u63D0\u793A\u3001\u5FC3\u60C5\u91CD\u547D\u540D\u4E0E\u5B64\u7ACB\u8BB0\u5F55\u8FC1\u79FB\u63D0\u793A\u3001\u5929\u6C14\u65F6\u533A\u5360\u4F4D\u7B26\u3001\u672A\u77E5\u9519\u8BEF\u56DE\u9000\u3001\u65E5\u671F\u6D6E\u5C42\u6807\u9898\uFF0C\u4EE5\u53CA\u79FB\u52A8\u7AEF\u89C6\u56FE\u5206\u7EC4\u4E0E\u8FD4\u56DE\u6309\u94AE\u7684 aria-label\u2014\u2014\u73B0\u5728\u90FD\u7ECF `t()` \u89E3\u6790\u3002\u523B\u610F\u4FDD\u7559\u82F1\u6587\u7684\u90E8\u5206\u8BB0\u5F55\u5728 `docs/2026-09-29-nine-language-display.md`\uFF1A\u63A7\u5236\u53F0\u8BCA\u65AD\u3001\u79FB\u52A8\u7AEF\u8BCA\u65AD\u62A5\u544A\u6B63\u6587\u3001`{error}` \u91CC\u7684\u9519\u8BEF\u8BE6\u60C5\u3001\u7B14\u8BB0\u5E93\u8DEF\u5F84\uFF0C\u4EE5\u53CA WMO \u89C4\u8303\u6807\u7B7E\u3002\n\n### \u4FEE\u590D\n- \u7B14\u8BB0\u5E93\u6839\u76EE\u5F55\u53EF\u4F5C\u4E3A\u65E5\u8BB0\u6765\u6E90\u3002\u5728\u6587\u4EF6\u5939\u9009\u62E9\u5668\u91CC\u9009\u6839\u76EE\u5F55\u4F1A\u5F97\u5230 `/`\uFF0C\u8DEF\u5F84\u5F52\u4E00\u5316\u628A\u5B83\u538B\u6210\u7A7A\u5B57\u7B26\u4E32\uFF0C\u6821\u9A8C\u968F\u5373\u4EE5\u300C\u8BF7\u586B\u5199\u7B14\u8BB0\u5E93\u5185\u7684\u9ED8\u8BA4\u65E5\u8BB0\u76EE\u5F55\u300D\u62D2\u7EDD\u2014\u2014\u9009\u62E9\u5668\u7ED9\u51FA\u4E86\u4E00\u4E2A\u63D2\u4EF6\u5374\u4E0D\u80AF\u4FDD\u5B58\u7684\u76EE\u5F55\u3002\u73B0\u5728\u6839\u76EE\u5F55\u6765\u6E90\u53EA\u5339\u914D\u9876\u5C42\u6587\u4EF6\uFF08\u628A\u7A7A\u76EE\u5F55\u5F53\u76EE\u5F55\u524D\u7F00\u4F1A\u628A\u6574\u4E2A\u5E93\u90FD\u7B97\u4F5C\u6765\u6E90\uFF09\uFF0C\u800C\u7A7A\u76EE\u5F55\u8BBE\u7F6E\u4F9D\u65E7\u8868\u793A\u300C\u672A\u8BBE\u7F6E\u300D\u5E76\u7EE7\u7EED\u89E3\u6790\u4E3A\u9ED8\u8BA4\u76EE\u5F55\uFF0C\u56E0\u6B64\u5B58\u8FC7\u7A7A\u5B57\u7B26\u4E32\u7684\u5E93\u4E0D\u4F1A\u88AB\u7FFB\u6210\u6839\u76EE\u5F55\u3002\u6240\u6709 `${dailyFolder}/${date}.md` \u62FC\u63A5\u90FD\u8D70 `joinVaultPath`\uFF0C\u6839\u76EE\u5F55\u4E0D\u518D\u4EA7\u751F `getAbstractFileByPath` \u65E0\u6CD5\u89E3\u6790\u7684\u524D\u5BFC\u659C\u6760\uFF1B`ensureJournalFile` \u6539\u7528 `parentVaultPath` \u63A8\u5BFC\u7236\u76EE\u5F55\uFF0C\u4E0D\u518D\u628A\u6839\u76EE\u5F55\u4E0B\u7684 `note.md` \u53D8\u6210 `note.m`\u3002\n- \u300C\u53BB\u5E74\u4ECA\u65E5\u300D\u6539\u4E3A\u5728\u65E5\u8BB0\u9875\u5185\u6253\u5F00\u56DE\u5FC6\uFF0C\u4E0D\u518D\u5206\u88C2\u51FA\u65B0\u7684\u9762\u677F\uFF1B\u5361\u7247\u6807\u9898\u4E0E\u6B63\u6587\u62C6\u6210\u4E24\u884C\uFF0C\u4E0D\u518D\u662F\u4E00\u6BB5\u8FDE\u8BFB\u6458\u8981\u3002\n- \u300C\u591A\u4E45\u4EE5\u524D\u300D\u5728\u6240\u6709\u300C\u53BB\u5E74\u4ECA\u65E5\u300D\u754C\u9762\u90FD\u4EE5\u4ECA\u5929\u4E3A\u57FA\u51C6\u8BA1\u7B97\uFF0C\u6253\u5F00\u5F80\u5E74\u7684\u56DE\u5FC6\u4E0D\u518D\u663E\u793A\u300C0\u5E74\u524D \xB7 7\u670818\u65E5\u300D\u3002\n- \u89E6\u5C4F\u8BBE\u5907\u4E0A\u65F6\u95F4\u7EBF\u6807\u9898\u6062\u590D\u6587\u672C\u9AD8\u5EA6\uFF1B\u6B64\u524D\u7ED9\u5B83\u52A0\u7684 44px \u70B9\u51FB\u533A\u5728\u6458\u8981\u4E0A\u65B9\u7559\u4E86 18px \u7A7A\u767D\u3002\n\n### \u9A8C\u8BC1\n- \u5408\u5E76\u540E\u7684\u6811\u4E0A `npm run typecheck`\u3001`npm test`\uFF0861 \u4E2A\u6587\u4EF6\u3001555 \u9879\u6D4B\u8BD5\uFF09\u3001`npm run build`\u3001`npm run build:tablet`\u3001`npm run verify:release:zip`\u3001`git diff --check` \u5168\u90E8\u901A\u8FC7\u3002\n- \u5185\u7F6E HEIC \u89E3\u7801\u5668\u5728\u63D2\u4EF6\u540C\u6B3E esbuild \u8BBE\u7F6E\u4E0B\u771F\u5B9E\u89E3\u7801\u6837\u672C\uFF1A1 \u5F20\u56FE\u3001850x236\u3001200,600 \u4E2A\u4E0D\u900F\u660E RGBA \u50CF\u7D20\uFF0C\u7B2C\u4E8C\u6B21\u52A0\u8F7D\u8FD4\u56DE\u540C\u4E00\u4E2A\u89E3\u7801\u5668\u3002\u52A0\u8F7D bundle \u7EA6 5 ms \u4E14\u4E0D\u5B9E\u4F8B\u5316\u4EFB\u4F55 WASM\uFF0C\u56E0\u6B64\u53EA\u5728\u9996\u6B21\u8F6C\u6362\u65F6\u624D\u89E6\u78B0\u8D1F\u8F7D\u3002\n- \u4E24\u6B21\u5408\u5E76\u6309\u7EC4\u5408\u91CD\u65B0\u9A8C\u8BC1\uFF0C\u800C\u975E\u53EA\u770B\u5404\u81EA\u5206\u652F\uFF1A\u4E5D\u8BED\u8A00\u8868\u3001\u5929\u6C14\u72B6\u51B5\u8868\u3001\u300C\u53BB\u5E74\u4ECA\u65E5\u300D\u91CD\u5199\u3001HEIC \u89E3\u7801\u5668\u4E0E\u6839\u76EE\u5F55\u8DEF\u5F84\u8F85\u52A9\u51FD\u6570\u653E\u5728\u4E00\u8D77\u5168\u90E8\u901A\u8FC7\u3002\n\n### \u8BF4\u660E\n- HEIC \u8F6C\u6362\u4ECD\u4E3A\u684C\u9762\u7AEF\u4E13\u5C5E\u3002`src/platform-capabilities.ts` \u56E0\u5355\u6B21\u89E3\u7801\u53EF\u80FD\u5206\u914D\u5927\u7F13\u51B2\u800C\u5728\u79FB\u52A8\u7AEF\u7981\u7528\u8BE5\u8DEF\u7531\uFF1B\u8FD9\u662F\u5185\u5B58\u51B3\u5B9A\uFF0C\u4E0E\u89E3\u7801\u5668\u6765\u81EA\u54EA\u91CC\u65E0\u5173\u3002\n- `dayline.zip` \u5DF2\u91CD\u6253\uFF0C\u4E0D\u518D\u5305\u542B `libheif-bundle.js`\uFF1B\u66F4\u65E9\u7248\u672C\u7684\u5F52\u6863\u4ECD\u5217\u51FA\u8BE5\u65C1\u6302\u6587\u4EF6\uFF0C\u4F46\u5B83\u5DF2\u4E0D\u518D\u88AB\u4F7F\u7528\u3002\n- libheif-js \u7684\u58F0\u660E\u6307\u5411\u4E0A\u6E38\u6E90\u7801\u4E0E\u786E\u5207\u7248\u672C\uFF0C\u6784\u5EFA\u524D\u66FF\u6362 `libheif-bundle.js` \u5373\u53EF\u66FF\u6362\u8BE5\u5E93\u3002\u968F\u58F0\u660E\u4E00\u5E76\u5206\u53D1 GPL/LGPL \u8BB8\u53EF\u8BC1\u5168\u6587\u662F\u5DF2\u77E5\u7684\u540E\u7EED\u4E8B\u9879\u3002\n\n---\n\n## 2.6.1 (2026-09-27)\n\n### Fixed\n- Calendar weather badges are now appended as parsed DOM instead of being written with `innerHTML`. This was the one **error**-severity finding in the community-plugin review, and it was the only place in `src/` that built markup from a string. The glyphs are build-time constants from `icons/badge-*.svg`, but an HTML-string sink turns any future asset edit into an injection point. `appendBadgeSvg` parses the markup as XML, strips `<script>` and any `on*` attribute, then imports the node \u2014 same zero-I/O rendering, inert sink. All eight shipped glyphs produce DOM structurally identical to the previous output.\n\n### Changed\n- Every `document.createElement` call site now uses Obsidian\'s `createEl`/`createDiv`/`createSpan` helpers, resolving all 41 `obsidianmd/prefer-create-el` warnings. `on-this-day-entry.ts` builds its strip through host-relative helpers so the nodes stay in the owning document, and `mood-modal-viewport.ts` probes for the window helper because the measure probe must not depend on Obsidian\'s DOM augmentations existing.\n- The filename sanitizer no longer matches literal control characters in its regex. The `\\u0000-\\u001f` range is applied by code point instead, which clears `no-control-regex`; an exhaustive check over all 65,536 BMP code points plus three astral samples confirms the output is unchanged.\n- Legacy persisted settings that widen a literal union are typed `(string & {})` rather than `| string`, so `weekStart`, `weatherUnits`, and `calendarMoodMarker` keep their literal autocomplete instead of collapsing to `string`. This resolves all 16 `no-redundant-type-constituents` warnings and is a type-only change.\n- `WeatherSnapshot` declares `feelsLike`, `humidity`, and `low` explicitly. They previously fell through the index signature as `unknown`, which forced untyped stringification in `weather-display.ts`.\n- Promise rejections and thrown values are normalised to `Error` instances: `requestWeatherWithRetry` preserves a `status` property so HTTP retry eligibility is unchanged, and `MediaService` wraps non-Error rejection reasons. Two redundant type assertions and one unnecessary `console.info` (now `console.debug`, which the guidelines allow) were also removed.\n\n### Verification\n- `npm test` passed: 56 test files and 488 tests (up from 55/483, adding badge-injection coverage).\n- `npm run typecheck`, `npm run build`, `git diff --check` passed.\n- Weather badges verified in the Obsidian Sandbox: 17 badges, all 17 rendering inline `<svg>`, 103 shapes, `stroke` resolving through `currentColor` to the condition colour.\n- `dev:errors` reported no errors after reload.\n\n### Notes\n- The `@typescript-eslint/no-unsafe-*` and `no-explicit-any` findings in the review are **not** addressed here. They trace to `require()`-style imports and `// @ts-nocheck` in nine files, which make imported symbols resolve to `any`. Those are warnings, and converting the affected modules to ESM is a behaviour-affecting refactor tracked separately.\n\n---\n\n## 2.6.1\uFF082026-09-27\uFF09\n\n### \u4FEE\u590D\n- \u65E5\u5386\u5929\u6C14\u5FBD\u7AE0\u6539\u4E3A\u4EE5\u89E3\u6790\u540E\u7684 DOM \u8FFD\u52A0\uFF0C\u4E0D\u518D\u4F7F\u7528 `innerHTML` \u5199\u5165\u3002\u8FD9\u662F\u63D2\u4EF6\u5BA1\u67E5\u4E2D\u552F\u4E00\u4E00\u6761 **error** \u7EA7\u95EE\u9898\uFF0C\u4E5F\u662F `src/` \u4E2D\u552F\u4E00\u4E00\u5904\u7528\u5B57\u7B26\u4E32\u62FC\u63A5\u6807\u8BB0\u7684\u5730\u65B9\u3002\u5B57\u5F62\u672C\u8EAB\u662F\u6765\u81EA `icons/badge-*.svg` \u7684\u6784\u5EFA\u671F\u5E38\u91CF\uFF0C\u4F46 HTML \u5B57\u7B26\u4E32\u6CE8\u5165\u70B9\u4F1A\u8BA9\u672A\u6765\u4EFB\u4F55\u4E00\u6B21\u8D44\u6E90\u6539\u52A8\u53D8\u6210\u6CE8\u5165\u98CE\u9669\u3002`appendBadgeSvg` \u4EE5 XML \u89E3\u6790\u6807\u8BB0\uFF0C\u5265\u79BB `<script>` \u4E0E\u6240\u6709 `on*` \u5C5E\u6027\u540E\u518D\u5BFC\u5165\u8282\u70B9\u2014\u2014\u4FDD\u6301\u96F6 I/O \u6E32\u67D3\uFF0C\u540C\u65F6\u8BA9\u6CE8\u5165\u70B9\u53D8\u4E3A\u60F0\u6027\u30028 \u4E2A\u5DF2\u53D1\u5E03\u5B57\u5F62\u4EA7\u51FA\u7684 DOM \u4E0E\u6539\u52A8\u524D\u7ED3\u6784\u5B8C\u5168\u4E00\u81F4\u3002\n\n### \u53D8\u66F4\n- \u6240\u6709 `document.createElement` \u8C03\u7528\u70B9\u6539\u7528 Obsidian \u7684 `createEl`/`createDiv`/`createSpan` \u8F85\u52A9\u65B9\u6CD5\uFF0C\u6E05\u6389\u5168\u90E8 41 \u6761 `obsidianmd/prefer-create-el` \u8B66\u544A\u3002`on-this-day-entry.ts` \u6539\u4E3A\u901A\u8FC7\u5BBF\u4E3B\u76F8\u5BF9\u8F85\u52A9\u65B9\u6CD5\u6784\u5EFA\uFF0C\u4F7F\u8282\u70B9\u7559\u5728\u6240\u5C5E document \u5185\uFF1B`mood-modal-viewport.ts` \u5BF9 window \u4E0A\u7684\u8F85\u52A9\u65B9\u6CD5\u505A\u63A2\u6D4B\uFF0C\u56E0\u4E3A\u6D4B\u91CF\u63A2\u9488\u4E0D\u5E94\u4F9D\u8D56 Obsidian \u7684 DOM \u6269\u5C55\u4E00\u5B9A\u5B58\u5728\u3002\n- \u6587\u4EF6\u540D\u51C0\u5316\u4E0D\u518D\u5728\u6B63\u5219\u4E2D\u5339\u914D\u5B57\u9762\u63A7\u5236\u5B57\u7B26\uFF0C`\\u0000-\\u001f` \u6539\u4E3A\u6309\u7801\u70B9\u5904\u7406\uFF0C\u4ECE\u800C\u6E05\u6389 `no-control-regex`\u3002\u5DF2\u7A77\u4E3E\u5168\u90E8 65536 \u4E2A BMP \u7801\u70B9\u53CA 3 \u4E2A\u661F\u4F53\u9762\u6837\u672C\uFF0C\u786E\u8BA4\u8F93\u51FA\u5B8C\u5168\u4E0D\u53D8\u3002\n- \u4E3A\u517C\u5BB9\u65E7\u7248\u6301\u4E45\u5316\u503C\u800C\u653E\u5BBD\u7684\u5B57\u9762\u91CF\u8054\u5408\u6539\u7528 `(string & {})` \u800C\u975E `| string`\uFF0C\u4F7F `weekStart`\u3001`weatherUnits`\u3001`calendarMoodMarker` \u4FDD\u7559\u5B57\u9762\u91CF\u8865\u5168\u800C\u4E0D\u9000\u5316\u6210 `string`\u3002\u6E05\u6389\u5168\u90E8 16 \u6761 `no-redundant-type-constituents`\uFF0C\u4E14\u7EAF\u5C5E\u7C7B\u578B\u5C42\u9762\u6539\u52A8\u3002\n- `WeatherSnapshot` \u663E\u5F0F\u58F0\u660E `feelsLike`\u3001`humidity`\u3001`low`\u3002\u6B64\u524D\u5B83\u4EEC\u7ECF\u7D22\u5F15\u7B7E\u540D\u843D\u5230 `unknown`\uFF0C\u8FEB\u4F7F `weather-display.ts` \u505A\u65E0\u7C7B\u578B\u5B57\u7B26\u4E32\u5316\u3002\n- Promise \u62D2\u7EDD\u4E0E\u629B\u51FA\u503C\u7EDF\u4E00\u5F52\u4E00\u4E3A `Error`\uFF1A`requestWeatherWithRetry` \u4FDD\u7559 `status` \u5C5E\u6027\uFF0CHTTP \u91CD\u8BD5\u5224\u5B9A\u903B\u8F91\u4E0D\u53D8\uFF1B`MediaService` \u5305\u88C5\u975E Error \u7684\u62D2\u7EDD\u539F\u56E0\u3002\u53E6\u5220\u9664\u4E24\u5904\u591A\u4F59\u7C7B\u578B\u65AD\u8A00\uFF0C\u5E76\u628A\u4E00\u5904\u4E0D\u5FC5\u8981\u7684 `console.info` \u6539\u4E3A\u6307\u5357\u5141\u8BB8\u7684 `console.debug`\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A56 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001488 \u9879\u6D4B\u8BD5\uFF08\u539F\u4E3A 55/483\uFF0C\u65B0\u589E\u5FBD\u7AE0\u6CE8\u5165\u76F8\u5173\u8986\u76D6\uFF09\u3002\n- `npm run typecheck`\u3001`npm run build`\u3001`git diff --check` \u901A\u8FC7\u3002\n- \u5DF2\u5728 Obsidian Sandbox \u5B9E\u6D4B\u5929\u6C14\u5FBD\u7AE0\uFF1A17 \u4E2A\u5FBD\u7AE0\u300117 \u4E2A\u5747\u6E32\u67D3\u51FA\u5185\u8054 `<svg>`\u3001\u5171 103 \u4E2A\u56FE\u5F62\uFF0C`stroke` \u7ECF `currentColor` \u6B63\u786E\u89E3\u6790\u4E3A\u5BF9\u5E94\u5929\u6C14\u914D\u8272\u3002\n- \u91CD\u65B0\u52A0\u8F7D\u540E `dev:errors` \u65E0\u4EFB\u4F55\u9519\u8BEF\u3002\n\n### \u8BF4\u660E\n- \u5BA1\u67E5\u4E2D\u7684 `@typescript-eslint/no-unsafe-*` \u4E0E `no-explicit-any` **\u672A**\u5728\u672C\u6B21\u5904\u7406\u3002\u5B83\u4EEC\u6E90\u4E8E 9 \u4E2A\u6587\u4EF6\u4E2D\u7684 `require()` \u5BFC\u5165\u4E0E `// @ts-nocheck`\uFF0C\u5BFC\u81F4\u5BFC\u5165\u7B26\u53F7\u9000\u5316\u4E3A `any`\u3002\u8FD9\u4E9B\u5C5E\u4E8E warning\uFF0C\u5C06\u5176\u6539\u4E3A ESM \u4F1A\u5F71\u54CD\u884C\u4E3A\uFF0C\u5C5E\u72EC\u7ACB\u7684\u540E\u7EED\u91CD\u6784\u3002\n\n---\n\n## 2.6.0 (2026-09-26)\n\n### Added\n- Dayline now adapts to Obsidian\'s tablet interface. Tablets were routed through the phone layout because every branch keyed off `isMobile`, so the calendar replaced the open note and the two views could not coexist. Tablets use the desktop sidebar paths (calendar left, timeline right, active note preserved), while the phone single-leaf swap, mode controls, and shared timeline filter stay gated on the phone layout. `isTabletLayout`/`isPhoneLayout` capabilities read the live viewport first and fall back to the Obsidian `Platform` flags, and `usesPhoneLayout()` keeps hosts that predate the flag on their previous behavior.\n- `npm run build:tablet` emits an independently identified tablet verification build (`dayline-tablet`, namespaced view types) that can be installed next to a normal Dayline install. Obsidian\'s `registerView` throws on a duplicate view type, so both cannot share one.\n\n### Changed\n- Calendar date-cell weather badges were redrawn as Lucide outline glyphs (ISC) and are now drawn bare, with no backing plate and no `backdrop-filter`. The whole family shares one cloud silhouette that each state adds to, so the shape itself carries the condition: partly-cloudy gains its own glyph, and drizzle (short dashes) is structurally distinct from rain (long streaks) rather than the same drop with a highlight. The previous Phosphor filled sets differed only by details that did not survive badge size.\n- Badge glyphs are inlined from `icons/badge-*.svg` as a single source of truth instead of a duplicated inline table; the seven unused Phosphor badge SVGs and their dead data-URI payload were removed.\n- Condition colours are declared as `--cal-wx-*` custom properties and re-point to a bright set on dark surfaces. The previous single set assumed a light cell and sat at 1.1\u20132.7:1 on a dark-theme cell, the accent-filled today cell, or a photo cell. Photo cells \u2014 21 of 34 in the demo month, always under a 35% black overlay, with background luminance from 0.0 to 0.92 \u2014 also get a dark halo so the stroke separates from the image.\n\n### Fixed\n- Calendar cells on tablets no longer show an empty mood control on every date, which littered the grid with targets that stole date taps; the control renders only where a mood or journal entry exists.\n- The mood picker opens on `click` rather than `pointerdown`, so the tap\'s trailing click no longer lands on the modal backdrop and dismisses it unless the button is held.\n- The tablet mood pip is sized for its ~48px cell, and tablets are excluded from the enlarged touch-desktop pip that covered most of the cell.\n- Calendar and timeline icon buttons keep square padding and an 18px glyph on tablets. Obsidian\'s `.is-tablet button:not(.clickable-icon){padding:4px 20px}` outranked `.cal-icon-button` and squeezed 44px buttons into a 4px glyph slot.\n\n### Verification\n- `npm test` passed: 55 test files and 483 tests.\n- `npm run typecheck`, `npm run build` (byte-identical `main.js`), `npm run verify:release`, `npm run verify:release:zip`, and `git diff --check` passed.\n- Badge contrast measured on the rendered pixels of all 21 photo cells: worst case 5.66:1, up from ~1.0:1.\n\n---\n\n## 2.6.0\uFF082026-09-26\uFF09\n\n### \u65B0\u589E\n- Dayline \u9002\u914D Obsidian \u5E73\u677F\u754C\u9762\u3002\u6B64\u524D\u6240\u6709\u5206\u652F\u90FD\u4EE5 `isMobile` \u5224\u65AD\uFF0C\u5E73\u677F\u88AB\u9519\u8BEF\u5730\u8D70\u624B\u673A\u5E03\u5C40\uFF0C\u65E5\u5386\u4F1A\u9876\u6389\u6B63\u5728\u9605\u8BFB\u7684\u7B14\u8BB0\uFF0C\u4E24\u4E2A\u89C6\u56FE\u65E0\u6CD5\u5171\u5B58\u3002\u73B0\u5728\u5E73\u677F\u4F7F\u7528\u684C\u9762\u4FA7\u680F\u8DEF\u5F84\uFF08\u65E5\u5386\u5728\u5DE6\u4FA7\u680F\u3001\u65F6\u95F4\u7EBF\u5728\u53F3\u4FA7\u680F\u3001\u5F53\u524D\u7B14\u8BB0\u4FDD\u7559\uFF09\uFF0C\u624B\u673A\u7684\u5355 leaf \u5207\u6362\u3001\u6A21\u5F0F\u5207\u6362\u6309\u94AE\u548C\u5171\u4EAB\u65F6\u95F4\u7EBF\u7B5B\u9009\u4EC5\u5728\u624B\u673A\u5E03\u5C40\u4E0B\u751F\u6548\u3002\u65B0\u589E `isTabletLayout`/`isPhoneLayout` \u80FD\u529B\u5224\u65AD\uFF0C\u4F18\u5148\u8BFB\u53D6\u5B9E\u65F6\u89C6\u53E3\uFF0C\u65E0\u5A92\u4F53\u67E5\u8BE2\u65F6\u56DE\u9000\u5230 Obsidian \u7684 `Platform` \u6807\u5FD7\uFF1B`usesPhoneLayout()` \u8BA9\u5C1A\u672A\u652F\u6301\u65B0\u6807\u5FD7\u7684\u5BBF\u4E3B\u4FDD\u6301\u539F\u6709\u884C\u4E3A\u3002\n- `npm run build:tablet` \u4EA7\u51FA\u72EC\u7ACB\u6807\u8BC6\u7684\u5E73\u677F\u9A8C\u8BC1\u5305\uFF08`dayline-tablet`\uFF0C\u89C6\u56FE\u7C7B\u578B\u52A0\u547D\u540D\u7A7A\u95F4\uFF09\uFF0C\u53EF\u4E0E\u6B63\u5F0F Dayline \u540C\u65F6\u5B89\u88C5\u3002Obsidian \u7684 `registerView` \u9047\u5230\u91CD\u590D\u89C6\u56FE\u7C7B\u578B\u4F1A\u629B\u9519\uFF0C\u4E24\u8005\u65E0\u6CD5\u5171\u7528\u540C\u4E00\u6807\u8BC6\u3002\n\n### \u53D8\u66F4\n- \u65E5\u5386\u683C\u5B50\u7684\u5929\u6C14\u56FE\u6807\u6539\u7528 Lucide \u63CF\u8FB9\u5B57\u5F62\uFF08ISC\uFF09\u5E76\u53BB\u6389\u5E95\u677F\u4E0E `backdrop-filter`\uFF0C\u76F4\u63A5\u7ED8\u5236\u3002\u6574\u65CF\u5171\u7528\u540C\u4E00\u6735\u4E91\u7684\u8F6E\u5ED3\u3001\u5404\u5929\u6C14\u5728\u5176\u4E0A\u53E0\u52A0\u5143\u7D20\uFF0C\u8BA9\u5F62\u72B6\u672C\u8EAB\u627F\u8F7D\u8BED\u4E49\uFF1A\u591A\u4E91\u6709\u4E86\u72EC\u7ACB\u56FE\u6807\uFF0C\u6BDB\u6BDB\u96E8\uFF08\u77ED\u865A\u7EBF\uFF09\u4E0E\u96E8\uFF08\u957F\u7EBF\u6761\uFF09\u5728\u7ED3\u6784\u4E0A\u771F\u6B63\u533A\u5206\u5F00\uFF0C\u4E0D\u518D\u9760\u653E\u5927\u540E\u5FC5\u7136\u6D88\u5931\u7684\u9AD8\u5149\u7EC6\u8282\u533A\u5206\u3002\u6B64\u524D\u7684 Phosphor \u5B9E\u5FC3\u56FE\u6807\u6B63\u662F\u8D25\u5728\u8FD9\u4E00\u70B9\u3002\n- \u5FBD\u7AE0\u5B57\u5F62\u6539\u4E3A\u4ECE `icons/badge-*.svg` \u5185\u8054\uFF0C\u4F5C\u4E3A\u552F\u4E00\u6570\u636E\u6E90\uFF0C\u53D6\u4EE3\u539F\u5148\u91CD\u590D\u7684\u5185\u8054\u8868\uFF1B\u540C\u65F6\u5220\u9664\u4E86 7 \u4E2A\u5DF2\u65E0\u5F15\u7528\u7684 Phosphor \u5FBD\u7AE0 SVG \u53CA\u5176\u5931\u6548\u7684 data URI \u8D1F\u8F7D\u3002\n- \u5929\u6C14\u914D\u8272\u6539\u7528 `--cal-wx-*` \u81EA\u5B9A\u4E49\u5C5E\u6027\uFF0C\u5E76\u5728\u6DF1\u8272\u5E95\u4E0A\u6574\u4F53\u5207\u6362\u5230\u4EAE\u8272\u96C6\u3002\u539F\u5148\u7684\u5355\u5957\u914D\u8272\u4EE5"\u5E95\u8272\u5FC5\u7136\u662F\u6D45\u8272"\u4E3A\u524D\u63D0\uFF0C\u5728\u6DF1\u8272\u4E3B\u9898\u683C\u5B50\u3001accent \u586B\u5145\u7684\u4ECA\u5929\u683C\u5B50\u548C\u7167\u7247\u683C\u5B50\u4E0A\u7684\u5BF9\u6BD4\u5EA6\u53EA\u6709 1.1\u20132.7:1\u3002\u7167\u7247\u683C\u5B50\uFF08\u6F14\u793A\u6708\u4EFD 34 \u683C\u4E2D\u5360 21 \u683C\uFF0C\u4E14\u90FD\u538B\u7740 35% \u9ED1\u8499\u7248\uFF0C\u80CC\u666F\u4EAE\u5EA6\u8DE8\u5EA6 0.0\u20130.92\uFF09\u989D\u5916\u52A0\u4E00\u5C42\u6DF1\u8272 halo\uFF0C\u8BA9\u7B14\u753B\u4E0E\u56FE\u50CF\u5206\u79BB\u3002\n\n### \u4FEE\u590D\n- \u5E73\u677F\u65E5\u5386\u4E0D\u518D\u5728\u6BCF\u4E2A\u65E5\u671F\u4E0A\u663E\u793A\u7A7A\u7684\u5FC3\u60C5\u63A7\u4EF6\u3002\u6B64\u524D\u6574\u7247\u7F51\u683C\u90FD\u5E03\u6EE1\u4F1A\u62A2\u8D70\u65E5\u671F\u70B9\u51FB\u7684\u7A7A\u767D\u70ED\u533A\uFF0C\u73B0\u5728\u4EC5\u5728\u786E\u6709\u5FC3\u60C5\u6216\u65E5\u8BB0\u6761\u76EE\u65F6\u6E32\u67D3\u3002\n- \u5FC3\u60C5\u9009\u62E9\u5668\u6539\u4E3A\u5728 `click` \u800C\u975E `pointerdown` \u6253\u5F00\u3002\u6B64\u524D\u5728\u6309\u4E0B\u65F6\u5C31\u5F39\u51FA\uFF0C\u4F1A\u8BA9\u540C\u4E00\u6B21\u89E6\u6478\u7684\u540E\u7EED click \u843D\u5728\u5F39\u7A97\u906E\u7F69\u4E0A\uFF0C\u9664\u975E\u4E00\u76F4\u6309\u4F4F\uFF0C\u5426\u5219\u9009\u62E9\u5668\u4F1A\u7ACB\u523B\u88AB\u5173\u6389\u3002\n- \u5E73\u677F\u5FC3\u60C5\u5706\u70B9\u6309\u5176\u7EA6 48px \u7684\u683C\u5B50\u91CD\u65B0\u5B9A\u5C3A\u5BF8\uFF0C\u5E76\u5C06\u5E73\u677F\u6392\u9664\u5728"\u89E6\u63A7\u684C\u9762\u653E\u5927\u5706\u70B9"\u4E4B\u5916\uFF08\u8BE5\u6837\u5F0F\u4F1A\u8986\u76D6\u5927\u534A\u4E2A\u683C\u5B50\uFF09\u3002\n- \u5E73\u677F\u4E0A\u7684\u65E5\u5386\u4E0E\u65F6\u95F4\u7EBF\u56FE\u6807\u6309\u94AE\u4FDD\u6301\u65B9\u5F62\u5185\u8FB9\u8DDD\u548C 18px \u5B57\u5F62\u3002Obsidian \u7684 `.is-tablet button:not(.clickable-icon){padding:4px 20px}` \u4F18\u5148\u7EA7\u9AD8\u4E8E `.cal-icon-button`\uFF0C\u4F1A\u628A 44px \u6309\u94AE\u538B\u6210 4px \u5BBD\u7684\u5B57\u5F62\u69FD\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A55 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001483 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build`\uFF08`main.js` \u5B57\u8282\u4E00\u81F4\uFF09\u3001`npm run verify:release`\u3001`npm run verify:release:zip` \u548C `git diff --check` \u901A\u8FC7\u3002\n- \u5BF9\u5168\u90E8 21 \u4E2A\u7167\u7247\u683C\u5B50\u7684\u5B9E\u9645\u6E32\u67D3\u50CF\u7D20\u5B9E\u6D4B\u5FBD\u7AE0\u5BF9\u6BD4\u5EA6\uFF1A\u6700\u574F 5.66:1\uFF0C\u4FEE\u590D\u524D\u7EA6 1.0:1\u3002\n\n---\n\n## 2.5.0 (2026-09-25)\n\n### Added\n- Calendar date cells now use compact filled weather glyphs (Phosphor Icons, MIT) instead of the large Meteocons scene illustrations. The badge maps the weather family \u2014 sun, cloud, fog, drizzle, rain, snow, lightning \u2014 so a date cell reads at a glance, and the glyph mask replaces the old dark backdrop.\n\n### Changed\n- Timeline cards and calendar date cells now share one `bindOpenOnPointer` helper. Both open on `pointerdown` on desktop, so the first click after sidebar focus loss is no longer swallowed by Obsidian\'s leaf activation, and both wait for `pointerup` on coarse pointers and cancel when the movement exceeds the tap threshold.\n- Opening a journal entry no longer splits the workspace on desktop. Calendar, timeline, and the daily-note open path now funnel through `openJournalFile`, which reuses the active or first Markdown leaf, then reveals it and focuses it. `getJournalOpenLeaf` replaces the mobile-only `getMobileMarkdownLeaf` and only creates a tab when the platform is mobile.\n- Calendar weather badges shrank from 17px to 12px (10px and 9px in the two narrow-sidebar container queries), with a tighter drop shadow that no longer reads as a plate behind the glyph.\n\n### Verification\n- `npm test` passed: 53 test files and 457 tests.\n- `npm run typecheck`, `npm run build` (byte-identical `main.js`), `npm run verify:release`, `npm run verify:release:zip`, and `git diff --check` passed.\n\n---\n\n## 2.5.0\uFF082026-09-25\uFF09\n\n### \u65B0\u589E\n- \u65E5\u5386\u683C\u5B50\u7684\u5929\u6C14\u6539\u7528\u7D27\u51D1\u7684\u5B9E\u5FC3\u5B57\u5F62\uFF08Phosphor Icons\uFF0CMIT\uFF09\uFF0C\u4E0D\u518D\u4F7F\u7528\u5927\u5C3A\u5BF8\u7684 Meteocons \u573A\u666F\u63D2\u753B\u3002\u56FE\u6807\u6309\u5929\u6C14\u7C7B\u522B\u6620\u5C04\uFF08\u6674\u3001\u4E91\u3001\u96FE\u3001\u6BDB\u6BDB\u96E8\u3001\u96E8\u3001\u96EA\u3001\u96F7\uFF09\uFF0C\u683C\u5B50\u4E00\u773C\u53EF\u8BFB\uFF0C\u5E76\u4E14\u7528\u5B57\u5F62\u672C\u8EAB\u53D6\u4EE3\u4E86\u539F\u6765\u7684\u6DF1\u8272\u5E95\u886C\u3002\n\n### \u53D8\u66F4\n- \u65F6\u95F4\u7EBF\u5361\u7247\u548C\u65E5\u5386\u683C\u5B50\u6539\u4E3A\u5171\u7528\u4E00\u4E2A `bindOpenOnPointer` helper\u3002\u684C\u9762\u7AEF\u4E24\u8005\u90FD\u5728 `pointerdown` \u6253\u5F00\uFF0C\u4FA7\u680F\u5931\u7126\u540E\u7684\u7B2C\u4E00\u6B21\u70B9\u51FB\u4E0D\u518D\u88AB Obsidian \u7684 leaf \u6FC0\u6D3B\u541E\u6389\uFF1B\u7C97\u6307\u9488\u4E0B\u4E24\u8005\u90FD\u7B49\u5230 `pointerup`\uFF0C\u79FB\u52A8\u8D85\u8FC7\u70B9\u51FB\u9608\u503C\u5C31\u53D6\u6D88\u3002\n- \u6253\u5F00\u65E5\u8BB0\u6761\u76EE\u5728\u684C\u9762\u7AEF\u4E0D\u518D\u62C6\u5206\u5DE5\u4F5C\u533A\u3002\u65E5\u5386\u3001\u65F6\u95F4\u7EBF\u548C\u6BCF\u65E5\u7B14\u8BB0\u6253\u5F00\u8DEF\u5F84\u7EDF\u4E00\u8D70 `openJournalFile`\uFF1A\u590D\u7528\u5F53\u524D\u6216\u7B2C\u4E00\u4E2A Markdown leaf\uFF0C\u7136\u540E reveal \u5E76\u805A\u7126\u3002`getJournalOpenLeaf` \u53D6\u4EE3\u53EA\u5728\u79FB\u52A8\u7AEF\u751F\u6548\u7684 `getMobileMarkdownLeaf`\uFF0C\u4EC5\u5728\u79FB\u52A8\u7AEF\u65B0\u5EFA\u6807\u7B7E\u9875\u3002\n- \u65E5\u5386\u5929\u6C14\u56FE\u6807\u4ECE 17px \u7F29\u5C0F\u5230 12px\uFF08\u4E24\u4E2A\u7A84\u4FA7\u680F\u5BB9\u5668\u67E5\u8BE2\u4E0B\u5206\u522B\u662F 10px \u548C 9px\uFF09\uFF0C\u6295\u5F71\u66F4\u7D27\uFF0C\u4E0D\u518D\u5728\u5B57\u5F62\u540E\u9762\u5F62\u6210\u4E00\u5757\u5E95\u677F\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A53 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001457 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build`\uFF08`main.js` \u5B57\u8282\u4E00\u81F4\uFF09\u3001`npm run verify:release`\u3001`npm run verify:release:zip` \u548C `git diff --check` \u901A\u8FC7\u3002\n\n---\n\n## 2.4.1 (2026-09-21)\n\n### Fixed\n- Dragging the mood slider to the left edge no longer cancels the gesture. Pointer move/up now follow the document, so overshooting the leftmost handle keeps tracking instead of dropping the drag, and the track keeps enough inset for the handle.\n\n### Changed\n- Untitled timeline cards now show a muted "Title"/"\u6807\u9898" placeholder in place of the previous pencil icon, matching Day One. The inline editor still opens empty until a real title is typed.\n\n### Verification\n- `npm test` passed: 52 test files and 444 tests.\n- `npm run typecheck`, `npm run build`, `npm run verify:release`, `npm run verify:release:zip`, and `git diff --check` passed.\n\n---\n\n## 2.4.1\uFF082026-09-21\uFF09\n\n### \u4FEE\u590D\n- \u5FC3\u60C5\u6ED1\u5757\u62D6\u5230\u6700\u5DE6\u7AEF\u4E0D\u518D\u4E2D\u65AD\u624B\u52BF\u3002\u6307\u9488\u7684 move/up \u6539\u4E3A\u8DDF\u968F document\uFF0C\u8D8A\u8FC7\u6700\u5DE6\u4FA7\u5706\u70B9\u540E\u4ECD\u7EE7\u7EED\u8DDF\u8E2A\uFF0C\u4E0D\u4F1A\u4E22\u6389\u62D6\u62FD\uFF1B\u8F68\u9053\u4E5F\u4E3A\u5706\u70B9\u7559\u51FA\u4E86\u8DB3\u591F\u7684\u5DE6\u53F3\u5185\u7F29\u3002\n\n### \u53D8\u66F4\n- \u65E0\u6807\u9898\u7684\u65F6\u95F4\u7EBF\u5361\u7247\u4E0D\u518D\u663E\u793A\u94C5\u7B14\u56FE\u6807\uFF0C\u6539\u4E3A\u4E0E Day One \u4E00\u81F4\u7684\u7070\u8272\u300C\u6807\u9898\u300D\u5360\u4F4D\u6587\u5B57\u3002\u884C\u5185\u7F16\u8F91\u5668\u6253\u5F00\u65F6\u4ECD\u4E3A\u7A7A\uFF0C\u76F4\u5230\u7528\u6237\u8F93\u5165\u771F\u5B9E\u6807\u9898\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A52 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001444 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build`\u3001`npm run verify:release`\u3001`npm run verify:release:zip` \u548C `git diff --check` \u901A\u8FC7\u3002\n\n---\n\n## 2.4.0 (2026-09-15)\n\n### Added\n- On This Day now has a calendar entry setting: off, merged into the weather card, or a header icon. The merged strip shows a past-year thumbnail and date; the header icon sits beside the month controls.\n- Calendar mood markers can stay as a corner dot or draw as a bottom color bar with a centered date. Narrow sidebars pin date, weather, and mood to corners so the date stays readable.\n\n### Changed\n- Opening On This Day from the calendar uses the selected date, not always today.\n- The header \u201Ctoday\u201D jump appears only when the visible month is not the current month, so the slot stays free on this month.\n\n### Verification\n- `npm test` passed: 52 test files and 440 tests.\n- `npm run typecheck`, `npm run build`, `npm run verify:release`, `npm run verify:release:zip`, and `git diff --check` passed.\n- Runtime check in the Obsidian Sandbox vault under plugin ID `dayline-journal`: the merged strip and header icon opened On This Day for the selected date, the today jump stayed hidden on the current month, and no errors were captured.\n\n\n---\n\n## 2.4.0\uFF082026-09-15\uFF09\n\n### \u65B0\u589E\n- \u300C\u53BB\u5E74\u4ECA\u65E5\u300D\u589E\u52A0\u65E5\u5386\u5165\u53E3\u8BBE\u7F6E\uFF1A\u5173\u95ED\u3001\u5408\u5E76\u8FDB\u5929\u6C14\u5361\u3001\u6216\u653E\u5230\u9876\u680F\u56FE\u6807\u3002\u5408\u5E76\u6761\u5E26\u663E\u793A\u5F80\u5E74\u5C01\u9762\u548C\u65E5\u671F\uFF1B\u9876\u680F\u56FE\u6807\u653E\u5728\u6708\u4EFD\u63A7\u4EF6\u65C1\u3002\n- \u65E5\u5386\u5FC3\u60C5\u6807\u8BB0\u53EF\u7EE7\u7EED\u7528\u89D2\u843D\u5706\u70B9\uFF0C\u4E5F\u53EF\u6539\u6210\u5E95\u90E8\u8272\u6761\u5E76\u8BA9\u65E5\u671F\u5C45\u4E2D\u3002\u7A84\u4FA7\u680F\u4F1A\u628A\u65E5\u671F\u3001\u5929\u6C14\u548C\u5FC3\u60C5\u9489\u5728\u683C\u5B50\u56DB\u89D2\uFF0C\u4FDD\u8BC1\u65E5\u671F\u53EF\u8BFB\u3002\n\n### \u53D8\u66F4\n- \u4ECE\u65E5\u5386\u6253\u5F00\u300C\u53BB\u5E74\u4ECA\u65E5\u300D\u65F6\u4F7F\u7528\u5F53\u524D\u9009\u4E2D\u7684\u65E5\u671F\uFF0C\u800C\u4E0D\u518D\u603B\u662F\u8DF3\u5230\u4ECA\u5929\u3002\n- \u9876\u680F\u300C\u4ECA\u5929\u300D\u6309\u94AE\u53EA\u5728\u6708\u5386\u4E0D\u5728\u672C\u6708\u65F6\u51FA\u73B0\uFF0C\u672C\u6708\u4E0D\u518D\u5360\u7740\u90A3\u4E2A\u4F4D\u7F6E\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A52 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001440 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build`\u3001`npm run verify:release`\u3001`npm run verify:release:zip` \u548C `git diff --check` \u901A\u8FC7\u3002\n- Obsidian Sandbox \u6D4B\u8BD5\u5E93\u4EE5\u63D2\u4EF6 ID `dayline-journal` \u5B8C\u6210\u8FD0\u884C\u65F6\u68C0\u67E5\uFF1A\u5408\u5E76\u6761\u5E26\u548C\u9876\u680F\u56FE\u6807\u90FD\u4F1A\u6253\u5F00\u9009\u4E2D\u65E5\u671F\u7684\u300C\u53BB\u5E74\u4ECA\u65E5\u300D\uFF0C\u672C\u6708\u4E0D\u663E\u793A\u300C\u4ECA\u5929\u300D\u6309\u94AE\uFF0C\u672A\u6355\u83B7\u5230\u9519\u8BEF\u3002\n\n## 2.3.6 (2026-09-15)\n\n### Changed\n- Cleared the mechanical warnings from the community review. Timer calls now go through `window` so timers stay correct in popout windows, the capability probes and the Mediabunny bridge cache use a guarded `window` lookup instead of `globalThis`, and both hardcoded `.obsidian` fallbacks were replaced by `vault.configDir` with an early skip when it is empty, so neither site can build an `undefined/plugins/...` path.\n- Intentionally ignored promises are now marked with `void`, and the five `setTimeout(async () => ...)` callbacks were wrapped so the timer callback itself stays synchronous. No error handling changed; those bodies already caught internally.\n\nNo user-visible behaviour change is intended by this release.\n\n### Verification\n- `npm test` passed: 50 test files and 423 tests.\n- `npm run typecheck`, `npm run build`, `npm run verify:release`, and `git diff --check` passed.\n- Runtime check in an Obsidian vault under plugin ID `dayline-journal`: the optional HEIC decoder still loads from the resolved config directory, device capability probes report desktop correctly, the reminder timer returns a numeric id, the timeline rendered 25 entries, and no errors were captured.\n\n\n---\n\n## 2.3.6\uFF082026-09-15\uFF09\n\n### \u53D8\u66F4\n- \u6E05\u9664\u793E\u533A\u5BA1\u6838\u63D0\u51FA\u7684\u673A\u68B0\u7C7B\u8B66\u544A\uFF1A\u8BA1\u65F6\u5668\u7EDF\u4E00\u901A\u8FC7 `window` \u8C03\u7528\uFF0C\u4FDD\u8BC1\u5F39\u51FA\u7A97\u53E3\u4E0B\u7684\u8BA1\u65F6\u6B63\u786E\uFF1B\u80FD\u529B\u63A2\u6D4B\u4E0E Mediabunny \u6865\u63A5\u7F13\u5B58\u6539\u7528\u5E26\u4FDD\u62A4\u7684 `window` \u67E5\u627E\uFF0C\u4E0D\u518D\u4F7F\u7528 `globalThis`\uFF1B\u4E24\u5904\u786C\u7F16\u7801\u7684 `.obsidian` \u515C\u5E95\u6539\u4E3A `vault.configDir`\uFF0C\u53D6\u4E0D\u5230\u65F6\u76F4\u63A5\u8DF3\u8FC7\uFF0C\u56E0\u6B64\u4E0D\u4F1A\u518D\u62FC\u51FA `undefined/plugins/...` \u8FD9\u7C7B\u8DEF\u5F84\u3002\n- \u660E\u786E\u5FFD\u7565\u7684 Promise \u73B0\u4EE5 `void` \u6807\u8BB0\uFF1B5 \u5904 `setTimeout(async () => ...)` \u6539\u4E3A\u8BA9\u8BA1\u65F6\u5668\u56DE\u8C03\u672C\u8EAB\u4FDD\u6301\u540C\u6B65\u3002\u9519\u8BEF\u5904\u7406\u903B\u8F91\u672A\u53D8\uFF0C\u8FD9\u4E9B\u4EE3\u7801\u5757\u672C\u6765\u5C31\u5728\u5185\u90E8\u6355\u83B7\u5F02\u5E38\u3002\n\n\u672C\u7248\u672C\u4E0D\u5305\u542B\u6709\u610F\u7684\u754C\u9762\u884C\u4E3A\u53D8\u5316\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A50 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001423 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build`\u3001`npm run verify:release` \u548C `git diff --check` \u901A\u8FC7\u3002\n- Obsidian \u6D4B\u8BD5\u5E93\u4EE5\u63D2\u4EF6 ID `dayline-journal` \u5B8C\u6210\u8FD0\u884C\u65F6\u68C0\u67E5\uFF1A\u53EF\u9009\u7684 HEIC \u89E3\u7801\u5668\u4ECD\u80FD\u4ECE\u89E3\u6790\u540E\u7684\u914D\u7F6E\u76EE\u5F55\u52A0\u8F7D\uFF0C\u8BBE\u5907\u80FD\u529B\u63A2\u6D4B\u6B63\u786E\u8BC6\u522B\u684C\u9762\u7AEF\uFF0C\u63D0\u9192\u8BA1\u65F6\u5668\u8FD4\u56DE\u6570\u5B57 id\uFF0C\u65F6\u95F4\u7EBF\u6E32\u67D3 25 \u6761\u8BB0\u5F55\uFF0C\u672A\u6355\u83B7\u5230\u9519\u8BEF\u3002\n## 2.3.5 (2026-09-14)\n\n### Changed\n- Cleared the CSS warnings the community review raised against 2.3.4. The `column-gap`-in-a-grid rule now uses `gap`, the duplicate `background`, `border`, and `max-height` declarations moved into `@supports` blocks so the fallback and the enhancement are no longer duplicates, and the two `:has()` selectors became a `has-title-placeholder` class the timeline view toggles.\n- Removed code the review flagged as unused: 39 `catch (_)` bindings became optional catch bindings, two more catch bindings lost their unread error variable, and the unreferenced `SCORES`, `_isImageLink`, `_calendarWeatherIconUrl`, `IMAGE_EXTS`, `CALENDAR_BADGE_MARKUP`, and `CALENDAR_BADGE_ICONS` were deleted. Unused local bindings such as `overlay`, `num`, `detailEl`, `extraEl`, and `statusEl` lost only their names; the calls that create those elements are unchanged.\n- The `!important` declarations, the `all: initial` viewport probe, and the deprecated `execCommand` clipboard fallback are intentionally kept.\n\nNo user-visible behaviour change is intended by this release.\n\n### Verification\n- `npm test` passed: 50 test files and 423 tests.\n- `npm run typecheck`, `npm run build`, `npm run verify:release`, and `git diff --check` passed.\n- Runtime check in an Obsidian vault under plugin ID `dayline-journal`: 25 timeline entries rendered, the three title-less entries carried `has-title-placeholder` with a computed `padding-bottom` of 24px, both `@supports` blocks were active, and no errors were captured.\n\n\n---\n\n## 2.3.5\uFF082026-09-14\uFF09\n\n### \u53D8\u66F4\n- \u6E05\u9664\u793E\u533A\u5BA1\u6838\u5BF9 2.3.4 \u63D0\u51FA\u7684 CSS \u8B66\u544A\uFF1Agrid \u89C4\u5219\u4E2D\u7684 `column-gap` \u6539\u7528 `gap`\uFF1B\u91CD\u590D\u7684 `background`\u3001`border`\u3001`max-height` \u79FB\u5165 `@supports` \u5757\uFF0C\u4F7F\u515C\u5E95\u503C\u4E0E\u589E\u5F3A\u503C\u4E0D\u518D\u91CD\u590D\u58F0\u660E\uFF1B\u4E24\u5904 `:has()` \u6539\u4E3A\u7531\u65F6\u95F4\u7EBF\u89C6\u56FE\u5207\u6362\u7684 `has-title-placeholder` class\u3002\n- \u6E05\u7406\u5BA1\u6838\u6807\u8BB0\u4E3A\u672A\u4F7F\u7528\u7684\u4EE3\u7801\uFF1A39 \u5904 `catch (_)` \u6539\u4E3A\u53EF\u9009 catch \u7ED1\u5B9A\uFF0C\u53E6\u6709 2 \u5904\u4E0D\u518D\u58F0\u660E\u672A\u88AB\u8BFB\u53D6\u7684\u9519\u8BEF\u53D8\u91CF\uFF1B\u5220\u9664\u65E0\u4EFB\u4F55\u5F15\u7528\u7684 `SCORES`\u3001`_isImageLink`\u3001`_calendarWeatherIconUrl`\u3001`IMAGE_EXTS`\u3001`CALENDAR_BADGE_MARKUP` \u548C `CALENDAR_BADGE_ICONS`\u3002`overlay`\u3001`num`\u3001`detailEl`\u3001`extraEl`\u3001`statusEl` \u7B49\u672A\u4F7F\u7528\u7684\u5C40\u90E8\u53D8\u91CF\u53EA\u53BB\u6389\u53D8\u91CF\u540D\uFF0C\u521B\u5EFA\u5BF9\u5E94\u5143\u7D20\u7684\u8C03\u7528\u4FDD\u6301\u4E0D\u53D8\u3002\n- `!important` \u58F0\u660E\u3001\u89C6\u53E3\u63A2\u6D4B\u8282\u70B9\u7684 `all: initial`\u3001\u4EE5\u53CA\u5DF2\u5F03\u7528\u7684 `execCommand` \u526A\u8D34\u677F\u515C\u5E95\u5747\u6709\u610F\u4FDD\u7559\u3002\n\n\u672C\u7248\u672C\u4E0D\u5305\u542B\u6709\u610F\u7684\u754C\u9762\u884C\u4E3A\u53D8\u5316\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A50 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001423 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build`\u3001`npm run verify:release` \u548C `git diff --check` \u901A\u8FC7\u3002\n- Obsidian \u6D4B\u8BD5\u5E93\u4EE5\u63D2\u4EF6 ID `dayline-journal` \u5B8C\u6210\u8FD0\u884C\u65F6\u68C0\u67E5\uFF1A\u65F6\u95F4\u7EBF\u6E32\u67D3 25 \u6761\u8BB0\u5F55\uFF0C3 \u6761\u65E0\u6807\u9898\u6761\u76EE\u7684 body \u5E26 `has-title-placeholder`\uFF0C\u8BA1\u7B97\u51FA\u7684 `padding-bottom` \u4E3A 24px\uFF1B\u4E24\u4E2A `@supports` \u5757\u5747\u751F\u6548\uFF1B\u672A\u6355\u83B7\u5230\u9519\u8BEF\u3002\n## 2.3.4 (2026-09-14)\n\n### Fixed\n- Obsidian review error: the plugin no longer creates and attaches `<style>` elements at runtime. The plugin and source-editor styles now live in a root `styles.css` that Obsidian loads itself, and the remaining fixed inline styles use CSS classes.\n- Obsidian review error: settings sections now use `new Setting(...).setName(...).setHeading()` instead of creating heading elements directly.\n- Obsidian review warning: removed the unsupported `dir` field from `manifest.json`.\n- Closing the Dayline calendar no longer leaves note-media listeners, `tabIndex`/`aria-label` overrides, or info buttons behind in Markdown notes, so reopening it cannot stack duplicate buttons or call into a closed view.\n\n### Changed\n- Added an MIT `LICENSE`.\n- `npm run verify:release` and `build.mjs` now fail when `main.js`, `manifest.json`, or `styles.css` is missing or empty, and `npm run package:release` rebuilds `dayline.zip` from the verified runtime set. The archive now ships `styles.css`.\n\n### Verification\n- `npm test` passed: 50 test files and 422 tests.\n- `npm run typecheck`, `npm run build`, `npm run verify:release`, `npm run verify:release:zip`, and `git diff --check` passed.\n- Runtime check in the Obsidian Sandbox vault under plugin ID `dayline-journal`: legacy settings migrated, `styles.css` was confirmed as the applied stylesheet, and calendar, timeline, and settings rendered with no captured errors.\n\n\n---\n\n## 2.3.4\uFF082026-09-14\uFF09\n\n### \u4FEE\u590D\n- \u4FEE\u590D Obsidian \u5BA1\u6838\u62A5\u9519\uFF1A\u4E0D\u518D\u5728\u8FD0\u884C\u65F6\u521B\u5EFA\u5E76\u63D2\u5165 `<style>` \u5143\u7D20\u3002\u63D2\u4EF6\u4E0E\u6765\u6E90\u7F16\u8F91\u5668\u7684\u6837\u5F0F\u6539\u7531\u6839\u76EE\u5F55 `styles.css` \u627F\u8F7D\uFF0C\u7531 Obsidian \u81EA\u884C\u52A0\u8F7D\uFF1B\u5176\u4F59\u56FA\u5B9A\u5185\u8054\u6837\u5F0F\u6539\u7528 CSS class\u3002\n- \u4FEE\u590D Obsidian \u5BA1\u6838\u62A5\u9519\uFF1A\u8BBE\u7F6E\u5206\u533A\u6539\u7528 `new Setting(...).setName(...).setHeading()`\uFF0C\u4E0D\u518D\u624B\u5DE5\u521B\u5EFA\u6807\u9898\u5143\u7D20\u3002\n- \u4FEE\u590D\u5BA1\u6838\u8B66\u544A\uFF1A\u4ECE `manifest.json` \u79FB\u9664\u4E0D\u652F\u6301\u7684 `dir` \u5B57\u6BB5\u3002\n- \u5173\u95ED Dayline \u65E5\u5386\u65F6\uFF0C\u4E0D\u518D\u628A\u7B14\u8BB0\u91CC\u7684\u5A92\u4F53\u76D1\u542C\u3001`tabIndex`/`aria-label` \u8986\u76D6\u548C\u5A92\u4F53\u4FE1\u606F\u6309\u94AE\u7559\u5728 Markdown \u7B14\u8BB0\u4E2D\uFF0C\u91CD\u590D\u5F00\u5173\u4E0D\u4F1A\u7D2F\u79EF\u91CD\u590D\u6309\u94AE\uFF0C\u4E5F\u4E0D\u4F1A\u518D\u89E6\u53D1\u5DF2\u5173\u95ED\u89C6\u56FE\u7684\u56DE\u8C03\u3002\n\n### \u53D8\u66F4\n- \u65B0\u589E MIT `LICENSE`\u3002\n- `npm run verify:release` \u4E0E `build.mjs` \u73B0\u5728\u4F1A\u5728 `main.js`\u3001`manifest.json`\u3001`styles.css` \u7F3A\u5931\u6216\u4E3A\u7A7A\u65F6\u76F4\u63A5\u5931\u8D25\uFF1B`npm run package:release` \u4ECE\u5DF2\u9A8C\u8BC1\u7684\u8FD0\u884C\u6587\u4EF6\u96C6\u91CD\u65B0\u751F\u6210 `dayline.zip`\uFF0C\u538B\u7F29\u5305\u73B0\u5728\u5305\u542B `styles.css`\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A50 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001422 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build`\u3001`npm run verify:release`\u3001`npm run verify:release:zip` \u548C `git diff --check` \u901A\u8FC7\u3002\n- Obsidian Sandbox \u6D4B\u8BD5\u5E93\u4EE5\u63D2\u4EF6 ID `dayline-journal` \u5B8C\u6210\u8FD0\u884C\u65F6\u9A8C\u8BC1\uFF1A\u65E7\u8BBE\u7F6E\u6210\u529F\u8FC1\u79FB\uFF0C\u786E\u8BA4\u5B9E\u9645\u751F\u6548\u7684\u6837\u5F0F\u8868\u5C31\u662F `styles.css`\uFF0C\u65E5\u5386\u3001\u65F6\u95F4\u7EBF\u4E0E\u8BBE\u7F6E\u9875\u5747\u6B63\u5E38\u6E32\u67D3\uFF0C\u672A\u6355\u83B7\u5230\u9519\u8BEF\u3002\n## 2.3.3 (2026-09-13)\n\n### Changed\n- Published a maintenance release to force the Obsidian Community directory to re-evaluate the repository after the release tag format correction. No plugin runtime behavior changed.\n\n### Verification\n- `npm test` passed: 48 test files and 400 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n\n---\n\n## 2.3.3\uFF082026-09-13\uFF09\n\n### \u53D8\u66F4\n- \u53D1\u5E03\u7EF4\u62A4\u7248\u672C\uFF0C\u7528\u4E8E\u5728\u4FEE\u6B63 Release \u6807\u7B7E\u683C\u5F0F\u540E\u5F3A\u5236 Obsidian \u793E\u533A\u76EE\u5F55\u91CD\u65B0\u68C0\u67E5\u4ED3\u5E93\uFF1B\u63D2\u4EF6\u8FD0\u884C\u65F6\u884C\u4E3A\u6CA1\u6709\u53D8\u5316\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A48 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001400 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n\n---\n\n## 2.3.2 (2026-09-13)\n\n### Changed\n- Renamed the community directory listing from **Dayline** to **Dayline Journal** to satisfy the directory\'s unique display-name requirement. Dayline remains the product brand, and the plugin ID remains `dayline-journal`.\n\n### Verification\n- `npm test` passed: 48 test files and 400 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n\n---\n\n## 2.3.2\uFF082026-09-13\uFF09\n\n### \u53D8\u66F4\n- \u4E3A\u6EE1\u8DB3\u793E\u533A\u76EE\u5F55\u7684\u5C55\u793A\u540D\u552F\u4E00\u6027\u8981\u6C42\uFF0C\u6761\u76EE\u540D\u79F0\u4ECE **Dayline** \u8C03\u6574\u4E3A **Dayline Journal**\uFF1B\u4EA7\u54C1\u54C1\u724C\u4ECD\u4E3A Dayline\uFF0C\u63D2\u4EF6 ID \u4FDD\u6301 `dayline-journal`\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A48 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001400 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n\n---\n\n## 2.3.1 (2026-09-13)\n\n### Changed\n- Changed the internal community plugin ID from `dayline` to `dayline-journal` to avoid the existing marketplace entry. The public plugin name remains **Dayline**.\n- Existing settings and weather cache migrate automatically from the previous `dayline` directory when the new plugin data file is absent; Calendar Sidebar 1.x migration remains supported.\n\n### Verification\n- `npm test` passed: 48 test files and 400 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n\n---\n\n## 2.3.1\uFF082026-09-13\uFF09\n\n### \u53D8\u66F4\n- \u4E3A\u907F\u514D\u4E0E\u5E02\u573A\u4E2D\u5DF2\u6709\u6761\u76EE\u51B2\u7A81\uFF0C\u5185\u90E8\u793E\u533A\u63D2\u4EF6 ID \u4ECE `dayline` \u6539\u4E3A `dayline-journal`\uFF1B\u53D1\u5E03\u540D\u4ECD\u4FDD\u6301 **Dayline**\u3002\n- \u65B0\u63D2\u4EF6\u6570\u636E\u6587\u4EF6\u4E0D\u5B58\u5728\u65F6\uFF0C\u65E7 `dayline` \u76EE\u5F55\u4E2D\u7684\u8BBE\u7F6E\u548C\u5929\u6C14\u7F13\u5B58\u4F1A\u81EA\u52A8\u8FC1\u79FB\uFF1BCalendar Sidebar 1.x \u7684\u8FC1\u79FB\u4ECD\u7136\u53D7\u652F\u6301\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A48 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001400 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n\n---\n\n## 2.3.0 (2026-09-13)\n\n### Added\n- Added full phone support on iOS and Android: a native mobile Dayline view, calendar/timeline switching, a Markdown header quick-entry action, and return navigation to the original note.\n- Added the structured Journal sources editor with folder browsing, source type/date-field controls, per-source enable/remove actions, validation, staged apply, and advanced JSON as a fallback.\n- Added month grouping and compact statistics to the journal timeline.\n- Added per-date mood drafts, explicit custom-label state, save locking/retry, and keyboard-accessible date and mood controls.\n- Added privacy-safe mobile diagnostics and a mobile quick-entry action for Markdown notes.\n\n### Changed\n- Reworked the timeline and mood picker around theme variables, container queries, touch targets, visible field labels, stable filter nodes, and complete focus outlines.\n- Improved the phone mood picker with keyboard-aware sizing, a compact landscape layout, reliable focus transfer between custom labels and notes, and direct close behavior without an unsaved-changes confirmation layer.\n- Kept the note weather overlay as a frosted-glass chip and positioned it below the mobile view header so it no longer competes with toolbar buttons.\n- Localized the new journal-source, timeline, mood, and empty/error states across English and Chinese.\n\n### Fixed\n- Fixed the mobile mood modal collapsing after keyboard animation and the first-tap failure when moving from a custom feeling to the mood note.\n- Fixed mobile weather overlapping host controls, mobile toolbar/card spacing, and mood slider changes during vertical touch scrolling.\n- Fixed journal-index mutation races, timeline draft/focus loss, holiday/date-context ambiguity, mood metadata recovery and atomic writes, weather-cache compatibility, and bounded EXIF/HEIC/media handling.\n\n### Verification\n- `npm test` passed: 47 test files and 399 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n- Mobile flows were exercised in Obsidian Sandbox and on an iPhone 13 mini, including mobile navigation, timeline filters, mood editing, keyboard focus transfer, landscape layout, and weather overlay placement.\n- Release artifacts are built from the tagged source with no vault data or mood metadata included.\n\n---\n\n## 2.3.0\uFF082026-09-13\uFF09\n\n### \u65B0\u589E\n- \u6B63\u5F0F\u652F\u6301 iOS \u548C Android \u624B\u673A\u7AEF\uFF1A\u539F\u751F Dayline \u624B\u673A\u89C6\u56FE\u3001\u65E5\u5386/\u65F6\u95F4\u7EBF\u5207\u6362\u3001Markdown \u6807\u9898\u680F\u5FEB\u901F\u5165\u53E3\uFF0C\u4EE5\u53CA\u8FD4\u56DE\u539F\u7B14\u8BB0\u3002\n- \u65B0\u589E\u7ED3\u6784\u5316 Journal sources \u7F16\u8F91\u5668\uFF0C\u652F\u6301\u6587\u4EF6\u5939\u6D4F\u89C8\u3001\u6765\u6E90\u7C7B\u578B/\u65E5\u671F\u5B57\u6BB5\u914D\u7F6E\u3001\u5355\u6761\u542F\u7528/\u5220\u9664\u3001\u6821\u9A8C\u3001\u5206\u6B65\u5E94\u7528\uFF0C\u5E76\u4FDD\u7559\u9AD8\u7EA7 JSON \u4F5C\u4E3A\u5907\u7528\u5165\u53E3\u3002\n- \u65E5\u8BB0\u65F6\u95F4\u7EBF\u65B0\u589E\u6309\u6708\u4EFD\u5206\u7EC4\u548C\u7D27\u51D1\u7EDF\u8BA1\u3002\n- \u5FC3\u60C5\u7F16\u8F91\u5668\u65B0\u589E\u6309\u65E5\u671F\u8349\u7A3F\u3001\u81EA\u5B9A\u4E49\u6807\u7B7E\u72B6\u6001\u3001\u4FDD\u5B58\u9501\u5B9A/\u91CD\u8BD5\uFF0C\u4EE5\u53CA\u53EF\u952E\u76D8\u64CD\u4F5C\u7684\u65E5\u671F\u548C\u5FC3\u60C5\u63A7\u4EF6\u3002\n- \u65B0\u589E\u9690\u79C1\u5B89\u5168\u7684\u624B\u673A\u8BCA\u65AD\u4FE1\u606F\u548C Markdown \u7B14\u8BB0\u5FEB\u901F\u5165\u53E3\u3002\n\n### \u53D8\u66F4\n- \u65F6\u95F4\u7EBF\u548C\u5FC3\u60C5\u5F39\u7A97\u56F4\u7ED5\u4E3B\u9898\u53D8\u91CF\u3001\u5BB9\u5668\u67E5\u8BE2\u3001\u89E6\u63A7\u5C3A\u5BF8\u3001\u53EF\u89C1\u5B57\u6BB5\u540D\u3001\u7A33\u5B9A\u7B5B\u9009\u8282\u70B9\u548C\u5B8C\u6574\u7126\u70B9\u8F6E\u5ED3\u8FDB\u884C\u4E86\u91CD\u6784\u3002\n- \u624B\u673A\u5FC3\u60C5\u5F39\u7A97\u652F\u6301\u952E\u76D8\u81EA\u9002\u5E94\u5C3A\u5BF8\u548C\u6A2A\u5C4F\u7D27\u51D1\u5E03\u5C40\uFF0C\u81EA\u5B9A\u4E49\u611F\u53D7\u4E0E\u5907\u6CE8\u4E4B\u95F4\u53EF\u53EF\u9760\u5207\u6362\u7126\u70B9\uFF1B\u5173\u95ED\u65F6\u4E0D\u518D\u5F39\u51FA\u672A\u4FDD\u5B58\u66F4\u6539\u786E\u8BA4\u5C42\u3002\n- \u7B14\u8BB0\u5929\u6C14\u6D6E\u5C42\u4FDD\u7559\u6BDB\u73BB\u7483\u8D28\u611F\uFF0C\u5E76\u5B9A\u4F4D\u5230\u624B\u673A\u89C6\u56FE header \u4E0B\u65B9\uFF0C\u4E0D\u518D\u4E0E\u5DE5\u5177\u680F\u6309\u94AE\u4E89\u62A2\u4F4D\u7F6E\u3002\n- \u65B0\u589E\u7684 Journal sources\u3001\u65F6\u95F4\u7EBF\u3001\u5FC3\u60C5\u548C\u7A7A/\u9519\u8BEF\u72B6\u6001\u5747\u5DF2\u63A5\u5165\u4E2D\u82F1\u6587\u6587\u6848\u3002\n\n### \u4FEE\u590D\n- \u4FEE\u590D\u624B\u673A\u5FC3\u60C5\u5F39\u7A97\u5728\u952E\u76D8\u52A8\u753B\u540E\u584C\u7F29\uFF0C\u4EE5\u53CA\u4ECE\u81EA\u5B9A\u4E49\u611F\u53D7\u5207\u6362\u5230\u5FC3\u60C5\u5907\u6CE8\u65F6\u9996\u6B21\u70B9\u51FB\u5931\u6548\u7684\u95EE\u9898\u3002\n- \u4FEE\u590D\u624B\u673A\u5929\u6C14\u906E\u6321\u5BBF\u4E3B\u63A7\u4EF6\u3001\u624B\u673A\u5DE5\u5177\u680F/\u5361\u7247\u95F4\u8DDD\uFF0C\u4EE5\u53CA\u7EB5\u5411\u89E6\u6478\u6EDA\u52A8\u8BEF\u8C03\u5FC3\u60C5\u503C\u7684\u95EE\u9898\u3002\n- \u4FEE\u590D\u65E5\u8BB0\u7D22\u5F15\u53D8\u66F4\u7ADE\u6001\u3001\u65F6\u95F4\u7EBF\u8349\u7A3F/\u7126\u70B9\u4E22\u5931\u3001\u65E5\u671F\u4E0A\u4E0B\u6587\u4E0D\u660E\u786E\u3001\u5FC3\u60C5\u5143\u6570\u636E\u6062\u590D\u4E0E\u539F\u5B50\u5199\u5165\u3001\u5929\u6C14\u7F13\u5B58\u517C\u5BB9\u6027\uFF0C\u4EE5\u53CA EXIF/HEIC/\u5A92\u4F53\u5904\u7406\u7F3A\u5C11\u4E0A\u9650\u7684\u95EE\u9898\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A47 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001399 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n- \u5DF2\u5728 Obsidian Sandbox \u548C iPhone 13 mini \u4E0A\u8DD1\u8FC7\u624B\u673A\u5BFC\u822A\u3001\u65F6\u95F4\u7EBF\u7B5B\u9009\u3001\u5FC3\u60C5\u7F16\u8F91\u3001\u952E\u76D8\u7126\u70B9\u5207\u6362\u3001\u6A2A\u5C4F\u5E03\u5C40\u548C\u5929\u6C14\u6D6E\u5C42\u5B9A\u4F4D\u7B49\u6D41\u7A0B\u3002\n- \u53D1\u5E03\u4EA7\u7269\u7531\u6253\u6807\u7B7E\u7684\u6E90\u7801\u6784\u5EFA\uFF0C\u4E0D\u5305\u542B Vault \u6570\u636E\u6216\u5FC3\u60C5\u5143\u6570\u636E\u3002\n\n---\n\n## 2.2.0 (2026-08-30)\n\n### Added\n- Added a desktop fluid mood control to the first step of the mood picker, with continuous pointer dragging, animated Canvas shapes, five-level snapping, keyboard navigation, accessible slider semantics, and reduced-motion support.\n- Added focused coverage for fluid value mapping, color interpolation, pointer cancellation and capture failures, keyboard activation, two-step navigation, and saved mood payloads.\n\n### Changed\n- The mood picker now tints the full modal surface as the mood changes, using a semantic spectrum from purple and deep blue through calm cyan to warm amber and coral red.\n- The second step now carries the selected color forward and presents a compact fluid preview alongside the selected mood, labels, custom feelings, and note fields.\n- Calendar mood markers and timeline mood colors now use the same five-color spectrum as the picker.\n\n### Fixed\n- Body-only and task-only journal updates no longer rebuild the calendar, preventing visible day-cell flicker while preserving refreshes for date, media, mood, and weather changes.\n- Guarded pointer capture and release when synthetic or cancelled pointer events no longer have an active native pointer, preventing `NotFoundError` entries in Obsidian\'s error buffer.\n\n### Verification\n- `npm test` passed: 38 test files and 182 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n- Verified in Obsidian 1.13.7 with dark and light themes: pointer dragging, five-level snapping, keyboard activation, full-modal color transitions, second-step color inheritance, repeated open/close, and clean error-level console output.\n- Deployed the release build to the Main_Topic vault; repository and Vault runtime hashes matched, while `data.json` and `Calendar/journal-metadata.json` remained byte-identical to their pre-deployment state.\n\n---\n\n## 2.2.0\uFF082026-08-30\uFF09\n\n### \u65B0\u589E\n- \u5728\u5FC3\u60C5\u9009\u62E9\u5668\u7B2C\u4E00\u6B65\u52A0\u5165\u684C\u9762\u7AEF\u6D41\u4F53\u5FC3\u60C5\u63A7\u4EF6\uFF0C\u652F\u6301\u8FDE\u7EED\u6307\u9488\u62D6\u52A8\u3001Canvas \u52A8\u6001\u5F62\u53D8\u3001\u4E94\u6863\u5438\u9644\u3001\u952E\u76D8\u5BFC\u822A\u3001\u65E0\u969C\u788D\u6ED1\u6746\u8BED\u4E49\u548C\u51CF\u5C11\u52A8\u6001\u6548\u679C\u8BBE\u7F6E\u3002\n- \u589E\u52A0\u9488\u5BF9\u6D41\u4F53\u6570\u503C\u6620\u5C04\u3001\u989C\u8272\u63D2\u503C\u3001\u6307\u9488\u53D6\u6D88\u4E0E\u6355\u83B7\u5931\u8D25\u3001\u952E\u76D8\u786E\u8BA4\u3001\u4E24\u6B65\u6D41\u7A0B\u548C\u5FC3\u60C5\u4FDD\u5B58\u8F7D\u8377\u7684\u805A\u7126\u6D4B\u8BD5\u3002\n\n### \u53D8\u66F4\n- \u5FC3\u60C5\u53D8\u5316\u73B0\u5728\u4F1A\u4E3A\u6574\u4E2A\u5F39\u7A97\u8868\u9762\u540C\u6B65\u67D3\u8272\uFF0C\u8272\u8C31\u4ECE\u7D2B\u8272\u3001\u6DF1\u84DD\u8272\u7ECF\u8FC7\u51B7\u9759\u9752\u84DD\u8272\uFF0C\u9010\u6B65\u5347\u6E29\u81F3\u6696\u7425\u73C0\u8272\u548C\u73CA\u745A\u7EA2\u8272\u3002\n- \u7B2C\u4E8C\u6B65\u4F1A\u7EE7\u7EED\u7EE7\u627F\u5DF2\u9009\u989C\u8272\uFF0C\u5E76\u7528\u7D27\u51D1\u7684\u6D41\u4F53\u9884\u89C8\u5C55\u793A\u5DF2\u9009\u5FC3\u60C5\uFF0C\u540C\u65F6\u4FDD\u7559\u6807\u7B7E\u3001\u81EA\u5B9A\u4E49\u611F\u53D7\u548C\u5907\u6CE8\u5B57\u6BB5\u3002\n- \u65E5\u5386\u5FC3\u60C5\u6807\u8BB0\u548C\u65F6\u95F4\u7EBF\u5FC3\u60C5\u989C\u8272\u73B0\u5728\u4E0E\u9009\u62E9\u5668\u4F7F\u7528\u540C\u4E00\u5957\u4E94\u8272\u8272\u8C31\u3002\n\n### \u4FEE\u590D\n- \u4EC5\u6B63\u6587\u6216\u4EFB\u52A1\u53D1\u751F\u53D8\u5316\u65F6\u4E0D\u518D\u91CD\u5EFA\u65E5\u5386\uFF0C\u907F\u514D\u65E5\u671F\u683C\u53EF\u89C1\u95EA\u70C1\uFF1B\u65E5\u671F\u3001\u5A92\u4F53\u3001\u5FC3\u60C5\u548C\u5929\u6C14\u53D8\u5316\u4ECD\u4F1A\u6B63\u5E38\u5237\u65B0\u3002\n- \u5F53\u5408\u6210\u6216\u5DF2\u53D6\u6D88\u7684\u6307\u9488\u4E8B\u4EF6\u4E0D\u518D\u5177\u6709\u539F\u751F\u6D3B\u8DC3\u6307\u9488\u65F6\uFF0C\u5B89\u5168\u5904\u7406\u6307\u9488\u6355\u83B7\u4E0E\u91CA\u653E\uFF0C\u907F\u514D Obsidian \u9519\u8BEF\u7F13\u51B2\u51FA\u73B0 `NotFoundError`\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A38 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001182 \u9879\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n- \u5DF2\u5728 Obsidian 1.13.7 \u7684\u6DF1\u8272\u4E0E\u6D45\u8272\u4E3B\u9898\u4E2D\u9A8C\u8BC1\uFF1A\u6307\u9488\u62D6\u52A8\u3001\u4E94\u6863\u5438\u9644\u3001\u952E\u76D8\u786E\u8BA4\u3001\u6574\u7A97\u989C\u8272\u8FC7\u6E21\u3001\u7B2C\u4E8C\u6B65\u989C\u8272\u7EE7\u627F\u3001\u53CD\u590D\u5F00\u5173\u548C\u9519\u8BEF\u7EA7\u522B\u63A7\u5236\u53F0\u5747\u6B63\u5E38\u3002\n- \u5DF2\u5C06\u53D1\u5E03\u6784\u5EFA\u90E8\u7F72\u5230 Main_Topic Vault\uFF1B\u4ED3\u5E93\u4E0E Vault \u7684\u8FD0\u884C\u65F6\u6587\u4EF6\u54C8\u5E0C\u4E00\u81F4\uFF0C`data.json` \u548C `Calendar/journal-metadata.json` \u4E0E\u90E8\u7F72\u524D\u9010\u5B57\u8282\u4E00\u81F4\u3002\n\n---\n\n## 2.1.3 (2026-08-15)\n\n### Changed\n- Journal index initialization now runs in the background, so calendar and timeline views do not block workspace restoration in larger vaults.\n- Calendar and timeline views now show an explicit loading state while the journal index is being built.\n\n### Fixed\n- Re-indexed journal entries after Obsidian metadata-cache updates, so newly parsed image embeds appear without requiring a plugin or vault reload.\n\n### Verification\n- `npm test` passed: 36 test files and 170 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n- Verified in the Main_Topic vault: Dayline reloaded cleanly, the journal index reached 305 entries, and no runtime errors were captured.\n\n---\n\n## 2.1.3\uFF082026-08-15\uFF09\n\n### \u53D8\u66F4\n- \u65E5\u8BB0\u7D22\u5F15\u521D\u59CB\u5316\u6539\u4E3A\u540E\u53F0\u8FD0\u884C\uFF0C\u65E5\u5386\u548C\u65F6\u95F4\u7EBF\u4E0D\u518D\u963B\u585E\u8F83\u5927 Vault \u7684\u5DE5\u4F5C\u533A\u6062\u590D\u3002\n- \u65E5\u5386\u548C\u65F6\u95F4\u7EBF\u5728\u65E5\u8BB0\u7D22\u5F15\u6784\u5EFA\u671F\u95F4\u663E\u793A\u660E\u786E\u7684\u52A0\u8F7D\u72B6\u6001\u3002\n\n### \u4FEE\u590D\n- \u5728 Obsidian \u5143\u6570\u636E\u7F13\u5B58\u66F4\u65B0\u540E\u91CD\u65B0\u7D22\u5F15\u65E5\u8BB0\uFF0C\u4F7F\u65B0\u89E3\u6790\u51FA\u7684\u56FE\u7247\u5D4C\u5165\u65E0\u9700\u63D2\u4EF6\u6216 Vault \u91CD\u8F7D\u5373\u53EF\u663E\u793A\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A36 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001170 \u4E2A\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n- \u5DF2\u5728 Main_Topic Vault \u4E2D\u9A8C\u8BC1\uFF1ADayline \u91CD\u8F7D\u6B63\u5E38\uFF0C\u65E5\u8BB0\u7D22\u5F15\u8FBE\u5230 305 \u6761\uFF0C\u672A\u6355\u83B7\u8FD0\u884C\u65F6\u9519\u8BEF\u3002\n\n---\n\n## 2.1.2 (2026-08-11)\n\n### Fixed\n- Fixed the seven-day mood trend to render one slot per calendar day, preserving empty days instead of compressing the latest seven mood records.\n\n### Verification\n- `npm test` passed: 35 test files and 168 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n\n---\n\n## 2.1.2\uFF082026-08-11\uFF09\n\n### \u4FEE\u590D\n- \u4FEE\u590D\u8FD1\u4E03\u5929\u5FC3\u60C5\u8D8B\u52BF\u6309\u6700\u8FD1\u4E03\u6761\u8BB0\u5F55\u538B\u7F29\u663E\u793A\u7684\u95EE\u9898\uFF1B\u73B0\u5728\u6BCF\u5929\u5BF9\u5E94\u4E00\u4E2A\u56FA\u5B9A\u4F4D\u7F6E\uFF0C\u7F3A\u5C11\u8BB0\u5F55\u7684\u65E5\u671F\u4F1A\u4FDD\u7559\u4E3A\u7A7A\u69FD\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A35 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001168 \u4E2A\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n\n---\n\n## 2.1.1 (2026-08-11)\n\n### Added\n- Added the `showTimelineMoodTrend` setting under Calendar and journal; it controls the recent seven-day mood trajectory in the journal timeline and stays enabled for existing configurations by default.\n\n### Changed\n- Restored the timeline summary area with streak statistics and compact mood trend cells.\n- Calendar and journal image metadata now keep the complete image EXIF field set in the shared media tooltip.\n\n### Fixed\n- Fixed the journal timeline losing its seven-day mood trajectory after the timeline layout simplification.\n\n### Verification\n- `npm test` passed: 35 test files and 167 tests.\n- `npm run typecheck`, `npm run build`, and `git diff --check` passed.\n\n---\n\n## 2.1.1\uFF082026-08-11\uFF09\n\n### \u65B0\u589E\n- \u5728\u201C\u65E5\u5386\u548C\u65E5\u8BB0\u201D\u8BBE\u7F6E\u4E2D\u589E\u52A0 `showTimelineMoodTrend`\uFF0C\u53EF\u63A7\u5236\u65E5\u8BB0\u65F6\u95F4\u7EBF\u4E2D\u7684\u8FD1\u4E03\u5929\u5FC3\u60C5\u8F68\u8FF9\uFF1B\u65E7\u914D\u7F6E\u9ED8\u8BA4\u4FDD\u6301\u5F00\u542F\u3002\n\n### \u53D8\u66F4\n- \u6062\u590D\u65F6\u95F4\u7EBF\u9876\u90E8\u7684\u8FDE\u7EED\u8BB0\u5F55\u7EDF\u8BA1\u548C\u7D27\u51D1\u5FC3\u60C5\u8D8B\u52BF\u8272\u5757\u3002\n- \u65E5\u5386\u548C\u65E5\u8BB0\u4E2D\u7684\u56FE\u7247\u5143\u6570\u636E\u73B0\u5728\u5728\u5171\u4EAB\u5A92\u4F53\u6D6E\u7A97\u4E2D\u4FDD\u7559\u5B8C\u6574\u7684\u56FE\u7247 EXIF \u5B57\u6BB5\u3002\n\n### \u4FEE\u590D\n- \u4FEE\u590D\u65F6\u95F4\u7EBF\u5E03\u5C40\u7B80\u5316\u540E\u4E03\u5929\u5FC3\u60C5\u8F68\u8FF9\u6D88\u5931\u7684\u95EE\u9898\u3002\n\n### \u9A8C\u8BC1\n- `npm test` \u901A\u8FC7\uFF1A35 \u4E2A\u6D4B\u8BD5\u6587\u4EF6\u3001167 \u4E2A\u6D4B\u8BD5\u3002\n- `npm run typecheck`\u3001`npm run build` \u548C `git diff --check` \u901A\u8FC7\u3002\n\n---\n\n## 2.1.0 (2026-08-07)\n\n### Added\n- Desktop-only release scope is explicit in the manifest; mobile support and Quick Capture are not part of this release.\n- Reorganized settings into seven focused sections: General; Calendar and journal; Mood; Weather; Media metadata and privacy; On This Day; and Data and maintenance.\n- Calendar dates distinguish journal records from weather-only dates, show a configurable `+n` badge for extra entries, display cover/media, and open the primary journal on click.\n- Added video and audio media metadata with capability-aware cover fallbacks alongside image metadata.\n- Added timeline full-text search and date, source, mood, favorite, location, tag, and media filters.\n- Added mood notes, custom labels, recovery, exports, integrity checks, and local trend reports.\n\n### Changed\n- Weather defaults to feels-like temperature and humidity. Wind, precipitation, sunrise, sunset, and location are optional settings and default off.\n- Weather refresh reliability now retries eligible Open-Meteo failures and keeps compatible stale/offline cache data visible without persisting transient status flags.\n- Added the Mediabunny third-party notice for the bundled video/audio metadata runtime.\n\n### Fixed\n- Fixed a journal-index startup race that could leave the calendar with a stale empty result after vault restore or early file mutations.\n- Removed the dormant calendar filter implementation so calendar behavior matches 2.0.2; filtering remains a timeline feature.\n\n### Verification\n- `npm test`, `npm run typecheck`, and `npm run build` passed.\n- `git diff --check` and the targeted interface detector passed.\n- Desktop Obsidian QA covered settings layout, Dayline logo, calendar covers, `+n` badges, timeline mood entry, and absence of calendar filter UI; plugin reload and error console checks were clean.\n\n---\n\n## 2.1.0\uFF082026-08-07\uFF09\n\n### \u65B0\u589E\n- \u5728 manifest \u4E2D\u660E\u786E\u684C\u9762\u7AEF\u4E13\u5C5E\u8303\u56F4\uFF1B\u672C\u7248\u672C\u4E0D\u652F\u6301\u79FB\u52A8\u7AEF\uFF0C\u4E5F\u4E0D\u5305\u542B Quick Capture\u3002\n- \u5C06\u8BBE\u7F6E\u91CD\u7EC4\u4E3A\u4E03\u4E2A\u6E05\u6670\u533A\u5757\uFF1A\u901A\u7528\u3001\u65E5\u5386\u4E0E\u65E5\u8BB0\u3001\u5FC3\u60C5\u3001\u5929\u6C14\u3001\u5A92\u4F53\u5143\u6570\u636E\u4E0E\u9690\u79C1\u3001\u53BB\u5E74\u4ECA\u65E5\u3001\u6570\u636E\u4E0E\u7EF4\u62A4\u3002\n- \u65E5\u5386\u65E5\u671F\u533A\u5206\u65E5\u8BB0\u8BB0\u5F55\u548C\u4EC5\u6709\u5929\u6C14\u7684\u65E5\u671F\uFF1B\u591A\u7BC7\u8BB0\u5F55\u663E\u793A\u53EF\u914D\u7F6E\u7684 `+n` \u5FBD\u6807\uFF0C\u652F\u6301\u5C01\u9762/\u5A92\u4F53\u663E\u793A\uFF0C\u70B9\u51FB\u6253\u5F00\u4E3B\u65E5\u8BB0\u3002\n- \u5728\u56FE\u7247\u5143\u6570\u636E\u4E4B\u5916\uFF0C\u589E\u52A0\u5177\u5907\u80FD\u529B\u964D\u7EA7\u7684\u89C6\u9891\u548C\u97F3\u9891\u5143\u6570\u636E\u4E0E\u5C01\u9762\u56DE\u9000\u3002\n- \u65F6\u95F4\u7EBF\u65B0\u589E\u5168\u6587\u641C\u7D22\uFF0C\u4EE5\u53CA\u65E5\u671F\u3001\u6765\u6E90\u3001\u5FC3\u60C5\u3001\u6536\u85CF\u3001\u4F4D\u7F6E\u3001\u6807\u7B7E\u548C\u5A92\u4F53\u7B5B\u9009\u3002\n- \u589E\u52A0\u5FC3\u60C5\u5907\u6CE8\u3001\u81EA\u5B9A\u4E49\u6807\u7B7E\u3001\u6062\u590D\u3001\u5BFC\u51FA\u3001\u5B8C\u6574\u6027\u68C0\u67E5\u548C\u672C\u5730\u8D8B\u52BF\u62A5\u544A\u3002\n\n### \u53D8\u66F4\n- \u5929\u6C14\u9ED8\u8BA4\u663E\u793A\u4F53\u611F\u6E29\u5EA6\u548C\u6E7F\u5EA6\uFF1B\u98CE\u901F\u3001\u964D\u6C34\u3001\u65E5\u51FA\u3001\u65E5\u843D\u548C\u4F4D\u7F6E\u4E3A\u53EF\u9009\u8BBE\u7F6E\uFF0C\u9ED8\u8BA4\u5173\u95ED\u3002\n- \u5929\u6C14\u5237\u65B0\u53EF\u9760\u6027\u589E\u5F3A\uFF1A\u5BF9\u53EF\u91CD\u8BD5\u7684 Open-Meteo \u6545\u969C\u91CD\u8BD5\uFF0C\u5E76\u5728\u5237\u65B0\u5931\u8D25\u65F6\u7EE7\u7EED\u663E\u793A\u517C\u5BB9\u7684\u8FC7\u671F/\u79BB\u7EBF\u7F13\u5B58\uFF0C\u4E0D\u5199\u5165\u4E34\u65F6\u72B6\u6001\u6807\u8BB0\u3002\n- \u4E3A\u5185\u7F6E\u89C6\u9891/\u97F3\u9891\u5143\u6570\u636E\u8FD0\u884C\u65F6\u52A0\u5165 Mediabunny \u7B2C\u4E09\u65B9\u8BB8\u53EF\u58F0\u660E\u3002\n\n### \u4FEE\u590D\n- \u4FEE\u590D\u65E5\u8BB0\u7D22\u5F15\u542F\u52A8\u7ADE\u4E89\uFF1AVault \u6062\u590D\u6216\u65E9\u671F\u6587\u4EF6\u53D8\u66F4\u540E\uFF0C\u4E0D\u518D\u8BA9\u8FC7\u671F\u7684\u7A7A\u7ED3\u679C\u8986\u76D6\u65E5\u5386\u3002\n- \u79FB\u9664\u4F11\u7720\u7684\u65E5\u5386\u7B5B\u9009\u5B9E\u73B0\uFF0C\u4F7F\u65E5\u5386\u884C\u4E3A\u6062\u590D\u5230 2.0.2\uFF1B\u7B5B\u9009\u4ECD\u4FDD\u7559\u5728\u65F6\u95F4\u7EBF\u4E2D\u3002\n\n### \u9A8C\u8BC1\n- `npm test`\u3001`npm run typecheck` \u548C `npm run build` \u5747\u901A\u8FC7\u3002\n- `git diff --check` \u548C\u5B9A\u5411\u754C\u9762\u68C0\u6D4B\u901A\u8FC7\u3002\n- \u5DF2\u5B8C\u6210\u684C\u9762\u7AEF Obsidian \u8BBE\u7F6E\u5E03\u5C40\u3001Dayline \u6807\u8BC6\u3001\u65E5\u5386\u5C01\u9762\u3001`+n` \u5FBD\u6807\u3001\u65F6\u95F4\u7EBF\u5FC3\u60C5\u6761\u76EE\u53CA\u65E0\u65E5\u5386\u7B5B\u9009 UI \u9A8C\u8BC1\uFF1B\u63D2\u4EF6\u91CD\u8F7D\u548C\u9519\u8BEF\u63A7\u5236\u53F0\u68C0\u67E5\u5747\u65E0\u5F02\u5E38\u3002\n\n---\n\n## 2.0.2 (2026-08-05)\n\n### Fixed\n- Guarded journal index refreshes and file mutations against stale asynchronous reads, preserving the newest note state.\n- Kept calendar and timeline view visibility consistent across workspace restore, close, and plugin unload.\n- Added timezone-aware date and reminder handling plus user-facing failure notices for calendar, timeline, and settings operations.\n- Isolated EXIF, HEIC, and reverse-geocoding services behind dedicated modules and caches without changing their existing behavior.\n- Preserved the HEIC embed fallback when Obsidian has already rendered a native image.\n\n### Changed\n- Added a Dayline ribbon menu for independently opening and closing the calendar and timeline views.\n- Added shared localization and date helpers, with regression coverage for async refresh, view state, and media handling.\n- Added Dayline wordmark assets to the documentation.\n\n### Verification\n- 55 automated tests passed.\n- TypeScript check and production build passed.\n- Tested in a real Obsidian vault with `obsidian plugin:reload id=dayline`; no plugin errors or error-level console messages were captured, the calendar DOM rendered, and the media service instances initialized.\n\n---\n\n## 2.0.2\uFF082026-08-05\uFF09\n\n### \u4FEE\u590D\n- \u4E3A\u65E5\u8BB0\u7D22\u5F15\u5237\u65B0\u548C\u6587\u4EF6\u53D8\u66F4\u52A0\u4E0A\u5F02\u6B65\u65E7\u8BFB\u4FDD\u62A4\uFF0C\u786E\u4FDD\u6700\u65B0\u7B14\u8BB0\u72B6\u6001\u4E0D\u4F1A\u88AB\u65E7\u7ED3\u679C\u8986\u76D6\u3002\n- \u786E\u4FDD\u65E5\u5386\u548C\u65F6\u95F4\u7EBF\u89C6\u56FE\u7684\u53EF\u89C1\u6027\u72B6\u6001\u5728\u5DE5\u4F5C\u533A\u6062\u590D\u3001\u5173\u95ED\u548C\u63D2\u4EF6\u5378\u8F7D\u65F6\u4FDD\u6301\u4E00\u81F4\u3002\n- \u589E\u52A0\u65F6\u533A\u611F\u77E5\u7684\u65E5\u671F\u4E0E\u63D0\u9192\u5904\u7406\uFF0C\u5E76\u4E3A\u65E5\u5386\u3001\u65F6\u95F4\u7EBF\u548C\u8BBE\u7F6E\u64CD\u4F5C\u589E\u52A0\u9762\u5411\u7528\u6237\u7684\u5931\u8D25\u63D0\u793A\u3002\n- \u5C06 EXIF\u3001HEIC \u548C\u53CD\u5411\u5730\u7406\u7F16\u7801\u670D\u52A1\u9694\u79BB\u5230\u72EC\u7ACB\u6A21\u5757\u4E0E\u7F13\u5B58\u4E2D\uFF0C\u540C\u65F6\u4FDD\u6301\u539F\u6709\u884C\u4E3A\u4E0D\u53D8\u3002\n- \u5F53 Obsidian \u5DF2\u7ECF\u6E32\u67D3\u539F\u751F\u56FE\u7247\u65F6\uFF0C\u4FDD\u7559 HEIC \u5D4C\u5165\u7684\u56DE\u9000\u5904\u7406\u3002\n\n### \u53D8\u66F4\n- \u65B0\u589E Dayline \u529F\u80FD\u533A\u83DC\u5355\uFF0C\u53EF\u72EC\u7ACB\u6253\u5F00\u6216\u5173\u95ED\u65E5\u5386\u548C\u65F6\u95F4\u7EBF\u89C6\u56FE\u3002\n- \u65B0\u589E\u5171\u4EAB\u7684\u672C\u5730\u5316\u548C\u65E5\u671F\u8F85\u52A9\u51FD\u6570\uFF0C\u5E76\u4E3A\u5F02\u6B65\u5237\u65B0\u3001\u89C6\u56FE\u72B6\u6001\u548C\u5A92\u4F53\u5904\u7406\u589E\u52A0\u56DE\u5F52\u8986\u76D6\u3002\n- \u5728\u6587\u6863\u4E2D\u52A0\u5165 Dayline \u6807\u8BC6\u8D44\u6E90\u3002\n\n### \u9A8C\u8BC1\n- 55 \u9879\u81EA\u52A8\u5316\u6D4B\u8BD5\u901A\u8FC7\u3002\n- TypeScript \u68C0\u67E5\u548C\u751F\u4EA7\u6784\u5EFA\u901A\u8FC7\u3002\n- \u5DF2\u5728\u771F\u5B9E Obsidian Vault \u4E2D\u6267\u884C `obsidian plugin:reload id=dayline`\uFF1B\u672A\u6355\u83B7\u63D2\u4EF6\u9519\u8BEF\u6216\u9519\u8BEF\u7EA7\u522B console \u6D88\u606F\uFF0C\u65E5\u5386 DOM \u6B63\u5E38\u6E32\u67D3\uFF0C\u5A92\u4F53\u670D\u52A1\u5B9E\u4F8B\u6B63\u5E38\u521D\u59CB\u5316\u3002\n\n---\n\n## 2.0.1 (2026-08-02)\n\n### Fixed\n- Fixed weather and note overlays interfering with each other across multiple calendar views.\n- Restored host container positioning when overlays are removed or the plugin unloads.\n- Serialized mood metadata updates for note rename/delete events and waited for pending writes on unload.\n- Filtered incompatible mood labels when changing mood intensity.\n- Hardened metadata export, backup recovery, malformed restore rejection, and integrity diagnostics.\n\n### Changed\n- Added independent calendar display switches for mood markers, the weather card, and date-cell weather icons; all default to visible and do not affect stored data or the timeline.\n\n### Verification\n- 36 automated tests passed.\n- TypeScript check and production build passed.\n- Tested in an Obsidian 1.13.4 sandbox with export, restore, corruption recovery, and integrity checks.\n\n---\n\n## 2.0.1\uFF082026-08-02\uFF09\n\n### \u4FEE\u590D\n- \u4FEE\u590D\u591A\u4E2A\u65E5\u5386\u89C6\u56FE\u4E4B\u95F4\u5929\u6C14\u6D6E\u5C42\u548C\u65E5\u8BB0\u6D6E\u5C42\u4E92\u76F8\u5E72\u6270\u7684\u95EE\u9898\u3002\n- \u79FB\u9664\u6D6E\u5C42\u6216\u63D2\u4EF6\u5378\u8F7D\u65F6\uFF0C\u6062\u590D\u5BBF\u4E3B\u5BB9\u5668\u7684\u5B9A\u4F4D\u72B6\u6001\u3002\n- \u4E32\u884C\u5904\u7406\u65E5\u8BB0\u91CD\u547D\u540D/\u5220\u9664\u65F6\u7684\u5FC3\u60C5\u5143\u6570\u636E\u66F4\u65B0\uFF0C\u5E76\u5728\u63D2\u4EF6\u5378\u8F7D\u524D\u7B49\u5F85\u5F85\u5904\u7406\u5199\u5165\u5B8C\u6210\u3002\n- \u5207\u6362\u5FC3\u60C5\u5F3A\u5EA6\u65F6\uFF0C\u81EA\u52A8\u8FC7\u6EE4\u4E0D\u517C\u5BB9\u7684\u5FC3\u60C5\u6807\u7B7E\u3002\n- \u52A0\u56FA\u5FC3\u60C5\u5143\u6570\u636E\u5BFC\u51FA\u3001\u5907\u4EFD\u6062\u590D\u3001\u635F\u574F\u6570\u636E\u62D2\u7EDD\u6062\u590D\u548C\u5B8C\u6574\u6027\u8BCA\u65AD\u6D41\u7A0B\u3002\n\n### \u53D8\u66F4\n- \u65B0\u589E\u72EC\u7ACB\u7684\u65E5\u5386\u663E\u793A\u5F00\u5173\uFF0C\u53EF\u5206\u522B\u63A7\u5236\u5FC3\u60C5\u6807\u8BB0\u3001\u5929\u6C14\u5361\u7247\u548C\u65E5\u671F\u683C\u5929\u6C14\u56FE\u6807\uFF1B\u9ED8\u8BA4\u5168\u90E8\u663E\u793A\uFF0C\u4E14\u4E0D\u4F1A\u5F71\u54CD\u5DF2\u4FDD\u5B58\u7684\u6570\u636E\u6216\u65F6\u95F4\u7EBF\u3002\n\n### \u9A8C\u8BC1\n- 36 \u9879\u81EA\u52A8\u5316\u6D4B\u8BD5\u901A\u8FC7\u3002\n- TypeScript \u68C0\u67E5\u548C\u751F\u4EA7\u6784\u5EFA\u901A\u8FC7\u3002\n- \u5DF2\u5728 Obsidian 1.13.4 \u6C99\u76D2\u4E2D\u6D4B\u8BD5\u5BFC\u51FA\u3001\u6062\u590D\u3001\u635F\u574F\u6570\u636E\u6062\u590D\u548C\u5B8C\u6574\u6027\u68C0\u67E5\u3002\n\n---\n\n## 2.0.0 (2026-07-19)\n\n### Branding\n- Renamed the plugin from Calendar Sidebar to **Dayline**, reflecting its calendar, timeline, mood, memory, weather, and photo workflows.\n- Changed the Obsidian plugin ID and install directory to `dayline`.\n- Added one-time migration of the old `calendar-sidebar/data.json` into the new plugin directory without overwriting existing new data.\n\n### Added\n- Added a TypeScript journal index with multiple source directories and Day One/Apple Journal metadata aliases.\n- Added a journal timeline view with search, date, source, mood, and favorite filters.\n- Added a vault JSON mood store with atomic writes, backups, rename synchronization, orphan recovery, import/export, and integrity commands.\n- Added a two-step five-level mood picker, optional labels, calendar markers, streak statistics, monthly completion, and a local reminder.\n- Added explicit frontmatter mood import and opt-in frontmatter mirroring.\n\n### Fixed\n- Fixed timeline cards overflowing narrow leaves by constraining grid tracks, text content, and thumbnail columns.\n- Fixed daily-note excerpts that retained calendar navigation and icon-prefixed `Freewrite` headings.\n- Fixed timeline thumbnails to resolve relative links, defer loading, and fall back to text-only cards when media is unavailable.\n- Added a visible-range fallback for deferred thumbnails in Obsidian leaves whose observer callbacks are delayed during initial layout.\n- Prevented EXIF metadata from being interpreted as HTML in the shared tooltip.\n- Fixed stale On This Day results after daily-note edits.\n- Fixed date-prefixed thumbnails inside asset subfolders.\n- Fixed weather overlay icons not loading on first render.\n- Fixed stale weather cache reuse after location, unit, or timezone changes.\n- Fixed local-date/weather timezone mismatches and stale async UI updates.\n\n### Changed\n- Simplified the timeline to daily notes by default. `Calendar/Entries` is no longer a default source, and external imports appear as ordinary journal notes without a source filter.\n- Replaced timeline mood icons with an accessible five-level color scale and compact seven-day trend cells.\n- Added serialized plugin-data writes and unload flushing for weather cache updates.\n- Added an opt-in setting for EXIF GPS reverse geocoding.\n- Added TypeScript core modules, Vitest tests, and an esbuild build facade.\n- The release artifact is now built from `src/` into the root `main.js`; the entry no longer imports the previous JavaScript runtime.\n\n## 1.2.0 (2026-07-18)\n\n### Added\n- **On This Day (\u53BB\u5E74\u4ECA\u65E5)**: Browse past years\' diary entries on the same calendar date. Photo-wall grid with 2-column layout, click any card to open that day\'s note.\n- **Date navigation**: Left/right arrows for \xB11 day, plus a native date picker in the modal header for jumping to any date.\n- **Excerpt system**: Four modes \u2014 auto-extract from note body, read from frontmatter field, custom template with variables (`{body}`, `{year}`, `{date}`, plus any frontmatter key), or disable entirely.\n- **Reverse geocoding**: GPS coordinates in EXIF tooltips now resolve to place names (e.g. "\u5E7F\u5DDE\u5E02 \xB7 \u5929\u6CB3\u533A") via free Nominatim API.\n- **Calendar cell markers**: Small accent dots on dates with past-year entries (toggleable, off by default).\n- **Sidebar button**: Quick-access "On This Day" button below the weather card (toggleable).\n- **Command palette**: `Open On This Day / \u6253\u5F00\u53BB\u5E74\u4ECA\u65E5` command.\n- **Bulk weather backfill**: One-click button in settings to fetch historical weather for all dates without cached data.\n- **OnThisDayProvider**: Efficient data layer with single-scan date index, per-MM-DD caching, automatic invalidation.\n\n### Changed\n- **Settings page overhaul**: Reorganized into 4 clear sections (\u{1F4D3} Diary / \u{1F324}\uFE0F Weather / \u{1F4C5} On This Day / \u2699\uFE0F Other) with conditional field visibility.\n- **Weather storage**: Moved from diary YAML (`_calendar_weather`) to plugin `data.json` \u2014 zero frontmatter pollution.\n- **OTD modal**: Redesigned from carousel pagination to 2-column photo wall \u2014 all years visible at once.\n- **Sidebar button**: Updated to `pointerdown` event for single-click responsiveness.\n\n### Fixed\n- **Multi-tab navigation**: Calendar clicks now open the diary in the active tab instead of always the first tab.\n- **Empty cache race condition**: Newly created diary files no longer blocked by stale empty cache.\n- **Text-only cards**: When excerpt mode is "none" and no image exists, card now shows only year badge instead of misleading empty text.\n\n---\n\n### \u65B0\u589E\n- **\u53BB\u5E74\u4ECA\u65E5\uFF08On This Day\uFF09**\uFF1A\u7FFB\u9605\u5F80\u5E74\u540C\u4E00\u5929\u7684\u7167\u7247\u548C\u65E5\u8BB0\u6458\u8981\u30022 \u5217\u7167\u7247\u5899\u5E03\u5C40\uFF0C\u70B9\u51FB\u5361\u7247\u5373\u53EF\u6253\u5F00\u5BF9\u5E94\u65E5\u8BB0\u3002\n- **\u65E5\u671F\u5BFC\u822A**\uFF1A\u2190 \u2192 \u7BAD\u5934\u6309\u5929\u7FFB\u9875\uFF0C\u70B9\u51FB\u65E5\u671F\u5F39\u51FA\u7CFB\u7EDF\u65E5\u5386\u9009\u62E9\u5668\uFF0C\u53EF\u8DF3\u5230\u4EFB\u610F\u65E5\u671F\u3002\n- **\u6458\u8981\u7CFB\u7EDF**\uFF1A\u56DB\u79CD\u6A21\u5F0F\u2014\u2014\u81EA\u52A8\u63D0\u53D6\u6B63\u6587\u3001\u8BFB\u53D6 frontmatter \u5B57\u6BB5\u3001\u81EA\u5B9A\u4E49\u6A21\u677F\uFF08\u652F\u6301 `{body}` `{year}` `{date}` \u53CA\u4EFB\u610F frontmatter \u952E\uFF09\u3001\u4E0D\u663E\u793A\u3002\n- **\u9006\u5730\u7406\u7F16\u7801**\uFF1AEXIF \u6D6E\u7A97\u4E2D\u7684 GPS \u5750\u6807\u81EA\u52A8\u89E3\u6790\u4E3A\u5730\u540D\uFF08\u5982"\u5E7F\u5DDE\u5E02 \xB7 \u5929\u6CB3\u533A"\uFF09\uFF0C\u4F7F\u7528\u514D\u8D39 Nominatim API\u3002\n- **\u65E5\u5386\u683C\u5B50\u6807\u8BB0**\uFF1A\u6709\u5F80\u5E74\u8BB0\u5F55\u7684\u65E5\u671F\u53F3\u4E0B\u89D2\u663E\u793A\u5C0F\u5706\u70B9\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF0C\u53EF\u5728\u8BBE\u7F6E\u4E2D\u5F00\u542F\uFF09\u3002\n- **\u4FA7\u8FB9\u680F\u6309\u94AE**\uFF1A\u5929\u6C14\u5361\u7247\u4E0B\u65B9\u7684\u4E00\u952E\u300C\u53BB\u5E74\u4ECA\u65E5\u300D\u6309\u94AE\uFF08\u53EF\u5F00\u5173\uFF09\u3002\n- **\u547D\u4EE4\u9762\u677F**\uFF1A`Open On This Day / \u6253\u5F00\u53BB\u5E74\u4ECA\u65E5` \u547D\u4EE4\u3002\n- **\u6279\u91CF\u56DE\u586B\u5929\u6C14**\uFF1A\u8BBE\u7F6E\u4E2D\u4E00\u952E\u62C9\u53D6\u6240\u6709\u7F3A\u5931\u5386\u53F2\u65E5\u671F\u7684\u5929\u6C14\u6570\u636E\u3002\n\n### \u53D8\u66F4\n- **\u8BBE\u7F6E\u9875\u91CD\u6784**\uFF1A\u5206\u4E3A 4 \u4E2A\u6E05\u6670\u533A\u5757\uFF08\u{1F4D3} \u65E5\u8BB0 / \u{1F324}\uFE0F \u5929\u6C14 / \u{1F4C5} \u53BB\u5E74\u4ECA\u65E5 / \u2699\uFE0F \u5176\u4ED6\uFF09\uFF0C\u6761\u4EF6\u5B57\u6BB5\u6309\u6A21\u5F0F\u663E\u9690\u3002\n- **\u5929\u6C14\u6570\u636E\u5B58\u50A8**\uFF1A\u4ECE\u65E5\u8BB0 YAML\uFF08`_calendar_weather`\uFF09\u8FC1\u79FB\u5230\u63D2\u4EF6 `data.json`\uFF0C\u4E0D\u518D\u6C61\u67D3 frontmatter\u3002\n- **\u53BB\u5E74\u4ECA\u65E5\u5F39\u7A97**\uFF1A\u4ECE\u7FFB\u9875\u8F6E\u64AD\u6539\u4E3A 2 \u5217\u7167\u7247\u5899\u2014\u2014\u6240\u6709\u5E74\u4EFD\u4E00\u89C8\u65E0\u4F59\u3002\n- **\u4FA7\u8FB9\u680F\u6309\u94AE**\uFF1A\u6539\u7528 `pointerdown` \u4E8B\u4EF6\uFF0C\u5355\u51FB\u5373\u53EF\u54CD\u5E94\u3002\n\n### \u4FEE\u590D\n- **\u591A\u6807\u7B7E\u9875\u5BFC\u822A**\uFF1A\u65E5\u5386\u70B9\u51FB\u73B0\u5728\u4F1A\u5728\u5F53\u524D\u6D3B\u8DC3\u6807\u7B7E\u9875\u6253\u5F00\u65E5\u8BB0\uFF0C\u800C\u4E0D\u662F\u603B\u662F\u7B2C\u4E00\u4E2A\u6807\u7B7E\u9875\u3002\n- **\u7A7A\u7F13\u5B58\u7ADE\u4E89\u6761\u4EF6**\uFF1A\u65B0\u5EFA\u65E5\u8BB0\u6587\u4EF6\u4E0D\u518D\u88AB\u8FC7\u671F\u7A7A\u7F13\u5B58\u963B\u6321\u3002\n- **\u7EAF\u6587\u5B57\u5361\u7247**\uFF1A\u65E0\u6458\u8981\u4E14\u65E0\u56FE\u7247\u65F6\uFF0C\u53EA\u663E\u793A\u5E74\u4EFD\u6807\u7B7E\uFF0C\u4E0D\u518D\u663E\u793A\u8BEF\u5BFC\u6027\u7684\u7A7A\u6587\u672C\u3002\n\n## 1.1.0 (2026-07-18)\n\n### Added\n- **EXIF Metadata Display**: Hover over images in daily notes or calendar cells to see camera info (make, model, lens, aperture, shutter, ISO, focal length, GPS, software).\n- **Multi-format EXIF Support**: Parses EXIF from JPEG, PNG, WebP, and HEIC images. Zero external dependencies \u2014 custom lightweight parser.\n- **HEIC Image Display**: Auto-converts HEIC photos to displayable JPEG thumbnails using libheif-js (WASM). Calendar sidebar backgrounds and note embeds both supported.\n- **Locale System**: Full Chinese/English localization for EXIF labels and settings via the existing language selector.\n- **Settings Toggle**: "Show image EXIF metadata" option in plugin settings.\n\n### Changed\n- Tooltip style: frosted glass design matching the weather overlay.\n- Image resolution in notes: uses Obsidian\'s wikilink resolver (`getFirstLinkpathDest`) for reliable file lookup regardless of vault structure.\n- EXIF cache shared across calendar sidebar and note-image features for consistency.\n\n### Fixed\n- MutationObserver replaces fixed-delay scanning for note images \u2014 tooltip now appears instantly when navigating to a note.\n\n---\n\n### \u65B0\u589E\n- **EXIF \u5143\u6570\u636E\u5C55\u793A**\uFF1A\u5C06\u9F20\u6807\u60AC\u505C\u5728\u65E5\u8BB0\u6216\u65E5\u5386\u4E2D\u7684\u56FE\u7247\u4E0A\uFF0C\u5373\u53EF\u67E5\u770B\u76F8\u673A\u4FE1\u606F\uFF08\u5382\u5546\u3001\u578B\u53F7\u3001\u955C\u5934\u3001\u5149\u5708\u3001\u5FEB\u95E8\u3001ISO\u3001\u7126\u8DDD\u3001GPS\u3001\u8F6F\u4EF6\uFF09\u3002\n- **\u591A\u683C\u5F0F EXIF \u89E3\u6790**\uFF1A\u652F\u6301\u89E3\u6790 JPEG\u3001PNG\u3001WebP \u4E0E HEIC \u56FE\u7247\u7684 EXIF \u4FE1\u606F\u3002\u96F6\u5916\u90E8\u4F9D\u8D56\uFF0C\u7EAF\u81EA\u7814\u8F7B\u91CF\u89E3\u6790\u5668\u3002\n- **HEIC \u56FE\u7247\u663E\u793A**\uFF1A\u4F7F\u7528 libheif-js\uFF08WASM\uFF09\u81EA\u52A8\u5C06 HEIC \u7167\u7247\u8F6C\u6362\u4E3A\u53EF\u663E\u793A\u7684 JPEG \u7F29\u7565\u56FE\u3002\u65E5\u5386\u4FA7\u8FB9\u680F\u80CC\u666F\u4E0E\u7B14\u8BB0\u5185\u7684\u56FE\u7247\u5D4C\u5165\u5747\u652F\u6301\u3002\n- **\u591A\u8BED\u8A00\u7CFB\u7EDF**\uFF1A\u901A\u8FC7\u65E2\u6709\u7684\u8BED\u8A00\u9009\u62E9\u5668\uFF0C\u4E3A EXIF \u6807\u7B7E\u4E0E\u8BBE\u7F6E\u63D0\u4F9B\u5B8C\u6574\u7684\u4E2D\u82F1\u6587\u672C\u5730\u5316\u3002\n- **\u8BBE\u7F6E\u5F00\u5173**\uFF1A\u5728\u63D2\u4EF6\u8BBE\u7F6E\u4E2D\u65B0\u589E\u300C\u663E\u793A\u56FE\u7247 EXIF \u5143\u6570\u636E\u300D\u9009\u9879\u3002\n\n### \u53D8\u66F4\n- \u6D6E\u7A97\u6837\u5F0F\uFF1A\u6539\u4E3A\u4E0E\u5929\u6C14\u5361\u7247\u4E00\u81F4\u7684\u6BDB\u73BB\u7483\u98CE\u683C\u3002\n- \u7B14\u8BB0\u5185\u56FE\u7247\u89E3\u6790\uFF1A\u6539\u7528 Obsidian \u7684 wikilink \u89E3\u6790\u5668\uFF08`getFirstLinkpathDest`\uFF09\uFF0C\u65E0\u8BBA\u4ED3\u5E93\u76EE\u5F55\u7ED3\u6784\u5982\u4F55\u90FD\u80FD\u53EF\u9760\u5B9A\u4F4D\u6587\u4EF6\u3002\n- EXIF \u7F13\u5B58\uFF1A\u65E5\u5386\u4FA7\u8FB9\u680F\u4E0E\u7B14\u8BB0\u56FE\u7247\u529F\u80FD\u5171\u4EAB\u540C\u4E00\u7F13\u5B58\uFF0C\u884C\u4E3A\u4FDD\u6301\u4E00\u81F4\u3002\n\n### \u4FEE\u590D\n- \u7B14\u8BB0\u56FE\u7247\u6539\u7528 MutationObserver \u66FF\u4EE3\u56FA\u5B9A\u5EF6\u8FDF\u626B\u63CF\uFF0C\u5207\u6362\u5230\u7B14\u8BB0\u540E\u6D6E\u7A97\u53EF\u7ACB\u5373\u51FA\u73B0\u3002\n\n## 1.0.0 (Initial Release)\n\n- Monthly calendar in left sidebar\n- Image thumbnails from daily notes as date cell backgrounds\n- Today highlight + browsing-date highlight\n- One-click open / auto-create daily notes\n- Weather card with Open-Meteo integration\n- Configurable daily folder, thumbnail filter, weather settings\n\n### \u529F\u80FD\n- \u5DE6\u4FA7\u4FA7\u8FB9\u680F\u6708\u5386\u89C6\u56FE\n- \u81EA\u52A8\u63D0\u53D6\u65E5\u8BB0\u56FE\u7247\u4F5C\u4E3A\u65E5\u671F\u683C\u5B50\u80CC\u666F\u7F29\u7565\u56FE\n- \u4ECA\u65E5\u9AD8\u4EAE + \u6D4F\u89C8\u4E2D\u65E5\u671F\u9AD8\u4EAE\n- \u5355\u51FB\u4E00\u952E\u6253\u5F00 / \u81EA\u52A8\u521B\u5EFA\u65E5\u8BB0\n- \u5929\u6C14\u5361\u7247\uFF08Open-Meteo \u96C6\u6210\uFF09\n- \u53EF\u914D\u7F6E\u65E5\u8BB0\u6587\u4EF6\u5939\u3001\u7F29\u7565\u56FE\u8FC7\u6EE4\u3001\u5929\u6C14\u8BBE\u7F6E\n';
+  }
+});
+
 // src/markdown-embed.ts
 init_media_links();
 var LineCursor = class {
@@ -28012,94 +29267,9 @@ function filterJournalEntries(entries, filter = {}) {
 }
 
 // src/plugin.ts
-var import_obsidian14 = require("obsidian");
-
-// src/settings-brand.ts
-var BRAND_CONTAINER_CLASS = "dayline-settings-brand";
-var BRAND_MARK_CLASS = "dayline-settings-brand-mark";
-var BRAND_WORDMARK_CLASS = "dayline-settings-brand-wordmark";
-var BRAND_FALLBACK_CLASS = "dayline-settings-brand-text";
-var BRAND_DEFAULT_LABEL = "Dayline";
-var BRAND_MARK_SIZE = Object.freeze({ width: 41, height: 26 });
-var BRAND_WORDMARK_SIZE = Object.freeze({ width: 132, height: 32 });
-var URL_ATTRIBUTES = ["href", "xlink:href"];
-var UNSAFE_URL = /^\s*(?:javascript:|data:text\/html)/i;
-var DROPPED_ELEMENTS = "script, foreignObject";
-function sanitizeSvgRoot(parsed) {
-  const root = parsed.documentElement;
-  if (!root || root.tagName.toLowerCase() !== "svg") return null;
-  if (parsed.querySelector("parsererror")) return null;
-  parsed.querySelectorAll(DROPPED_ELEMENTS).forEach((node) => node.remove());
-  parsed.querySelectorAll("*").forEach((node) => {
-    for (const attribute of Array.from(node.attributes)) {
-      const name = attribute.name.toLowerCase();
-      if (name.startsWith("on")) {
-        node.removeAttribute(attribute.name);
-      } else if (URL_ATTRIBUTES.includes(name) && UNSAFE_URL.test(attribute.value)) {
-        node.removeAttribute(attribute.name);
-      }
-    }
-  });
-  return root;
-}
-function resolveDomParser(doc) {
-  const parser = doc.defaultView?.DOMParser;
-  if (typeof parser === "function") return parser;
-  return typeof DOMParser === "function" ? DOMParser : null;
-}
-function createBrandSvg(markup, options, doc) {
-  if (typeof markup !== "string" || markup.trim() === "") return null;
-  const Parser = resolveDomParser(doc);
-  if (!Parser) return null;
-  let root = null;
-  try {
-    root = sanitizeSvgRoot(new Parser().parseFromString(markup, "image/svg+xml"));
-  } catch {
-    return null;
-  }
-  if (!root) return null;
-  const clone2 = doc.importNode(root, true);
-  clone2.setAttribute("class", options.className);
-  clone2.setAttribute("width", String(options.width));
-  clone2.setAttribute("height", String(options.height));
-  clone2.removeAttribute("aria-labelledby");
-  if (options.label) {
-    clone2.setAttribute("role", "img");
-    clone2.setAttribute("aria-label", options.label);
-  } else {
-    clone2.removeAttribute("role");
-    clone2.removeAttribute("aria-label");
-    clone2.setAttribute("aria-hidden", "true");
-    clone2.setAttribute("focusable", "false");
-  }
-  return clone2;
-}
-function renderSettingsBrand(container, options) {
-  const doc = options.doc ?? container.ownerDocument;
-  const label = options.label ?? BRAND_DEFAULT_LABEL;
-  const brand = container.createDiv({ cls: BRAND_CONTAINER_CLASS });
-  const mark = createBrandSvg(options.markSvg, {
-    className: BRAND_MARK_CLASS,
-    width: BRAND_MARK_SIZE.width,
-    height: BRAND_MARK_SIZE.height
-  }, doc);
-  if (mark) brand.appendChild(mark);
-  const wordmark = createBrandSvg(options.wordmarkSvg, {
-    className: BRAND_WORDMARK_CLASS,
-    width: BRAND_WORDMARK_SIZE.width,
-    height: BRAND_WORDMARK_SIZE.height,
-    label
-  }, doc);
-  if (wordmark) {
-    brand.appendChild(wordmark);
-  } else {
-    brand.createSpan({ cls: BRAND_FALLBACK_CLASS, text: label });
-  }
-  return brand;
-}
-
-// assets/dayline-logo.svg?raw
-var dayline_logo_default = '<svg xmlns="http://www.w3.org/2000/svg" width="354" height="225" viewBox="0 0 354 225" role="img" aria-labelledby="dayline-logo-title dayline-logo-desc">\n  <!--\n    In-app Dayline logo mark.\n\n    Geometry is identical to `assets/readme/dayline-mark.svg`; the only\n    difference is that the ring and calendar frame use `currentColor` instead of\n    a baked-in #0D1318. The README asset sits on a fixed light page, but this one\n    is injected into the settings pane, where it has to stay legible on both\n    light and dark themes. The coral lens keeps its brand colour and is the one\n    element that does not follow the theme.\n  -->\n  <title id="dayline-logo-title">Dayline logo</title>\n  <desc id="dayline-logo-desc">An interlocking journal ring and open rounded calendar frame, with a coral lens at their intersection.</desc>\n  <g transform="translate(-94 -159)">\n    <!-- The calendar frame stops short of both crossings. -->\n    <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>\n    <!-- The left counter follows the inner crossing, not a full circle. -->\n    <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>\n    <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>\n  </g>\n</svg>\n';
+var import_obsidian15 = require("obsidian");
+init_settings_brand();
+init_dayline_logo();
 
 // src/journal-index.ts
 init_date_utils();
@@ -35724,255 +36894,17 @@ var JournalInsightsPage = class extends import_obsidian7.ItemView {
 var import_obsidian9 = require("obsidian");
 init_i18n();
 init_geolocation();
-
-// assets/dayline-wordmark-compact.svg
-var dayline_wordmark_compact_default = '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="36" viewBox="0 0 250 36" role="img" aria-labelledby="dayline-compact-title dayline-compact-desc">\n  <title id="dayline-compact-title">Dayline</title>\n  <desc id="dayline-compact-desc">Dayline wordmark.</desc>\n  <g fill="currentColor" fill-rule="nonzero">\n    <path d="M 35.232 17.088 Q 35.232 12.624 33.576 9.384 Q 31.920 6.144 29.208 4.056 Q 26.496 1.968 23.088 0.984 Q 19.680 0.000 16.176 0.000 L 3.504 0.000 L 3.504 33.984 L 15.792 33.984 Q 19.392 33.984 22.896 33.144 Q 26.400 32.304 29.136 30.360 Q 31.872 28.416 33.552 25.152 Q 35.232 21.888 35.232 17.088 Z M 26.688 17.088 Q 26.688 19.968 25.752 21.864 Q 24.816 23.760 23.256 24.888 Q 21.696 26.016 19.704 26.496 Q 17.712 26.976 15.600 26.976 L 11.520 26.976 L 11.520 7.104 L 15.408 7.104 Q 17.616 7.104 19.656 7.608 Q 21.696 8.112 23.256 9.264 Q 24.816 10.416 25.752 12.336 Q 26.688 14.256 26.688 17.088 Z" transform="translate(14.5 35) scale(1 -1)" />\n    <path d="M 26.544 0.000 L 23.904 6.672 L 10.752 6.672 L 8.256 0.000 L -0.672 0.000 L 13.584 33.984 L 21.552 33.984 L 35.664 0.000 Z M 17.424 24.912 L 13.104 13.248 L 21.648 13.248 Z" transform="translate(52.552 35) scale(1 -1)" />\n    <path d="M 20.016 14.400 L 20.016 0.000 L 11.808 0.000 L 11.808 14.400 L -0.960 33.984 L 8.976 33.984 L 16.224 21.408 L 23.472 33.984 L 33.072 33.984 Z" transform="translate(88.444 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 11.760 33.984 L 11.760 7.152 L 24.912 7.152 L 24.912 0.000 Z" transform="translate(121.456 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 11.760 33.984 L 11.760 0.000 Z" transform="translate(147.604 35) scale(1 -1)" />\n    <path d="M 25.104 0.000 L 11.424 22.224 L 11.280 22.224 L 11.472 0.000 L 3.504 0.000 L 3.504 33.984 L 12.864 33.984 L 26.496 11.808 L 26.640 11.808 L 26.448 33.984 L 34.416 33.984 L 34.416 0.000 Z" transform="translate(163.768 35) scale(1 -1)" />\n    <path d="M 3.504 0.000 L 3.504 33.984 L 26.352 33.984 L 26.352 27.024 L 11.424 27.024 L 11.424 20.640 L 25.536 20.640 L 25.536 14.064 L 11.424 14.064 L 11.424 7.008 L 27.216 7.008 L 27.216 0.000 Z" transform="translate(202.588 35) scale(1 -1)" />\n  </g>\n</svg>\n';
+init_dayline_wordmark_compact();
 
 // assets/dayline-logo.svg
 var dayline_logo_default2 = '<svg xmlns="http://www.w3.org/2000/svg" width="354" height="225" viewBox="0 0 354 225" role="img" aria-labelledby="dayline-logo-title dayline-logo-desc">\n  <!--\n    In-app Dayline logo mark.\n\n    Geometry is identical to `assets/readme/dayline-mark.svg`; the only\n    difference is that the ring and calendar frame use `currentColor` instead of\n    a baked-in #0D1318. The README asset sits on a fixed light page, but this one\n    is injected into the settings pane, where it has to stay legible on both\n    light and dark themes. The coral lens keeps its brand colour and is the one\n    element that does not follow the theme.\n  -->\n  <title id="dayline-logo-title">Dayline logo</title>\n  <desc id="dayline-logo-desc">An interlocking journal ring and open rounded calendar frame, with a coral lens at their intersection.</desc>\n  <g transform="translate(-94 -159)">\n    <!-- The calendar frame stops short of both crossings. -->\n    <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>\n    <!-- The left counter follows the inner crossing, not a full circle. -->\n    <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>\n    <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>\n  </g>\n</svg>\n';
 
-// src/settings-support.ts
-var SUPPORT_SECTION_ID = "support";
-var SUPPORT_CONTAINER_CLASS = "dayline-settings-support";
-var SUPPORT_TOGGLE_CLASS = "dayline-settings-support-toggle";
-var SUPPORT_TOGGLE_LABEL_CLASS = "dayline-settings-support-toggle-label";
-var SUPPORT_CHECK_CLASS = "dayline-settings-support-check";
-var SUPPORT_DRAWER_CLASS = "dayline-settings-support-drawer";
-var SUPPORT_QR_CLASS = "dayline-settings-support-qr";
-var SUPPORT_STAR_CLASS = "dayline-settings-support-star";
-var SUPPORT_REPOSITORY_URL = "https://github.com/Haoo-7/Obsidian-Dayline";
-var CHEVRON_PATH = "M6 9l6 6 6-6";
-var drawerIdCounter = 0;
-function createChevron(doc) {
-  const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.7");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", CHEVRON_PATH);
-  svg.appendChild(path);
-  return svg;
-}
-function createRow(doc, name, description) {
-  const row = doc.createElement("div");
-  row.className = "setting-item";
-  const info = doc.createElement("div");
-  info.className = "setting-item-info";
-  const title = doc.createElement("div");
-  title.className = "setting-item-name";
-  title.textContent = name;
-  info.appendChild(title);
-  const desc2 = doc.createElement("div");
-  desc2.className = "setting-item-description";
-  desc2.textContent = description;
-  info.appendChild(desc2);
-  row.appendChild(info);
-  const control = doc.createElement("div");
-  control.className = "setting-item-control";
-  row.appendChild(control);
-  return { row, control };
-}
-function renderSupportSection(container, options) {
-  const doc = options.doc ?? container.ownerDocument ?? document;
-  const localize2 = options.localize;
-  const repositoryUrl = options.repositoryUrl ?? SUPPORT_REPOSITORY_URL;
-  const root = doc.createElement("div");
-  root.className = SUPPORT_CONTAINER_CLASS;
-  root.dataset.daylineSettingsSupport = "";
-  const about = createRow(
-    doc,
-    localize2("supportAboutName"),
-    localize2("supportAboutDesc", { version: options.version ?? "" })
-  );
-  root.appendChild(about.row);
-  if (options.checkUpdate) {
-    const checkUpdate = options.checkUpdate;
-    const button = doc.createElement("button");
-    button.type = "button";
-    button.className = SUPPORT_CHECK_CLASS;
-    button.textContent = localize2("supportCheckUpdate");
-    about.control.appendChild(button);
-    const runCheck = async () => {
-      if (button.disabled) return;
-      button.disabled = true;
-      button.textContent = localize2("supportChecking");
-      try {
-        await checkUpdate();
-      } finally {
-        button.disabled = false;
-        button.textContent = localize2("supportCheckUpdate");
-      }
-    };
-    button.addEventListener("click", () => {
-      void runCheck();
-    });
-  }
-  const coffee = createRow(doc, localize2("supportCoffeeName"), localize2("supportCoffeeDesc"));
-  root.appendChild(coffee.row);
-  drawerIdCounter += 1;
-  const drawerId = `dayline-settings-support-drawer-${drawerIdCounter}`;
-  const toggle = doc.createElement("button");
-  toggle.type = "button";
-  toggle.className = SUPPORT_TOGGLE_CLASS;
-  toggle.setAttribute("aria-expanded", "true");
-  toggle.setAttribute("aria-controls", drawerId);
-  const toggleLabel = doc.createElement("span");
-  toggleLabel.className = SUPPORT_TOGGLE_LABEL_CLASS;
-  toggleLabel.textContent = localize2("supportCollapse");
-  toggle.appendChild(toggleLabel);
-  toggle.appendChild(createChevron(doc));
-  coffee.control.appendChild(toggle);
-  const drawer = doc.createElement("div");
-  drawer.className = SUPPORT_DRAWER_CLASS;
-  drawer.id = drawerId;
-  const qr = doc.createElement("img");
-  qr.className = SUPPORT_QR_CLASS;
-  qr.src = options.qrSrc;
-  qr.alt = localize2("supportQrAlt");
-  qr.decoding = "async";
-  drawer.appendChild(qr);
-  const detail = doc.createElement("div");
-  detail.className = `${SUPPORT_CONTAINER_CLASS}-detail`;
-  const title = doc.createElement("p");
-  title.className = `${SUPPORT_CONTAINER_CLASS}-title`;
-  title.textContent = localize2("supportScanTitle");
-  detail.appendChild(title);
-  const note = doc.createElement("p");
-  note.className = `${SUPPORT_CONTAINER_CLASS}-note`;
-  note.textContent = localize2("supportScanNote");
-  detail.appendChild(note);
-  const uses = doc.createElement("p");
-  uses.className = `${SUPPORT_CONTAINER_CLASS}-uses`;
-  uses.textContent = localize2("supportUses");
-  detail.appendChild(uses);
-  const star = doc.createElement("p");
-  star.className = SUPPORT_STAR_CLASS;
-  const starLink = doc.createElement("a");
-  starLink.href = repositoryUrl;
-  starLink.target = "_blank";
-  starLink.rel = "noopener noreferrer";
-  starLink.textContent = localize2("supportStar");
-  star.appendChild(starLink);
-  detail.appendChild(star);
-  drawer.appendChild(detail);
-  root.appendChild(drawer);
-  const setOpen = (next) => {
-    drawer.hidden = !next;
-    toggle.setAttribute("aria-expanded", next ? "true" : "false");
-    toggleLabel.textContent = localize2(next ? "supportCollapse" : "supportExpand");
-    root.classList.toggle("is-open", next);
-  };
-  setOpen(true);
-  toggle.addEventListener("click", () => setOpen(drawer.hidden));
-  container.appendChild(root);
-  return root;
-}
-
-// src/plugin-update-check.ts
-var COMMUNITY_STATS_URL = "https://raw.githubusercontent.com/obsidianmd/obsidian-releases/master/community-plugin-stats.json";
-var PLUGIN_ID2 = "dayline-journal";
-var STATS_CACHE_TTL_MS = 10 * 60 * 1e3;
-var UPDATE_TIMEOUT_MS = 15e3;
-var obsidianRequest;
-function getRequest() {
-  if (!obsidianRequest) obsidianRequest = require("obsidian").requestUrl;
-  return obsidianRequest;
-}
-function parseVersion(value) {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)/i.exec(String(value ?? "").trim());
-  if (!match) return null;
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-function compareVersions(candidate, current) {
-  const a = parseVersion(candidate);
-  const b = parseVersion(current);
-  if (!a || !b) return 0;
-  for (let index = 0; index < 3; index += 1) {
-    if (a[index] > b[index]) return 1;
-    if (a[index] < b[index]) return -1;
-  }
-  return 0;
-}
-function latestPublishedVersion(stats, pluginId = PLUGIN_ID2) {
-  if (!stats || typeof stats !== "object") return null;
-  const entry = stats[pluginId];
-  if (!entry || typeof entry !== "object") return null;
-  let newest = null;
-  for (const key of Object.keys(entry)) {
-    if (!parseVersion(key)) continue;
-    if (newest === null || compareVersions(key, newest) > 0) newest = key;
-  }
-  return newest;
-}
-function describe(error) {
-  if (error && typeof error === "object" && "message" in error) {
-    return String(error.message);
-  }
-  return String(error ?? "unknown error");
-}
-function readJson(response) {
-  if (response.json && typeof response.json === "object") return response.json;
-  if (typeof response.text === "string" && response.text.trim() !== "") {
-    try {
-      return JSON.parse(response.text);
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-var cachedStats = null;
-function withTimeout(promise, ms) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("timed out")), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      }
-    );
-  });
-}
-async function checkForUpdate(currentVersion, pluginId = PLUGIN_ID2, request = getRequest(), now = Date.now()) {
-  let stats;
-  const fresh = cachedStats && now - cachedStats.at < STATS_CACHE_TTL_MS ? cachedStats.stats : null;
-  if (fresh) {
-    stats = fresh;
-  } else {
-    let response;
-    try {
-      response = await withTimeout(request({ url: COMMUNITY_STATS_URL, throw: false }), UPDATE_TIMEOUT_MS);
-    } catch (error) {
-      return { status: "error", error: describe(error) };
-    }
-    const status = typeof response?.status === "number" ? response.status : 0;
-    if (status >= 400) return { status: "error", error: `HTTP ${status}` };
-    stats = readJson(response ?? {});
-    if (!stats) return { status: "error", error: "unreadable response" };
-    cachedStats = { at: now, stats };
-  }
-  if (!stats[pluginId]) {
-    return { status: "error", error: "not listed in the community catalogue" };
-  }
-  const latest = latestPublishedVersion(stats, pluginId);
-  if (!latest) return { status: "error", error: "no published version" };
-  return compareVersions(latest, currentVersion) > 0 ? { status: "update", version: latest } : { status: "current", version: latest };
-}
-
 // src/settings-tab.ts
+init_settings_brand();
+init_settings_support();
+init_plugin_update_check();
 init_plugin_identity();
-
-// assets/sponsor-wechat.jpg
-var sponsor_wechat_default = "data:image/jpeg;base64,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3du445gcg/RlBB/A0ul+CvF+syiDTNFu52PGRCwX8WYAD8TX6v7RQFFfnsfBzCc93Vlbtp+Z9T/r7iOW3Ir9z4w+H37Nd1JPHqXj+RUhQhhZRNuZ/wDrq44A9Qv519j2ltb2cEVpaxrFDCoREUYVVUYAA7ACrG2lAxX6PknD2Fy+n7PDRt3fV+rPlMxzStip89Z3/QWiiivbPOCiiigAooooAKKKKACiiigD/9H9/KKKKACiiigAooooAKKKKACiiigAooooAKKKKAPmb9pT9k34TftV6PomjfFOO92eH7l7m1ksZ/s8g80BZEYlXBRwozxkYGCK988NeHNG8IeH9N8LeHbVLLS9ItorS1gQfLHBAgRFH0UCt2igBD0r5c+Hnxp/Zg/aE+JWq6X4LutM8TeMfh87K80tlm4tQJDGz2080YJQP8paJsZx6gn6jIzXz98Jv2W/gf8ABDxh4l8efDTw4uk614sYtfTCaWQEM5lZI0dmWNC53FUAGcdgMAH0BjHvRu7U6vlL9sjw/wDtF+Jvgrd6X+y/qY0vxkbu3YyCWOCV7RS3mpDLL8iOTtOTjKggHJoA+qlxninnjmvKPgdp/wAS9J+EnhPTfjJeR6h42trCJNWuIirLJcgfMdyhVYgYDMoAJyR1r1ZulAHxf4q/bm+EnhD9qHSv2VdTtb9vEOpm3i+2okZsobm7j8yCFyXEm5wV5CYBYD1I+0Ac1+N/7R37D/xo+If7fHgz9oDwSlmfCsFxo91qFzLOiyWraW6+YvknDPvRF2Fc8nnGM1+x460AV769tNNsrjUb+Vbe1tY3llkc4VI0BZmY9gAMmvFvgh+0j8G/2i7DVtS+EPiFNdh0ScW93iKWFo2cEodsqoSrgHaw4OD6V7Rf2NpqdjcabqES3FrdxvFLG4yrxuCrKR3BBINeJfAv9mn4Nfs4afq+m/CDQRokOuXC3F3meWdpGQEIu6VmIVATtUcDJ9aAPeK+Tf2hP2Lvgh+034j8OeK/idZXTal4a+WGSzn+z+fBvEnkT/K26MNkjG1hk4bk19ZUUARxRJCixRgKiABQOwHA/SpKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//S/fyiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAA8jFNxTqKAExS0UUANC470uOc0tFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB//T/fyiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9T9/KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==";
+init_sponsor_wechat();
 
 // src/calendar-display.ts
 function calendarEntryAffectsDisplay(previous, entry) {
@@ -37321,6 +38253,18 @@ var DaylineSettingsTab = class extends import_obsidian9.PluginSettingTab {
     this._addActionRow(new import_obsidian9.Setting(containerEl).setName(t(this.plugin.settings, "onboardingAriaLabel")).setDesc(t(this.plugin.settings, "onboardingReplayDesc")), "onboardingReplay").addButton((button) => button.setButtonText(t(this.plugin.settings, "onboardingReplay")).onClick(() => {
       void this.plugin.startOnboardingTour({ replay: true });
     }));
+    let savedReleaseNotes = this.plugin.settings.showReleaseNotesOnUpdate !== false;
+    let releaseNotesRevision = 0;
+    new import_obsidian9.Setting(containerEl).setName(t(this.plugin.settings, "releaseNotesAutoName")).setDesc(t(this.plugin.settings, "releaseNotesAutoDesc")).addToggle((toggle) => toggle.setValue(savedReleaseNotes).onChange(async (value) => {
+      const revision = ++releaseNotesRevision;
+      this.plugin.settings.showReleaseNotesOnUpdate = value;
+      if (await this._saveSettings()) {
+        savedReleaseNotes = value;
+      } else if (revision === releaseNotesRevision) {
+        this.plugin.settings.showReleaseNotesOnUpdate = savedReleaseNotes;
+        toggle.setValue(savedReleaseNotes);
+      }
+    }));
     this._addSection(containerEl, "calendar-journal");
     const sourcesSetting = new import_obsidian9.Setting(containerEl).setName(t(this.plugin.settings, "journalSources"));
     sourcesSetting.settingEl.addClass("dayline-source-setting");
@@ -37661,6 +38605,9 @@ var DaylineSettingsTab = class extends import_obsidian9.PluginSettingTab {
       }));
     });
     this._addSection(containerEl, SUPPORT_SECTION_ID);
+    this._addActionRow(new import_obsidian9.Setting(containerEl).setName(t(this.plugin.settings, "releaseNotesSettingName")).setDesc(t(this.plugin.settings, "releaseNotesSettingDesc")), "releaseNotes").addButton((button) => button.setButtonText(t(this.plugin.settings, "releaseNotesSettingName")).onClick(() => {
+      this.plugin.openReleaseNotes?.();
+    }));
     renderSupportSection(containerEl, {
       localize: (key, values) => t(this.plugin.settings, key, values),
       qrSrc: sponsor_wechat_default,
@@ -39616,6 +40563,17 @@ var { PreviewCache: PreviewCache2 } = (init_preview_cache(), __toCommonJS(previe
 var { createMobileMarkdownQuickEntry: createMobileMarkdownQuickEntry2 } = (init_mobile_quick_entry(), __toCommonJS(mobile_quick_entry_exports));
 var { cssUrl: cssUrl2 } = (init_css_url(), __toCommonJS(css_url_exports));
 var { collectMobileDiagnostics: collectMobileDiagnostics2, formatMobileDiagnostics: formatMobileDiagnostics2 } = (init_mobile_diagnostics(), __toCommonJS(mobile_diagnostics_exports));
+var {
+  RELEASE_NOTES_LOCAL_STORAGE_KEY: RELEASE_NOTES_LOCAL_STORAGE_KEY2,
+  RELEASE_NOTES_START_DELAY_MS: RELEASE_NOTES_START_DELAY_MS2,
+  RELEASE_NOTES_VERSION_KEY: RELEASE_NOTES_VERSION_KEY2,
+  buildReleaseNotesMarkdown: buildReleaseNotesMarkdown2,
+  higherShownVersion: higherShownVersion2,
+  parseReleaseNotesChangelog: parseReleaseNotesChangelog2,
+  resolveAutoShowDecision: resolveAutoShowDecision2
+} = (init_release_notes(), __toCommonJS(release_notes_exports));
+var { ReleaseNotesModal: ReleaseNotesModal2 } = (init_release_notes_modal(), __toCommonJS(release_notes_modal_exports));
+var changelogMarkdown = require_CHANGELOG();
 var VIEW_TYPE2 = "calendar-sidebar-view";
 var OVERLAY_ATTR = "data-cal-weather-overlay";
 var HEIC_THUMB_REFRESH_DELAY_MS = 3e3;
@@ -39623,6 +40581,9 @@ var HEIC_THUMB_PREWARM_DELAY_MS = 8e3;
 var HEIC_THUMB_PREWARM_SESSION_LIMIT = 300;
 var HEIC_THUMB_PREWARM_IDLE_TIMEOUT_MS = 2e3;
 var HEIC_THUMB_PREWARM_FALLBACK_DELAY_MS = 250;
+var RELEASE_NOTES_MANUAL_VERSION_LIMIT = 5;
+var RELEASE_NOTES_MAX_DEFER_ATTEMPTS = 4;
+var RELEASE_NOTES_RETRY_DELAY_MS = 3e3;
 var DEFAULT_SETTINGS = {
   dailyFolder: "Calendar/Daily",
   dailyNoteFormat: "YYYY-MM-DD",
@@ -39694,7 +40655,9 @@ var DEFAULT_SETTINGS = {
   moodMetadataPath: "Calendar/journal-metadata.json",
   mirrorMoodToFrontmatter: false,
   reminderEnabled: false,
-  reminderHour: 21
+  reminderHour: 21,
+  // --- Release notes ---
+  showReleaseNotesOnUpdate: true
 };
 function _mergeCacheByKey(diskValue, localValue) {
   const disk = diskValue && typeof diskValue === "object" ? diskValue : {};
@@ -39711,7 +40674,7 @@ function journalCoverValue(frontmatter) {
   const key = Object.keys(frontmatter).find((name) => name.toLowerCase() === "cover");
   return key ? mediaLinksFromValue(frontmatter[key])[0] : void 0;
 }
-var DaylinePlugin = class extends import_obsidian14.Plugin {
+var DaylinePlugin = class extends import_obsidian15.Plugin {
   async onload() {
     this._unloading = false;
     this._dataWriteQueue = Promise.resolve();
@@ -39740,11 +40703,16 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     this._onboardingStartedFresh = false;
     this._onboardingSuppressVisibilityPersist = false;
     this._hasPersistedSettings = false;
+    this._releaseNotesTimer = null;
+    this._releaseNotesAttemptCount = 0;
+    this._releaseNotesAttempted = false;
+    this._releaseNotesModal = null;
+    this._releaseNotesParts = null;
     this._exifPersistInFlight = /* @__PURE__ */ new Map();
     this._exifPersistPending = /* @__PURE__ */ new Set();
     await this._migrateLegacyData();
     await this.loadSettings();
-    this.capabilities = detectPlatformCapabilities({ Platform: import_obsidian14.Platform, app: this.app });
+    this.capabilities = detectPlatformCapabilities({ Platform: import_obsidian15.Platform, app: this.app });
     this._mobileQuickEntry = createMobileMarkdownQuickEntry2(this);
     this._recordMobileDiagnostic("plugin-loaded");
     this._applyCapabilityClasses();
@@ -39801,7 +40769,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     this.viewVisibilityController = new ViewVisibilityController({
       workspace: this.app.workspace,
       initialState: this.settings,
-      canReveal: () => (0, import_obsidian14.requireApiVersion)("1.7.2"),
+      canReveal: () => (0, import_obsidian15.requireApiVersion)("1.7.2"),
       openers: {
         calendar: () => this._openCalendarView(),
         timeline: () => this._openTimelineView()
@@ -39822,8 +40790,8 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
         path.setAttribute("stroke-linejoin", "round");
         path.setAttribute("vector-effect", "non-scaling-stroke");
       }
-      (0, import_obsidian14.addIcon)(RIBBON_ICON, logo.outerHTML);
-      this.register(() => (0, import_obsidian14.removeIcon)(RIBBON_ICON));
+      (0, import_obsidian15.addIcon)(RIBBON_ICON, logo.outerHTML);
+      this.register(() => (0, import_obsidian15.removeIcon)(RIBBON_ICON));
     }
     this._daylineRibbonEl = this.addRibbonIcon(logo ? RIBBON_ICON : "calendar-range", RIBBON_LABEL, (event) => {
       if (this._usesPhoneDaylineMode()) void this._activateMobileMode(this._mobileDaylineLastMode || "calendar");
@@ -39906,6 +40874,13 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
         name: t(this.settings, "onboardingReplayCommand"),
         callback: () => {
           void this.startOnboardingTour({ replay: true });
+        }
+      }),
+      releaseNotesCommand: this.addCommand({
+        id: "show-release-notes",
+        name: t(this.settings, "releaseNotesCommand"),
+        callback: () => {
+          this.openReleaseNotes();
         }
       })
     };
@@ -39994,6 +40969,15 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     this._onboardingTour?.destroy();
     this._onboardingTour = null;
     this._onboardingMoodModal = null;
+    window.clearTimeout(this._releaseNotesTimer);
+    this._releaseNotesTimer = null;
+    const releaseNotesModal = this._releaseNotesModal;
+    this._releaseNotesModal = null;
+    try {
+      releaseNotesModal?.close?.();
+    } catch (error) {
+      console.warn("[Dayline] Could not close release notes on unload:", error?.message || error);
+    }
     this._unbindCapabilityRefresh();
     this._mobileQuickEntry?.dispose();
     this._mobileQuickEntry = null;
@@ -40039,7 +41023,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     }
   }
   _showDaylineMenu(event) {
-    const menu = new import_obsidian14.Menu();
+    const menu = new import_obsidian15.Menu();
     menu.addItem((item) => item.setTitle(t(this.settings, "calendarTitle")).setIcon("calendar-days").setChecked(this.viewVisibilityController.isOpen("calendar")).onClick(() => {
       this.viewVisibilityController.toggle("calendar").then(() => this._syncDaylineRibbon()).catch((error) => console.warn("[Dayline] Calendar visibility toggle failed:", error?.message || error));
     }));
@@ -40095,10 +41079,10 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
       } else {
         throw new Error("clipboard is unavailable");
       }
-      new import_obsidian14.Notice(t(this.settings, "diagnosticsCopied"));
+      new import_obsidian15.Notice(t(this.settings, "diagnosticsCopied"));
     } catch (error) {
       console.warn("[Dayline] Could not copy mobile diagnostics:", error?.message || error);
-      new import_obsidian14.Notice(t(this.settings, "diagnosticsCopyFailed"));
+      new import_obsidian15.Notice(t(this.settings, "diagnosticsCopyFailed"));
     }
   }
   _removeCapabilityClasses() {
@@ -40113,7 +41097,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
    * every service constructed with a reference to it stays current.
    */
   _refreshPlatformCapabilities() {
-    const next = detectPlatformCapabilities({ Platform: import_obsidian14.Platform, app: this.app });
+    const next = detectPlatformCapabilities({ Platform: import_obsidian15.Platform, app: this.app });
     if (this.capabilities && typeof this.capabilities === "object") Object.assign(this.capabilities, next);
     else this.capabilities = next;
     this._applyCapabilityClasses();
@@ -40166,7 +41150,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     if (!configDir) return;
     const dataPath = (pluginId) => `${configDir}/plugins/${pluginId}/data.json`;
     const manifestDir = String(this.manifest?.dir || "").replace(/[\\/]+$/, "");
-    const currentPath = manifestDir ? (0, import_obsidian14.normalizePath)(`${manifestDir}/data.json`) : dataPath(PLUGIN_ID3);
+    const currentPath = manifestDir ? (0, import_obsidian15.normalizePath)(`${manifestDir}/data.json`) : dataPath(PLUGIN_ID3);
     try {
       if (await adapter.exists(currentPath)) return;
       for (const legacyId of LEGACY_PLUGIN_IDS2) {
@@ -40221,7 +41205,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     const preferred = getPreferredDaylineLeaf(this.app.workspace, lastViewType);
     if (preferred) return preferred;
     const workspace = this.app.workspace;
-    const activeLeaf = workspace.getActiveViewOfType?.(import_obsidian14.View)?.leaf;
+    const activeLeaf = workspace.getActiveViewOfType?.(import_obsidian15.View)?.leaf;
     if (activeLeaf && this._mobileDaylineViewTypes().includes(activeLeaf?.view?.getViewType?.())) return activeLeaf;
     return null;
   }
@@ -40295,7 +41279,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     } catch (error) {
       this._recordMobileDiagnostic("mobile-view-open-failed");
       console.warn("[Dayline] Failed to open mobile Dayline:", error?.message || error);
-      new import_obsidian14.Notice(t(this.settings, "openNoteFailed", { error: error?.message || error }));
+      new import_obsidian15.Notice(t(this.settings, "openNoteFailed", { error: error?.message || error }));
       return false;
     }
   }
@@ -40359,7 +41343,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
       const deck = new RandomMemoryDeck(collectRandomMemoryCandidates(this.journalIndex.getEntries(), today));
       this.showJournalModal((release) => new RandomMemoryModal(this.app, this, deck, today, release));
     } catch {
-      if (request === this.journalModalRequest && !this._unloading) new import_obsidian14.Notice(t(this.settings, "journalActionFailed"));
+      if (request === this.journalModalRequest && !this._unloading) new import_obsidian15.Notice(t(this.settings, "journalActionFailed"));
     }
   }
   openPhotoLightbox(photos, position2 = 0) {
@@ -40368,7 +41352,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     try {
       this.showJournalModal((release) => new MediaLightboxModal(this.app, this, photos, position2, release));
     } catch {
-      new import_obsidian14.Notice(t(this.settings, "journalActionFailed"));
+      new import_obsidian15.Notice(t(this.settings, "journalActionFailed"));
     }
   }
   openJournalPhotoLightbox(entry) {
@@ -40377,7 +41361,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
   }
   async openJournalPath(path) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian14.TFile)) throw new Error("Journal unavailable");
+    if (!(file instanceof import_obsidian15.TFile)) throw new Error("Journal unavailable");
     await this.openJournalFile(file);
   }
   async openJournalFile(file) {
@@ -40388,13 +41372,13 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
     if (!leaf) throw new Error("No markdown leaf is available");
     if (phoneMode && !journalLeaf && isMainAreaLeaf(workspace, leaf)) this._mobileJournalLeaf = leaf;
     await leaf.openFile(file);
-    if ((0, import_obsidian14.requireApiVersion)("1.7.2")) await workspace.revealLeaf?.(leaf);
+    if ((0, import_obsidian15.requireApiVersion)("1.7.2")) await workspace.revealLeaf?.(leaf);
     workspace.setActiveLeaf?.(leaf, { focus: true });
     return leaf;
   }
   async _revealLeaf(leaf) {
     const workspace = this.app.workspace;
-    if ((0, import_obsidian14.requireApiVersion)("1.7.2") && typeof workspace.revealLeaf === "function") await workspace.revealLeaf(leaf);
+    if ((0, import_obsidian15.requireApiVersion)("1.7.2") && typeof workspace.revealLeaf === "function") await workspace.revealLeaf(leaf);
     else workspace.setActiveLeaf(leaf);
   }
   async _openTimelineView() {
@@ -40415,7 +41399,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
       await this.journalIndex.refreshFile(file.path, this.settings);
     } catch (error) {
       console.warn("[Dayline] Create daily note failed:", error?.message || error);
-      new import_obsidian14.Notice(t(this.settings, "createNoteFailed", { error: error?.message || error }));
+      new import_obsidian15.Notice(t(this.settings, "createNoteFailed", { error: error?.message || error }));
     }
   }
   /* ============================================================
@@ -40436,25 +41420,36 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
       seenVersion: this.settings.onboardingSeenVersion,
       hasPersistedSettings: this._hasPersistedSettings === true
     });
-    if (decision === "skip") return;
+    if (decision === "skip") {
+      this._scheduleReleaseNotesStartupCheck();
+      return;
+    }
     if (decision === "mark-seen") {
       await this.markOnboardingSeen();
       return;
     }
     if (typeof document === "undefined" || !document.body) return;
     if (this.app.workspace.containerEl?.ownerDocument !== document) return;
-    await this._waitAtMost(this.ensureJournalIndexReady(), 1e4);
     this._onboardingStartedFresh = true;
-    this._onboardingSuppressVisibilityPersist = true;
-    const started = await this.startOnboardingTour({ replay: false });
-    if (!started) {
-      this._onboardingStartedFresh = false;
-      this._onboardingSuppressVisibilityPersist = false;
+    try {
+      await this._waitAtMost(this.ensureJournalIndexReady(), 1e4);
+      if (this._unloading) return;
+      this._onboardingSuppressVisibilityPersist = true;
+      await this.startOnboardingTour({ replay: false });
+    } finally {
+      if (!this._onboardingTour) {
+        this._onboardingStartedFresh = false;
+        this._onboardingSuppressVisibilityPersist = false;
+      }
     }
   }
   /** Command and settings entry point; also the fresh-install path. */
   async startOnboardingTour(options = {}) {
     if (this._onboardingTour) return false;
+    if (this._releaseNotesTimer) {
+      window.clearTimeout(this._releaseNotesTimer);
+      this._releaseNotesTimer = null;
+    }
     if (options.replay === true) {
       try {
         this.app.setting?.close?.();
@@ -40492,13 +41487,184 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
       this.settings.showTimelineView = preferences.showTimelineView === true;
     }
     this.settings.onboardingSeenVersion = ONBOARDING_TOUR_VERSION2;
-    await this.saveSettings();
+    this._releaseNotesAttempted = true;
+    const releaseNotesVersion = this._releaseNotesHighWater(this._readLocalReleaseNotesVersion(), this.manifest?.version);
+    await this.saveSettings({ releaseNotesVersion });
   }
   /** Persist "already seen". Written after skipping as well as after finishing. */
   async markOnboardingSeen() {
-    if (isOnboardingSeen2(this.settings.onboardingSeenVersion)) return;
-    this.settings.onboardingSeenVersion = ONBOARDING_TOUR_VERSION2;
-    await this.saveSettings();
+    if (!isOnboardingSeen2(this.settings.onboardingSeenVersion)) {
+      this.settings.onboardingSeenVersion = ONBOARDING_TOUR_VERSION2;
+      await this.saveSettings();
+    }
+    this._scheduleReleaseNotesStartupCheck();
+  }
+  /* ============================================================
+     Release notes ("What's new")
+     ============================================================ */
+  _releaseNotesChangelogParts() {
+    if (!this._releaseNotesParts) {
+      try {
+        this._releaseNotesParts = parseReleaseNotesChangelog2(changelogMarkdown);
+      } catch (error) {
+        console.warn("[Dayline] Release notes parse failed:", error?.message || error);
+        this._releaseNotesParts = [];
+      }
+    }
+    return this._releaseNotesParts;
+  }
+  _readLocalReleaseNotesVersion() {
+    try {
+      const value = this.app?.loadLocalStorage?.(RELEASE_NOTES_LOCAL_STORAGE_KEY2);
+      return typeof value === "string" ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  /** Numeric semver high-water mark, safe when a test harness stubs modules as `{}`. */
+  _releaseNotesHighWater(a, b) {
+    if (typeof higherShownVersion2 !== "function") return null;
+    return higherShownVersion2(a, b) || null;
+  }
+  _writeLocalReleaseNotesVersion(version) {
+    try {
+      this.app?.saveLocalStorage?.(RELEASE_NOTES_LOCAL_STORAGE_KEY2, version);
+    } catch (error) {
+      console.warn("[Dayline] Release notes local marker save failed:", error?.message || error);
+    }
+  }
+  /** Persist only the release-notes marker, merging against on-disk data. */
+  async _persistReleaseNotesVersion(version) {
+    if (!version) return;
+    const current = this._releaseNotesHighWater(this._releaseNotesShownVersion, version) || version;
+    this._releaseNotesShownVersion = current;
+    this._writeLocalReleaseNotesVersion(current);
+    const tourSeen = typeof isOnboardingSeen2 === "function" && isOnboardingSeen2(this.settings.onboardingSeenVersion);
+    if (this._hasPersistedSettings !== true && !tourSeen) return;
+    await this._enqueueDataWrite((data) => {
+      const merged = this._releaseNotesHighWater(data[RELEASE_NOTES_VERSION_KEY2], current) || current;
+      data[RELEASE_NOTES_VERSION_KEY2] = merged;
+    }).catch((error) => {
+      console.warn("[Dayline] Release notes marker save failed:", error?.message || error);
+    });
+  }
+  _scheduleReleaseNotesStartupCheck(delayMs = RELEASE_NOTES_START_DELAY_MS2) {
+    if (this._unloading || this._releaseNotesAttempted || this._releaseNotesTimer) return;
+    if (this._onboardingTour || this._onboardingStartedFresh) return;
+    this._releaseNotesTimer = window.setTimeout(() => {
+      this._releaseNotesTimer = null;
+      void this._maybeShowReleaseNotesOnStartup().catch((error) => {
+        console.warn("[Dayline] Release notes check failed:", error?.message || error);
+      });
+    }, delayMs);
+  }
+  /** True when another modal (Obsidian's release notes, a prompt, settings) is on screen. */
+  _hasBlockingModalForReleaseNotes() {
+    if (this._onboardingTour || this._onboardingStartedFresh) return true;
+    const doc = this.app?.workspace?.containerEl?.ownerDocument || (typeof document !== "undefined" ? document : null);
+    if (doc?.querySelectorAll) {
+      const openModal = Array.from(doc.querySelectorAll(".modal-container")).some((el) => {
+        if (!el.isConnected || el.hidden) return false;
+        return el.style?.display !== "none";
+      });
+      if (openModal) return true;
+    }
+    const settingsModal = this.app?.setting;
+    if (settingsModal && (settingsModal.isOpen === true || settingsModal._lastShownModalEl?.isConnected === true)) return true;
+    return false;
+  }
+  async _maybeShowReleaseNotesOnStartup() {
+    if (this._releaseNotesAttempted || this._unloading) return;
+    if (this._onboardingStartedFresh || this._onboardingTour) return;
+    if (typeof resolveAutoShowDecision2 !== "function" || typeof buildReleaseNotesMarkdown2 !== "function") return;
+    if (this._hasBlockingModalForReleaseNotes()) {
+      this._releaseNotesAttemptCount = (this._releaseNotesAttemptCount || 0) + 1;
+      if (this._releaseNotesAttemptCount <= RELEASE_NOTES_MAX_DEFER_ATTEMPTS) {
+        this._scheduleReleaseNotesStartupCheck(RELEASE_NOTES_RETRY_DELAY_MS);
+      }
+      return;
+    }
+    const currentVersion = String(this.manifest?.version || "");
+    const localVersion = this._readLocalReleaseNotesVersion();
+    const syncedVersion = this._releaseNotesShownVersion ?? this.settings[RELEASE_NOTES_VERSION_KEY2];
+    const decision = resolveAutoShowDecision2({
+      currentVersion,
+      lastShownVersion: syncedVersion,
+      localLastShownVersion: localVersion,
+      enabled: this.settings.showReleaseNotesOnUpdate !== false,
+      hasPersistedSettings: this._hasPersistedSettings === true
+    });
+    if (decision.action === "mark") {
+      this._releaseNotesAttempted = true;
+      await this._persistReleaseNotesVersion(decision.version);
+      return;
+    }
+    if (decision.action !== "show") return;
+    this._releaseNotesAttempted = true;
+    const built = buildReleaseNotesMarkdown2(this._releaseNotesChangelogParts(), {
+      fromVersion: decision.fromVersion,
+      toVersion: decision.toVersion,
+      displayLanguage: getDisplayLanguage(this.settings)
+    });
+    if (!built || !built.found) {
+      await this._persistReleaseNotesVersion(decision.toVersion);
+      return;
+    }
+    this._openReleaseNotesModal(built, {
+      fromVersion: decision.fromVersion,
+      toVersion: decision.toVersion,
+      markVersion: currentVersion
+    });
+  }
+  /** Manual entry point (command palette and settings). Never advances the marker. */
+  openReleaseNotes() {
+    if (this._onboardingStartedFresh || this._onboardingTour) return false;
+    try {
+      this.app.setting?.close?.();
+    } catch (error) {
+      console.warn("[Dayline] Could not close settings before release notes:", error?.message || error);
+    }
+    const currentVersion = String(this.manifest?.version || "");
+    const built = buildReleaseNotesMarkdown2(this._releaseNotesChangelogParts(), {
+      fromVersion: null,
+      toVersion: currentVersion,
+      displayLanguage: getDisplayLanguage(this.settings),
+      recentVersions: RELEASE_NOTES_MANUAL_VERSION_LIMIT
+    });
+    if (!built || !built.found) {
+      new import_obsidian15.Notice(t(this.settings, "releaseNotesModalTitle", { version: currentVersion }));
+      return false;
+    }
+    this._openReleaseNotesModal(built, { fromVersion: null, toVersion: currentVersion, markVersion: null });
+    return true;
+  }
+  _openReleaseNotesModal(built, { fromVersion, toVersion, markVersion }) {
+    if (typeof ReleaseNotesModal2 !== "function") return null;
+    if (this._releaseNotesModal) {
+      try {
+        this._releaseNotesModal.close?.();
+      } catch {
+      }
+      this._releaseNotesModal = null;
+    }
+    const versionLabel = built.versions.length === 1 ? built.versions[0] : `${built.versions[built.versions.length - 1]}\u2013${built.versions[0]}`;
+    const modal = new ReleaseNotesModal2(this.app, {
+      settings: this.settings,
+      markdown: built.markdown,
+      versionLabel: versionLabel || toVersion,
+      fromVersion,
+      truncated: built.truncated,
+      onCloseCallback: markVersion ? () => {
+        if (this._releaseNotesModal === modal) this._releaseNotesModal = null;
+        if (this._unloading) return;
+        void this._persistReleaseNotesVersion(markVersion);
+      } : () => {
+        if (this._releaseNotesModal === modal) this._releaseNotesModal = null;
+      }
+    });
+    this._releaseNotesModal = modal;
+    modal.open();
+    return modal;
   }
   _createOnboardingHost() {
     const copy = this._onboardingCopyValues();
@@ -40768,19 +41934,19 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
   }
   async recordCurrentMood() {
     if (this.journalIndex?.isReady) await this.journalIndex.ensureReady?.(this.settings);
-    const activeFile = this.app.workspace.getActiveViewOfType(import_obsidian14.FileView)?.file;
+    const activeFile = this.app.workspace.getActiveViewOfType(import_obsidian15.FileView)?.file;
     const sources = this.journalIndex.resolveSources(this.settings);
     const activeIsJournal = activeFile?.extension === "md" && sources.some((source) => source.dailyNoteConfig ? parseDailyNotePath(source.dailyNoteConfig, activeFile.path) : isPathInFolder(activeFile.path, source.path));
     const path = activeIsJournal ? activeFile.path : resolveDailyNotePath(this.app, this.settings, _daylineDate(this.settings));
     if (!path) {
-      new import_obsidian14.Notice(t(this.settings, "sourceDailyUnavailable"));
+      new import_obsidian15.Notice(t(this.settings, "sourceDailyUnavailable"));
       return;
     }
     void this.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
   }
   async updateJournalFrontmatter(path, update) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian14.TFile) || file.extension !== "md") throw new Error(`Journal file not found: ${path}`);
+    if (!(file instanceof import_obsidian15.TFile) || file.extension !== "md") throw new Error(`Journal file not found: ${path}`);
     const sources = this.journalIndex.resolveSources(this.settings);
     const isJournal = sources.some((source) => source.enabled !== false && (source.dailyNoteConfig ? parseDailyNotePath(source.dailyNoteConfig, file.path) : isPathInFolder(file.path, source.path)));
     if (!isJournal) throw new Error(`Not a journal file: ${path}`);
@@ -40790,7 +41956,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
   resolveJournalPhoto(path, attachment) {
     const { normalizedLink, external } = attachment;
     const file = external ? null : this.app.metadataCache.getFirstLinkpathDest(normalizedLink, path) ?? this.app.vault.getAbstractFileByPath(normalizedLink);
-    return file instanceof import_obsidian14.TFile && this.app.vault.getAbstractFileByPath(file.path) === file ? { file, path: file.path, ctime: file.stat?.ctime } : null;
+    return file instanceof import_obsidian15.TFile && this.app.vault.getAbstractFileByPath(file.path) === file ? { file, path: file.path, ctime: file.stat?.ctime } : null;
   }
   captureJournalPhoto(path, attachment, origin) {
     const standaloneCover = origin?.cover && origin.cover === journalCoverValue(origin.frontmatter) && normalizeMediaLink(origin.cover) === attachment.normalizedLink && !journalAttachments(origin).some((item) => item.normalizedLink === attachment.normalizedLink) ? origin.cover : void 0;
@@ -40798,13 +41964,13 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
   }
   async writeJournalAction(path, origin, update, snapshot) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian14.TFile) || file.extension !== "md" || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
+    if (!(file instanceof import_obsidian15.TFile) || file.extension !== "md" || !this.journalIndex.matchesJournal(origin, file, this.settings)) {
       throw new Error("Journal unavailable");
     }
     const mtime = file.stat.mtime;
     const validate = (content, pending) => {
-      const info = (0, import_obsidian14.requireApiVersion)("1.5.7") ? (0, import_obsidian14.getFrontMatterInfo)(content) : legacyFrontmatterInfo(content);
-      const parsed = pending ?? (info.exists ? (0, import_obsidian14.parseYaml)(info.frontmatter) : {});
+      const info = (0, import_obsidian15.requireApiVersion)("1.5.7") ? (0, import_obsidian15.getFrontMatterInfo)(content) : legacyFrontmatterInfo(content);
+      const parsed = pending ?? (info.exists ? (0, import_obsidian15.parseYaml)(info.frontmatter) : {});
       const frontmatter = parsed && typeof parsed === "object" ? parsed : {};
       const cache = this.app.metadataCache.getFileCache(file);
       if (this._unloading || file.path !== path || file.stat.mtime !== mtime || this.app.vault.getAbstractFileByPath(path) !== file || !this.journalIndex.matchesJournal(origin, file, this.settings, frontmatter) || !this.journalIndex.matchesJournal(origin, file, this.settings, cache?.frontmatter ?? {})) {
@@ -40875,7 +42041,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
    */
   async _ensureMoodJournalFile(path) {
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian14.TFile) return existing;
+    if (existing instanceof import_obsidian15.TFile) return existing;
     const date = this._dailyNoteDateForPath(path);
     if (date) return this.createDailyNoteForDate(date);
     const config = resolveDailyNoteConfig(this.app, this.settings);
@@ -40899,7 +42065,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
    */
   _warnIfMoodStoreReadOnly() {
     if (!this._moodStoreIsReadOnly()) return false;
-    new import_obsidian14.Notice(t(this.settings, "moodMetadataReadOnly"));
+    new import_obsidian15.Notice(t(this.settings, "moodMetadataReadOnly"));
     return true;
   }
   /**
@@ -40946,7 +42112,7 @@ var DaylinePlugin = class extends import_obsidian14.Plugin {
         const file = await this._ensureMoodJournalFile(targetPath);
         await this.moodStore.set(file.path, score, labels, this.settings, note);
         await this.journalIndex.refreshFile(file.path, this.settings);
-        new import_obsidian14.Notice(`${t(this.settings, "moodSaved")}: ${file.path}`);
+        new import_obsidian15.Notice(`${t(this.settings, "moodSaved")}: ${file.path}`);
       }
     });
     modal.open();
@@ -40972,11 +42138,11 @@ ${path}`)) return false;
       const deleted = await this.moodStore.deleteRecord(path, true, visibleMood);
       if (!deleted) return false;
       await this.journalIndex.refreshFile(path, this.settings);
-      new import_obsidian14.Notice(t(this.settings, "moodDeleted"));
+      new import_obsidian15.Notice(t(this.settings, "moodDeleted"));
       return true;
     } catch (error) {
       console.warn("[Dayline] Delete mood failed:", error?.message || error);
-      new import_obsidian14.Notice(t(this.settings, "moodDeleteFailed", { error: error?.message || error }));
+      new import_obsidian15.Notice(t(this.settings, "moodDeleteFailed", { error: error?.message || error }));
       return false;
     }
   }
@@ -40986,9 +42152,9 @@ ${path}`)) return false;
       const content = format === "csv" ? serializeMoodCsv2(metadata) : serializeMoodJson2(metadata);
       const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       const path = await saveMoodExport2(this.app, content, `dayline-moods-${stamp}.${format === "csv" ? "csv" : "json"}`);
-      new import_obsidian14.Notice(t(this.settings, "moodExported", { path }));
+      new import_obsidian15.Notice(t(this.settings, "moodExported", { path }));
     } catch (error) {
-      new import_obsidian14.Notice(t(this.settings, "moodExportFailed", { error: error?.message || error }));
+      new import_obsidian15.Notice(t(this.settings, "moodExportFailed", { error: error?.message || error }));
     }
   }
   refreshJournalViews() {
@@ -41011,7 +42177,7 @@ ${path}`)) return false;
     if (!(clock.hour >= reminderHour)) return;
     if (this._hasJournalEntryForDate(date)) return;
     this._lastReminderDate = date;
-    new import_obsidian14.Notice(t(this.settings, "dailyReminder"));
+    new import_obsidian15.Notice(t(this.settings, "dailyReminder"));
   }
   /**
    * Whether the day's journal already exists. The phone index is built lazily,
@@ -41045,7 +42211,7 @@ ${path}`)) return false;
     if (this.journalIndex?.isReady) await this.journalIndex.ensureReady?.(this.settings);
     const { folder, path, title } = this.getDailyNoteTarget(dateStr);
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian14.TFile) return existing;
+    if (existing instanceof import_obsidian15.TFile) return existing;
     if (!this._dailyNoteCreations) this._dailyNoteCreations = /* @__PURE__ */ new Map();
     const inFlight = this._dailyNoteCreations.get(path);
     if (inFlight) return inFlight;
@@ -41062,14 +42228,14 @@ ${path}`)) return false;
     const templatePath = resolveDailyNoteConfig(this.app, this.settings).template;
     if (templatePath) {
       const templateFile = this.app.vault.getAbstractFileByPath(String(templatePath).replace(/\.md$/, "") + ".md");
-      if (templateFile instanceof import_obsidian14.TFile) {
+      if (templateFile instanceof import_obsidian15.TFile) {
         const { plugins } = this.app;
         const tp = plugins?.getPlugin?.("templater-obsidian")?.templater;
         if (tp?.create_new_note_from_template) {
           const result = await tp.create_new_note_from_template(templateFile, folder, title, false);
-          if (result instanceof import_obsidian14.TFile) return result;
+          if (result instanceof import_obsidian15.TFile) return result;
           const created = this.app.vault.getAbstractFileByPath(path);
-          if (created instanceof import_obsidian14.TFile) return created;
+          if (created instanceof import_obsidian15.TFile) return created;
         }
         const content = await this.app.vault.read(templateFile);
         return this._createVaultFile(path, _resolveDailyNoteTemplate(content, dateStr, title));
@@ -41086,7 +42252,7 @@ ${path}`)) return false;
       return await this.app.vault.create(path, content);
     } catch (error) {
       const created = this.app.vault.getAbstractFileByPath(path);
-      if (created instanceof import_obsidian14.TFile) return created;
+      if (created instanceof import_obsidian15.TFile) return created;
       throw error;
     }
   }
@@ -41102,7 +42268,7 @@ ${path}`)) return false;
   }
   async ensureJournalFile(path, content) {
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian14.TFile) return existing;
+    if (existing instanceof import_obsidian15.TFile) return existing;
     await this.ensureFolder(parentVaultPath(path));
     return this.app.vault.create(path, content);
   }
@@ -41149,7 +42315,7 @@ ${path}`)) return false;
    */
   _handleJournalCreate(file) {
     this._handleJournalCreateOrModify(file);
-    if (!(file instanceof import_obsidian14.TFile) || file.extension !== "md") return;
+    if (!(file instanceof import_obsidian15.TFile) || file.extension !== "md") return;
     const path = file.path;
     const ctime = file.stat?.ctime;
     Promise.resolve(this.moodStore?.clearStaleTombstone?.(path, ctime)).then((cleared) => Promise.resolve(this.moodStore?.autoRecoverOrphan?.(path, ctime)).then((recovered) => recovered || cleared)).then((changed) => {
@@ -41159,7 +42325,7 @@ ${path}`)) return false;
   }
   _handleJournalDelete(file) {
     this._notifyCalendarImageChange(file);
-    if (!(file instanceof import_obsidian14.TFile) || file.extension !== "md") return;
+    if (!(file instanceof import_obsidian15.TFile) || file.extension !== "md") return;
     this._queueJournalWrite(
       "move deleted mood to orphan",
       () => this.moodStore.removeToOrphan(file.path),
@@ -41172,12 +42338,12 @@ ${path}`)) return false;
     if (oldPath && MEDIA_EXTENSIONS.includes(String(oldPath).split(".").pop()?.toLowerCase())) {
       this._invalidateMediaCaches(oldPath);
     }
-    if (!(file instanceof import_obsidian14.TFile) || file.extension !== "md") return;
+    if (!(file instanceof import_obsidian15.TFile) || file.extension !== "md") return;
     try {
       await this._journalWriteQueue.add(() => this.moodStore.rename(oldPath, file.path));
     } catch (error) {
       console.warn("[Dayline] rename mood metadata failed:", error?.message || error);
-      new import_obsidian14.Notice(t(this.settings, "moodMetadataRenameFailed", { error: error?.message || error }));
+      new import_obsidian15.Notice(t(this.settings, "moodMetadataRenameFailed", { error: error?.message || error }));
       return;
     }
     this.journalIndex.renameFile(oldPath, file.path);
@@ -41188,7 +42354,7 @@ ${path}`)) return false;
     }
   }
   _notifyCalendarImageChange(file) {
-    if (!(file instanceof import_obsidian14.TFile) || !MEDIA_EXTENSIONS.includes(file.extension?.toLowerCase())) return;
+    if (!(file instanceof import_obsidian15.TFile) || !MEDIA_EXTENSIONS.includes(file.extension?.toLowerCase())) return;
     if (this._isHeicThumbCachePath(file.path)) return;
     this._invalidateMediaCaches(file.path);
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE2)) {
@@ -41210,7 +42376,7 @@ ${path}`)) return false;
   }
   /** A cache file disappeared (deleted on another device): re-read freshness. */
   _handleHeicThumbCacheDelete(file) {
-    if (!(file instanceof import_obsidian14.TFile)) return;
+    if (!(file instanceof import_obsidian15.TFile)) return;
     if (!this._isHeicThumbCachePath(file.path)) return;
     this.heicThumbStore?.invalidateIndex?.();
   }
@@ -41221,7 +42387,7 @@ ${path}`)) return false;
    */
   _handleHeicThumbCacheChange(file) {
     if (!this.capabilities?.isMobile) return;
-    if (!(file instanceof import_obsidian14.TFile)) return;
+    if (!(file instanceof import_obsidian15.TFile)) return;
     if (!this._isHeicThumbCachePath(file.path)) return;
     if (this._heicThumbRefreshTimer) return;
     this._heicThumbRefreshTimer = window.setTimeout(() => {
@@ -41320,7 +42486,7 @@ ${path}`)) return false;
     return this._journalWriteQueue.add(task).catch((error) => {
       console.warn(`[Dayline] ${label} failed:`, error?.message || error);
       const detail = error instanceof Error ? error.message : String(error);
-      new import_obsidian14.Notice(formatNotice ? formatNotice(detail) : `${label}: ${detail}`);
+      new import_obsidian15.Notice(formatNotice ? formatNotice(detail) : `${label}: ${detail}`);
     });
   }
   /** Remove all overlay elements from markdown view containers. */
@@ -41354,7 +42520,7 @@ ${path}`)) return false;
     const calendarLeaf = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0];
     const provider = calendarLeaf?.view?._otdProvider;
     if (!provider) {
-      new import_obsidian14.Notice(t(this.settings, "calendarViewRequired"));
+      new import_obsidian15.Notice(t(this.settings, "calendarViewRequired"));
       return;
     }
     const token = ++this._otdRequestToken;
@@ -41363,7 +42529,7 @@ ${path}`)) return false;
       new OnThisDayModal(this.app, this, provider, month, day, entries).open();
     }).catch((err) => {
       console.warn("[Dayline] On This Day load failed:", err?.message || err);
-      new import_obsidian14.Notice(t(this.settings, "onThisDayLoadFailed", { error: err?.message || err }));
+      new import_obsidian15.Notice(t(this.settings, "onThisDayLoadFailed", { error: err?.message || err }));
     });
   }
   /* ----- Shared EXIF Tooltip (used by calendar view + note-image hover) ----- */
@@ -41452,7 +42618,7 @@ ${path}`)) return false;
    */
   _syncJournalEmbedExif(file, cache = null) {
     if (this.settings?.exifPersistMetadata !== true) return Promise.resolve();
-    if (!(file instanceof import_obsidian14.TFile) || file.extension !== "md") return Promise.resolve();
+    if (!(file instanceof import_obsidian15.TFile) || file.extension !== "md") return Promise.resolve();
     const path = file.path;
     if (!this._exifPersistInFlight) this._exifPersistInFlight = /* @__PURE__ */ new Map();
     if (!this._exifPersistPending) this._exifPersistPending = /* @__PURE__ */ new Set();
@@ -41478,7 +42644,7 @@ ${path}`)) return false;
       const link = embed?.link;
       if (!link) continue;
       const target = this.app.metadataCache.getFirstLinkpathDest(link, file.path);
-      if (!(target instanceof import_obsidian14.TFile)) continue;
+      if (!(target instanceof import_obsidian15.TFile)) continue;
       const extension = String(target.extension || "").toLowerCase();
       if (!IMAGE_EXTENSIONS.includes(extension)) continue;
       await this._getPersistedExifFields(target, file.path, link);
@@ -41525,7 +42691,7 @@ ${path}`)) return false;
   async _getPersistedExifFields(file, notePath, imageLink, options = {}) {
     const note = this.app.vault.getAbstractFileByPath(notePath);
     const normalizedLink = normalizeMediaLink(imageLink);
-    const frontmatter = note instanceof import_obsidian14.TFile ? this.app.metadataCache.getFileCache(note)?.frontmatter : null;
+    const frontmatter = note instanceof import_obsidian15.TFile ? this.app.metadataCache.getFileCache(note)?.frontmatter : null;
     const records = Array.isArray(frontmatter?._dayline_media_metadata) ? frontmatter._dayline_media_metadata : [];
     const cached = records.find((record) => record && (record.normalizedLink === normalizedLink || record.link === imageLink));
     const version = await this._statMediaVersion(file);
@@ -41536,7 +42702,7 @@ ${path}`)) return false;
     if (!Array.isArray(read) || read.length === 0) return [];
     const fields = read.map((field) => ({ ...field }));
     if (options.reverseGeocode !== false) await this._addExifPlace(fields);
-    if (note instanceof import_obsidian14.TFile && options.persist !== false) {
+    if (note instanceof import_obsidian15.TFile && options.persist !== false) {
       try {
         await this._persistExifFields(note, normalizedLink, fields, version);
       } catch (error) {
@@ -41546,7 +42712,7 @@ ${path}`)) return false;
     return fields;
   }
   async _persistExifFields(note, normalizedLink, fields, version = null) {
-    if (!(note instanceof import_obsidian14.TFile) || !Array.isArray(fields) || fields.length === 0) return;
+    if (!(note instanceof import_obsidian15.TFile) || !Array.isArray(fields) || fields.length === 0) return;
     const storedFields = fields.map((field) => ({ ...field }));
     await this.app.fileManager.processFrontMatter(note, (frontmatter) => {
       const records = Array.isArray(frontmatter._dayline_media_metadata) ? frontmatter._dayline_media_metadata.filter((record2) => record2?.normalizedLink !== normalizedLink) : [];
@@ -41572,6 +42738,10 @@ ${path}`)) return false;
     this._hasPersistedSettings = hasPersistedSettings;
     const data = raw && typeof raw === "object" ? raw : {};
     this.weatherCache = data.weatherCache || {};
+    this._releaseNotesShownVersion = this._releaseNotesHighWater(
+      this._releaseNotesShownVersion,
+      data[RELEASE_NOTES_VERSION_KEY2]
+    );
     this.weatherManualTemperature = data.weatherManualTemperature && typeof data.weatherManualTemperature === "object" ? data.weatherManualTemperature : {};
     this._weatherManualDeleted = /* @__PURE__ */ new Set();
     this.geocoderCache = data.geocoderCache && typeof data.geocoderCache === "object" ? data.geocoderCache : {};
@@ -41592,8 +42762,9 @@ ${path}`)) return false;
     delete this.settings.weatherCache;
     delete this.settings.weatherManualTemperature;
     delete this.settings.geocoderCache;
+    delete this.settings[RELEASE_NOTES_VERSION_KEY2];
   }
-  async saveSettings() {
+  async saveSettings({ releaseNotesVersion = null } = {}) {
     const settings = { ...this.settings };
     settings.weatherLanguage = getDisplayLanguage(settings);
     settings.onThisDayEntry = normalizeOnThisDayEntryMode(settings);
@@ -41606,10 +42777,18 @@ ${path}`)) return false;
     this.refreshJournalBlocks?.();
     await this._enqueueDataWrite((data) => {
       Object.assign(data, settings);
+      if (releaseNotesVersion) {
+        releaseNotesVersion = this._releaseNotesHighWater(data[RELEASE_NOTES_VERSION_KEY2], releaseNotesVersion);
+        data[RELEASE_NOTES_VERSION_KEY2] = releaseNotesVersion;
+      }
       data.weatherCache = _mergeCacheByKey(data.weatherCache, this.weatherCache);
       this._writeManualTemperature(data);
       data.geocoderCache = _mergeCacheByKey(data.geocoderCache, this.geocoderCache);
     });
+    if (releaseNotesVersion) {
+      this._releaseNotesShownVersion = releaseNotesVersion;
+      this._writeLocalReleaseNotesVersion(releaseNotesVersion);
+    }
   }
   /**
    * Obsidian Sync (or another device) can rewrite data.json while this instance
@@ -41714,7 +42893,7 @@ ${path}`)) return false;
   async refreshActiveWeather() {
     const calendar = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0]?.view;
     if (!calendar) {
-      new import_obsidian14.Notice(t(this.settings, "calendarViewRequired"));
+      new import_obsidian15.Notice(t(this.settings, "calendarViewRequired"));
       return;
     }
     try {
@@ -41731,7 +42910,7 @@ ${path}`)) return false;
   setActiveDateWeatherTemperature() {
     const calendar = this.app.workspace.getLeavesOfType(VIEW_TYPE2)[0]?.view;
     if (!calendar) {
-      new import_obsidian14.Notice(t(this.settings, "calendarViewRequired"));
+      new import_obsidian15.Notice(t(this.settings, "calendarViewRequired"));
       return;
     }
     calendar.openTemperatureEditor(calendar.activeDate || _daylineDate(this.settings));
@@ -41754,7 +42933,7 @@ ${path}`)) return false;
       leaf = workspace.getLeftLeaf(false);
     }
     if (!leaf) {
-      new import_obsidian14.Notice(t(this.settings, "calendarLeafCreateFailed"));
+      new import_obsidian15.Notice(t(this.settings, "calendarLeafCreateFailed"));
       return;
     }
     await leaf.setViewState({ type: VIEW_TYPE2, active: true });
@@ -41787,7 +42966,7 @@ ${path}`)) return false;
     }
   }
 };
-var CalendarView = class extends import_obsidian14.ItemView {
+var CalendarView = class extends import_obsidian15.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -41848,7 +43027,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       },
       groupLabel: t(this.plugin.settings, "daylineViewGroupLabel"),
       onSelect: (mode) => mode === "timeline" ? this.plugin.activateTimeline() : this.plugin.activateView(),
-      setIcon: import_obsidian14.setIcon
+      setIcon: import_obsidian15.setIcon
     });
   }
   /* ----- Lifecycle ----- */
@@ -41898,7 +43077,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         refresh.catch((error) => {
           console.warn("[Dayline] Initial calendar month load failed:", error?.message || error);
           this.monthCache.delete(this._monthKey(this.displayMonth));
-          new import_obsidian14.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+          new import_obsidian15.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
         });
       },
       (error) => {
@@ -41995,7 +43174,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
   }
   _handleActiveLeafChange() {
     const previousMonth = this._monthKey(this.displayMonth);
-    const activeView = this.app.workspace.getActiveViewOfType?.(import_obsidian14.View);
+    const activeView = this.app.workspace.getActiveViewOfType?.(import_obsidian15.View);
     if (shouldPreserveCalendarSelection(activeView, this)) return;
     this._syncActiveDate();
     if (usesPhoneLayout(this.plugin.capabilities) && this.activeDate) {
@@ -42011,7 +43190,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
   }
   /* ----- File change refresh (debounced) ----- */
   _onMediaChanged(file) {
-    if (!(file instanceof import_obsidian14.TFile)) return;
+    if (!(file instanceof import_obsidian15.TFile)) return;
     const extension = file.extension?.toLowerCase();
     if (!MEDIA_EXTENSIONS.includes(extension)) return;
     const affectedMonths = cachedMonthsReferencingMedia(
@@ -42031,7 +43210,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         } catch (error) {
           console.warn("[Dayline] Calendar image refresh failed:", error?.message || error);
           this.monthCache.delete(this._monthKey(this.displayMonth));
-          new import_obsidian14.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+          new import_obsidian15.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
         }
       })();
     }, 300);
@@ -42086,7 +43265,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         this._syncOnThisDayHeaderBadge();
       }).catch((error) => {
         console.warn("[Dayline] On This Day index refresh failed:", error?.message || error);
-        new import_obsidian14.Notice(t(this.plugin.settings, "onThisDayLoadFailed", { error: error?.message || error }));
+        new import_obsidian15.Notice(t(this.plugin.settings, "onThisDayLoadFailed", { error: error?.message || error }));
       });
     }
   }
@@ -42277,7 +43456,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       cls: "cal-nav cal-icon-button",
       attr: { type: "button", "data-calendar-focus": "previous", "aria-label": t(this.plugin.settings, "previousMonth"), title: t(this.plugin.settings, "previousMonth") }
     });
-    (0, import_obsidian14.setIcon)(prevBtn, "chevron-left");
+    (0, import_obsidian15.setIcon)(prevBtn, "chevron-left");
     prevBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       prevBtn.focus({ preventScroll: true });
@@ -42287,7 +43466,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       cls: "cal-nav cal-icon-button",
       attr: { type: "button", "data-calendar-focus": "next", "aria-label": t(this.plugin.settings, "nextMonth"), title: t(this.plugin.settings, "nextMonth") }
     });
-    (0, import_obsidian14.setIcon)(nextBtn, "chevron-right");
+    (0, import_obsidian15.setIcon)(nextBtn, "chevron-right");
     nextBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       nextBtn.focus({ preventScroll: true });
@@ -42300,7 +43479,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         cls: "cal-icon-button cal-today-button",
         attr: { type: "button", "data-calendar-focus": "today", "aria-label": t(this.plugin.settings, "today"), title: t(this.plugin.settings, "today") }
       });
-      (0, import_obsidian14.setIcon)(todayBtn, "calendar-check");
+      (0, import_obsidian15.setIcon)(todayBtn, "calendar-check");
       todayBtn.addEventListener("click", (event) => {
         event.stopPropagation();
         todayBtn.focus({ preventScroll: true });
@@ -42507,14 +43686,14 @@ var CalendarView = class extends import_obsidian14.ItemView {
       const entry = summary.entries.find((item) => item.path === summary.primaryEntryPath) ?? summary.entries[0];
       const actions = buildCalendarCellMenuSpec(summary, date);
       event.preventDefault();
-      const menu = new import_obsidian14.Menu();
+      const menu = new import_obsidian15.Menu();
       populateJournalMenu(menu, this.plugin.settings, actions, {
         open: () => this._openGridCell(painted.cell),
         createNote: () => this.plugin.createDailyNoteForDate(date).then((file) => this.plugin.openJournalFile(file)),
         mood: () => {
           const path = entry?.path || resolveDailyNotePath(this.app, this.plugin.settings, date);
           if (path) return this.plugin.openMoodPicker(path, { allowDateSelection: true, ensureFile: false });
-          new import_obsidian14.Notice(t(this.plugin.settings, "sourceDailyUnavailable"));
+          new import_obsidian15.Notice(t(this.plugin.settings, "sourceDailyUnavailable"));
         },
         toggleFavorite: () => this.plugin.toggleJournalFavorite(entry.path, entry),
         chooseCover: () => this.plugin.openJournalPhotoLightbox(entry),
@@ -42585,7 +43764,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       cls: "cal-icon-button cal-jump-apply",
       attr: { type: "button", "data-calendar-focus": "jump-apply", "aria-label": t(this.plugin.settings, "apply"), title: t(this.plugin.settings, "apply") }
     });
-    (0, import_obsidian14.setIcon)(apply, "check");
+    (0, import_obsidian15.setIcon)(apply, "check");
     const applyJump = () => {
       apply.focus({ preventScroll: true });
       const nextYear = Math.max(1, Math.min(9999, Number.parseInt(yearInput.value, 10) || this.displayMonth.getFullYear()));
@@ -42616,7 +43795,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     return this.buildMonthCache(targetMonth).then(() => this.render()).catch((error) => {
       console.warn("[Dayline] Calendar month jump failed:", error?.message || error);
       this.monthCache.delete(this._monthKey(targetMonth));
-      new import_obsidian14.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+      new import_obsidian15.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
     });
   }
   /* ----- EXIF Tooltip (delegates to plugin) ----- */
@@ -42718,7 +43897,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         title: t(this.plugin.settings, "weatherEditTemperature")
       }
     });
-    (0, import_obsidian14.setIcon)(editBtn, "pencil");
+    (0, import_obsidian15.setIcon)(editBtn, "pencil");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openTemperatureEditor(cardDate);
@@ -42733,7 +43912,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       cls: "cal-weather-refresh",
       attr: { "aria-label": localize(lang, "refresh"), title: localize(lang, "refresh") }
     });
-    (0, import_obsidian14.setIcon)(refreshBtn, "refresh-cw");
+    (0, import_obsidian15.setIcon)(refreshBtn, "refresh-cw");
     refreshBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this._performRefresh(cardDate, refreshBtn).catch((err) => {
@@ -42780,7 +43959,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         title: label
       }
     });
-    (0, import_obsidian14.setIcon)(btn, "history");
+    (0, import_obsidian15.setIcon)(btn, "history");
     const mmdd = dateStr.slice(5);
     if (this._otdDotCache?.has(mmdd)) {
       btn.createDiv({ cls: "cal-otd-header-badge", attr: { "aria-hidden": "true" } });
@@ -42820,7 +43999,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     });
     const photo = strip.querySelector(".cal-otd-strip-photo");
     const chevron = strip.querySelector(".cal-otd-strip-chevron");
-    if (chevron) (0, import_obsidian14.setIcon)(chevron, "chevron-right");
+    if (chevron) (0, import_obsidian15.setIcon)(chevron, "chevron-right");
     if (photo && preview.image) {
       const notePath = preview.imageNotePath || resolveDailyNotePath(this.app, this.plugin.settings, preview.imageDateStr || dateStr);
       this.plugin.thumbnailService?.load(preview.image, notePath).then((result) => {
@@ -42828,7 +44007,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       }).catch((error) => console.warn("[Dayline] On This Day thumbnail load failed:", error?.message || error));
     } else if (photo) {
       photo.classList.add("is-empty");
-      (0, import_obsidian14.setIcon)(photo, "history");
+      (0, import_obsidian15.setIcon)(photo, "history");
     }
     this._bindOnThisDayOpener(strip, dateStr);
   }
@@ -43025,10 +44204,10 @@ var CalendarView = class extends import_obsidian14.ItemView {
       onSubmit: (celsius, time) => {
         if (celsius == null) {
           this.weather.setManualTemperature(targetDate, null);
-          new import_obsidian14.Notice(t(settings, "weatherTemperatureCleared", { date: targetDate }));
+          new import_obsidian15.Notice(t(settings, "weatherTemperatureCleared", { date: targetDate }));
         } else {
           this.weather.setManualTemperature(targetDate, celsius, time);
-          new import_obsidian14.Notice(t(settings, "weatherTemperatureSaved", { date: targetDate }));
+          new import_obsidian15.Notice(t(settings, "weatherTemperatureSaved", { date: targetDate }));
         }
         this.render();
         this._syncNoteOverlays();
@@ -43088,9 +44267,9 @@ var CalendarView = class extends import_obsidian14.ItemView {
       this.render();
       const lang = getDisplayLanguage(this.plugin.settings);
       if (snap) {
-        new import_obsidian14.Notice(localize(lang, "weatherUpdated", dateStr));
+        new import_obsidian15.Notice(localize(lang, "weatherUpdated", dateStr));
       } else {
-        new import_obsidian14.Notice(localize(lang, "noDataFor", dateStr));
+        new import_obsidian15.Notice(localize(lang, "noDataFor", dateStr));
       }
     } catch (err) {
       if (isCurrent()) {
@@ -43098,7 +44277,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         this._weatherLoading = false;
         this._updateWeatherCardUI();
         const lang = getDisplayLanguage(this.plugin.settings);
-        new import_obsidian14.Notice(localize(lang, "refreshFailed", err.message || t(this.plugin.settings, "unknownError")));
+        new import_obsidian15.Notice(localize(lang, "refreshFailed", err.message || t(this.plugin.settings, "unknownError")));
       } else {
         abandonLoadingState();
       }
@@ -43168,7 +44347,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     return this.buildMonthCache(newMonth).then(() => this.render()).catch((error) => {
       console.warn("[Dayline] Calendar month load failed:", error?.message || error);
       this.monthCache.delete(this._monthKey(newMonth));
-      new import_obsidian14.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
+      new import_obsidian15.Notice(t(this.plugin.settings, "calendarMonthLoadFailed", { error: error?.message || error }));
     });
   }
   /** Move keyboard focus `step` days from `dateStr`, turning the month when the target leaves it. */
@@ -43194,7 +44373,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       return current?.date === dateStr ? current : entry;
     }).sort((a, b) => Number(b.path === primaryPath) - Number(a.path === primaryPath));
     const doc = cell.ownerDocument || document;
-    const menu = new import_obsidian14.Menu();
+    const menu = new import_obsidian15.Menu();
     for (const entry of entries) {
       const mood = this.plugin.moodStore?.get(entry.path) || entry.mood;
       const name = entry.title || String(entry.path).split("/").pop().replace(/\.md$/i, "");
@@ -43208,11 +44387,11 @@ var CalendarView = class extends import_obsidian14.ItemView {
   _openNote(dateStr, indexedPath) {
     const indexedFile = indexedPath && this.app.vault.getAbstractFileByPath(indexedPath);
     let path = indexedPath;
-    if (!(indexedFile instanceof import_obsidian14.TFile)) {
+    if (!(indexedFile instanceof import_obsidian15.TFile)) {
       try {
         path = resolveDailyNoteTarget(this.app, this.plugin.settings, dateStr).path;
       } catch (error) {
-        new import_obsidian14.Notice(t(this.plugin.settings, error instanceof Error ? error.message : "sourceDailyUnavailable"));
+        new import_obsidian15.Notice(t(this.plugin.settings, error instanceof Error ? error.message : "sourceDailyUnavailable"));
         return;
       }
     }
@@ -43224,10 +44403,10 @@ var CalendarView = class extends import_obsidian14.ItemView {
         this._triggerWeatherAfterOpen(dateStr);
       }).catch((error) => {
         console.warn("[Dayline] Open note failed:", error?.message || error);
-        new import_obsidian14.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+        new import_obsidian15.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
       });
     };
-    if (file instanceof import_obsidian14.TFile) {
+    if (file instanceof import_obsidian15.TFile) {
       openFileInLeaf(file);
     } else {
       new CreateNoteModal(this.app, this.plugin.settings, dateStr, () => {
@@ -43236,7 +44415,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
           window.setTimeout(() => this._triggerWeatherAfterOpen(dateStr), 500);
         }).catch((error) => {
           console.warn("[Dayline] Create daily note failed:", error?.message || error);
-          new import_obsidian14.Notice(t(this.plugin.settings, "createNoteFailed", { error: error?.message || error }));
+          new import_obsidian15.Notice(t(this.plugin.settings, "createNoteFailed", { error: error?.message || error }));
         });
       }).open();
     }
@@ -43277,7 +44456,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     const validJournalFiles = /* @__PURE__ */ new Set();
     for (const leaf of mdLeaves) {
       const file = leaf.view?.file;
-      if (!(file instanceof import_obsidian14.TFile)) continue;
+      if (!(file instanceof import_obsidian15.TFile)) continue;
       const entry = lookupEntry(file.path);
       if (!entry) continue;
       validJournalFiles.add(file.path);
@@ -43312,7 +44491,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       const mdLeaves = this.app.workspace.getLeavesOfType("markdown");
       for (const leaf of mdLeaves) {
         const file = leaf.view?.file;
-        if (!(file instanceof import_obsidian14.TFile)) continue;
+        if (!(file instanceof import_obsidian15.TFile)) continue;
         if (!indexedPaths.has(file.path)) continue;
         activeJournalLeaves.add(leaf);
         this._observeNoteImages(leaf);
@@ -43420,7 +44599,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     try {
       const notePath = this._notePathForElement(el);
       const file = this.app.metadataCache.getFirstLinkpathDest(src, notePath);
-      if (!(file instanceof import_obsidian14.TFile)) {
+      if (!(file instanceof import_obsidian15.TFile)) {
         loader.remove();
         return;
       }
@@ -43466,7 +44645,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       void (async () => {
         try {
           const file = this._resolveImageFile(img);
-          if (!(file instanceof import_obsidian14.TFile)) return;
+          if (!(file instanceof import_obsidian15.TFile)) return;
           if (!this.plugin._isCurrentExifHover(hoverToken)) return;
           this.plugin._showExifTooltip(img, null, true);
           const fields = await this.exifCache.get(file);
@@ -43569,7 +44748,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     button.type = "button";
     button.setAttribute("aria-label", t(this.plugin.settings, "mediaMetadata"));
     button.title = t(this.plugin.settings, "mediaMetadata");
-    (0, import_obsidian14.setIcon)(button, "info");
+    (0, import_obsidian15.setIcon)(button, "info");
     const onPointerDown = (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -43607,7 +44786,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       const embedSrc = el.getAttribute("src");
       if (embedSrc && notePath) {
         const f = this.app.metadataCache.getFirstLinkpathDest(embedSrc, notePath);
-        if (f instanceof import_obsidian14.TFile) return f;
+        if (f instanceof import_obsidian15.TFile) return f;
       }
     }
     let parent = el.parentElement;
@@ -43616,7 +44795,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
         const embedSrc = parent.getAttribute("src");
         if (embedSrc && notePath) {
           const f = this.app.metadataCache.getFirstLinkpathDest(embedSrc, notePath);
-          if (f instanceof import_obsidian14.TFile) return f;
+          if (f instanceof import_obsidian15.TFile) return f;
         }
         break;
       }
@@ -43639,12 +44818,12 @@ var CalendarView = class extends import_obsidian14.ItemView {
     if (vaultPath && normalized.startsWith(vaultPath)) {
       const relative = normalized.substring(vaultPath.length + 1);
       const f = this.app.vault.getAbstractFileByPath(relative);
-      if (f instanceof import_obsidian14.TFile) return f;
+      if (f instanceof import_obsidian15.TFile) return f;
     }
     const fileName = normalized.split("/").pop();
     if (fileName) {
       const f = this.app.vault.getAbstractFileByPath(fileName);
-      if (f instanceof import_obsidian14.TFile) return f;
+      if (f instanceof import_obsidian15.TFile) return f;
     }
     return null;
   }
@@ -43677,7 +44856,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     const myVersion = (this._overlayVersions.get(leaf) || 0) + 1;
     this._overlayVersions.set(leaf, myVersion);
     const currentFile = leaf.view?.file;
-    if (currentFile !== file || !(currentFile instanceof import_obsidian14.TFile)) return;
+    if (currentFile !== file || !(currentFile instanceof import_obsidian15.TFile)) return;
     const cache = this.app.metadataCache.getFileCache(currentFile);
     let snap = this.weather.getCachedSnapshot(dateStr) || cache?.frontmatter?._calendar_weather || null;
     if (snap && !this.weather.isSnapshotCompatible(snap)) snap = null;
@@ -43691,7 +44870,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
     }
     if (snap && !this.weather.isSnapshotCompatible(snap)) snap = null;
     const latestFile = leaf.view?.file;
-    if (this.closed || generation !== (this._overlayGeneration || 0) || this._overlayDates.get(leaf) !== dateStr || latestFile !== file || !(latestFile instanceof import_obsidian14.TFile)) return;
+    if (this.closed || generation !== (this._overlayGeneration || 0) || this._overlayDates.get(leaf) !== dateStr || latestFile !== file || !(latestFile instanceof import_obsidian15.TFile)) return;
     if (myVersion < (this._overlayVersions.get(leaf) || 0)) return;
     if (!snap) return;
     this._claimOverlay(container);
@@ -43732,7 +44911,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       cls: "cal-overlay-edit-temp",
       attr: { "aria-label": editLabel, title: editLabel }
     });
-    (0, import_obsidian14.setIcon)(editBtn, "pencil");
+    (0, import_obsidian15.setIcon)(editBtn, "pencil");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.openTemperatureEditor(dateStr, snap);
@@ -43742,7 +44921,7 @@ var CalendarView = class extends import_obsidian14.ItemView {
       cls: "cal-overlay-refresh",
       attr: { "aria-label": refreshLabel, title: refreshLabel }
     });
-    (0, import_obsidian14.setIcon)(refreshBtn, "refresh-cw");
+    (0, import_obsidian15.setIcon)(refreshBtn, "refresh-cw");
     refreshBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this._performOverlayRefresh(dateStr, refreshBtn, overlay).catch((err) => {
@@ -43823,13 +45002,13 @@ var CalendarView = class extends import_obsidian14.ItemView {
   }
   /* ----- Sync active date from the currently viewed leaf ----- */
   _syncActiveDate(leaf) {
-    leaf ?? (leaf = this.app.workspace.getActiveViewOfType?.(import_obsidian14.View)?.leaf);
+    leaf ?? (leaf = this.app.workspace.getActiveViewOfType?.(import_obsidian15.View)?.leaf);
     if (!leaf) {
       this._clearActiveDate();
       return;
     }
     const file = leaf.view?.file;
-    if (!(file instanceof import_obsidian14.TFile)) {
+    if (!(file instanceof import_obsidian15.TFile)) {
       this._clearActiveDate();
       return;
     }
@@ -43864,20 +45043,20 @@ var CalendarView = class extends import_obsidian14.ItemView {
     const missingDates = dateStrs.filter((date) => !this.weather.hasCachedSnapshot(date));
     const lang = getDisplayLanguage(this.plugin.settings);
     if (missingDates.length === 0) {
-      new import_obsidian14.Notice(localize(lang, "s_backfillAllDone"));
+      new import_obsidian15.Notice(localize(lang, "s_backfillAllDone"));
       return;
     }
-    new import_obsidian14.Notice(localize(lang, "s_backfillStarted", missingDates.length));
+    new import_obsidian15.Notice(localize(lang, "s_backfillStarted", missingDates.length));
     await this.weather.bulkBackfill(missingDates, (done, total) => {
       if (done % 5 === 0 || done === total) {
-        new import_obsidian14.Notice(localize(lang, "s_backfillProgress", done, total));
+        new import_obsidian15.Notice(localize(lang, "s_backfillProgress", done, total));
       }
     });
-    new import_obsidian14.Notice(localize(lang, "s_backfillDone", missingDates.length));
+    new import_obsidian15.Notice(localize(lang, "s_backfillDone", missingDates.length));
     this.render();
   }
 };
-var MobileDaylineView = class extends import_obsidian14.ItemView {
+var MobileDaylineView = class extends import_obsidian15.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -43900,7 +45079,7 @@ var MobileDaylineView = class extends import_obsidian14.ItemView {
       this.redirectTimer = null;
       this.plugin._redirectLegacyMobileDaylineLeaf(this.leaf).catch((error) => {
         console.warn("[Dayline] Could not migrate legacy mobile view:", error?.message || error);
-        new import_obsidian14.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
+        new import_obsidian15.Notice(t(this.plugin.settings, "openNoteFailed", { error: error?.message || error }));
       }).finally(() => {
         this.redirecting = false;
       });
@@ -43911,7 +45090,7 @@ var MobileDaylineView = class extends import_obsidian14.ItemView {
     this.redirectTimer = null;
   }
 };
-var CreateNoteModal = class extends import_obsidian14.Modal {
+var CreateNoteModal = class extends import_obsidian15.Modal {
   constructor(app, settings, dateStr, onConfirm) {
     super(app);
     this.settings = settings;
