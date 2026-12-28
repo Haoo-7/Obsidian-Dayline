@@ -2,7 +2,25 @@
 .omo/
 .commandcode/
 .qoder/
+/.oil-ui/
+/.workbuddy/
+/.zcodeignore
 node_modules/
 dist/
 output/
 tablet-variant/
+
+# Local design drafts, review records, and UI exploration artifacts.
+/Dayline 插件设计方案.md
+/docs/ui-explorations/
+/docs/code-review-*.md
+/docs/review-fix-*.md
+/docs/ui-review-*.md
+/docs/plans/
+/docs/superpowers/
+
+# Retired or duplicate presentation assets kept locally.
+/screenshots/calendar-sidebar-preview.png
+/showcase/dayline-sandbox-calendar-timeline.png
+/showcase/dayline-sandbox-showcase.png
+/assets/dayline-wordmark.svg

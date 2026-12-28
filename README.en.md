@@ -6,6 +6,10 @@
   <img src="./assets/readme/hero.svg" width="100%" alt="Dayline, a visual journal for Obsidian">
 </p>
 
+<p align="center">
+  <a href="https://haoo-7.github.io/Obsidian-Dayline/"><strong>See the Dayline product page →</strong></a>
+</p>
+
 # Dayline Journal
 
 <p align="center"><a href="https://github.com/Haoo-7/Obsidian-Dayline/releases"><img src="https://img.shields.io/github/v/release/Haoo-7/Obsidian-Dayline?label=release&color=047857&labelColor=454545&style=flat" alt="release"></a> <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-c2410c?style=flat&labelColor=454545" alt="Obsidian"> <img src="https://img.shields.io/badge/platform-Desktop%20%C2%B7%20Mobile-1d4ed8?style=flat&labelColor=454545" alt="platform"> <a href="https://github.com/Haoo-7/Obsidian-Dayline/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-a16207?style=flat&labelColor=454545" alt="license"></a></p>
