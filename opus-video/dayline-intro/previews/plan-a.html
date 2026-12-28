@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Plan A · 一天一格 · shot 3</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F4F6F3; }
+  body { font-family: "PingFang SC", -apple-system, "Microsoft YaHei", "Noto Sans SC", sans-serif; color: #17191E; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .brand { position: absolute; left: 120px; top: 84px; display: flex; align-items: center; gap: 16px; }
+  .brand svg { width: 58px; height: 37px; color: #0D1318; }
+  .brand b { font-size: 27px; font-weight: 760; letter-spacing: 1px; }
+  .brand span { display: block; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: #737984; letter-spacing: .5px; }
+  .caption { position: absolute; left: 120px; top: 360px; }
+  .chapter { font: 600 20px ui-monospace, SFMono-Regular, Menlo, monospace; color: #F1694D; letter-spacing: 2px; }
+  .line { font-size: 76px; font-weight: 760; line-height: 1.22; letter-spacing: 1px; }
+  .sub { margin-top: 30px; font-size: 28px; color: #606671; line-height: 1.6; }
+  .caption > div { will-change: auto; }
+  #lines { position: absolute; inset: 0; pointer-events: none; }
+  .pill { position: absolute; padding: 10px 22px; border-radius: 999px; background: #fff; font-size: 23px; font-weight: 600;
+    white-space: nowrap; box-shadow: 0 6px 22px rgba(23,25,30,.16), 0 0 0 1px rgba(23,25,30,.05); transform-origin: center; }
+  .pill i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; vertical-align: 2px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world"></div>
+  <svg id="lines" width="1920" height="1080"></svg>
+  <div class="brand" id="brand">
+    <svg viewBox="0 0 354 225"><g transform="translate(-94 -159)">
+      <path fill="currentColor" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>
+      <path fill="currentColor" fill-rule="evenodd" d="M204 160 C264 160 315 211 315 272 C315 333 265 383 204 383 C144 383 94 333 94 273 C94 213 144 160 204 160 Z M204 185 C158 185 119 225 119 273 C119 320 157 359 204 359 C220 359 235 355 247 348 C230 326 220 301 220 273 C220 244 230 218 247 196 C234 189 220 185 204 185 Z"/>
+      <path fill="#F1694D" d="M267 212 C282 229 291 250 291 273 C291 296 282 318 267 334 C252 317 244 296 244 273 C244 250 252 228 267 212 Z"/>
+    </g></svg>
+    <div><b>DAYLINE</b><span>OBSIDIAN 日记插件</span></div>
+  </div>
+  <div class="caption">
+    <div class="chapter" id="c0">01 · 日历</div>
+    <div class="line" id="c1">每一天，</div>
+    <div class="line" id="c2">都有一张封面。</div>
+    <div class="sub" id="c3">日记里的图片，自动成为日期格的背景</div>
+  </div>
+</div>
+<script src="calendar.js"></script>
+<script>
+window.ready = false;
+const { clamp, lerp, smoothstep, spring } = Motion;
+const world = document.getElementById('world');
+const svg = document.getElementById('lines');
+const stage = document.getElementById('stage');
+const cal = DaylineCal.build(world, { mediaBase: '../source/media' });
+const C = cal.CELL;
+
+// Points of interest inside a cell, in world units relative to the cell's top-left.
+const PART = { cover: [C / 2, C / 2 - 6], cloud: [C - 27, 24], mood: [21.5, C - 21.5], count: [C - 24, C - 22] };
+// Small parts get a ring around them so the callout never covers what it names; 0 = solid dot.
+const RING = { cover: 0, cloud: 27, mood: 17, count: 22 };
+const FOCUS = [18, 5];
+// Each callout: target cell + part, pill centre in screen px, appear time.
+const CALLOUTS = [
+  { text: '封面', day: 18, part: 'cover', at: [1782, 780], t0: 0.70 },
+  { text: '心情', day: 18, part: 'mood', at: [1452, 780], t0: 0.85, dot: DaylineCal.MOOD[2] },
+  { text: '天气', day: 18, part: 'cloud', at: [1808, 494], t0: 1.00 },
+  { text: '同日多篇', day: 5, part: 'count', at: [1590, 420], t0: 1.15 },
+];
+const pills = CALLOUTS.map((c) => {
+  const pill = document.createElement('div');
+  pill.className = 'pill';
+  pill.innerHTML = (c.dot ? `<i style="background:${c.dot}"></i>` : '') + c.text;
+  stage.appendChild(pill);
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('stroke', '#17191E');
+  line.setAttribute('stroke-width', '2');
+  line.setAttribute('stroke-linecap', 'round');
+  const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  dot.setAttribute('r', '6');
+  dot.setAttribute('fill', '#17191E');
+  dot.setAttribute('stroke', '#fff');
+  dot.setAttribute('stroke-width', '2.5');
+  svg.appendChild(line);
+  svg.appendChild(dot);
+  return { pill, line, dot };
+});
+
+// Camera: slow push from 1.14 to 1.2 while cell 18 stays pinned on screen.
+const ANCHOR = [1621.6, 620.8];
+function camera(t) {
+  const s = lerp(1.14, 1.2, 1 - Math.pow(1 - clamp(t / 1.8), 3));
+  const c = cal.cells[18];
+  return { s, tx: ANCHOR[0] - (c.x + C / 2) * s, ty: ANCHOR[1] - (c.y + C / 2) * s };
+}
+
+window.render = function (t) {
+  const cam = camera(t);
+  world.style.transform = `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.s})`;
+  const toScreen = (x, y) => [cam.tx + x * cam.s, cam.ty + y * cam.s];
+
+  // Everything except the focus cells recedes into a light fog.
+  const fog = 0.62 * smoothstep(0.15, 0.75, t);
+  for (const [day, cell] of Object.entries(cal.cells)) {
+    const focus = FOCUS.includes(Number(day));
+    cell.veil.style.opacity = focus ? 0 : fog;
+    if (focus) {
+      const k = spring(t - 0.3, 15, 0.72);
+      cell.el.style.transform = `scale(${1 + 0.06 * k})`;
+      cell.el.style.zIndex = 3;
+      const ring = Number(day) === 18 ? `0 0 0 ${3 * k}px #7B61FF,` : '';
+      cell.el.style.boxShadow = `${ring} 0 ${18 * k}px ${40 * k}px rgba(23,25,30,${0.28 * k})`;
+    }
+  }
+
+  CALLOUTS.forEach((c, i) => {
+    const { pill, line, dot } = pills[i];
+    const k = spring(t - c.t0, 22, 0.8);
+    const cell = cal.cells[c.day];
+    // Focus cells scale about their centre; follow that so the dot lands on the part.
+    const grow = 1 + 0.06 * spring(t - 0.3, 15, 0.72);
+    const px = cell.x + C / 2 + (PART[c.part][0] - C / 2) * grow;
+    const py = cell.y + C / 2 + (PART[c.part][1] - C / 2) * grow;
+    const [tx, ty] = toScreen(px, py);
+    const [ax, ay] = c.at;
+    const ring = RING[c.part];
+    const len = Math.hypot(ax - tx, ay - ty);
+    const sx = tx + ((ax - tx) / len) * ring, sy = ty + ((ay - ty) / len) * ring;
+    const draw = clamp((t - c.t0) / 0.28);
+    line.setAttribute('x1', sx);
+    line.setAttribute('y1', sy);
+    line.setAttribute('x2', lerp(sx, ax, draw));
+    line.setAttribute('y2', lerp(sy, ay, draw));
+    line.style.opacity = draw > 0 ? 1 : 0;
+    dot.setAttribute('cx', tx);
+    dot.setAttribute('cy', ty);
+    if (ring) {
+      dot.setAttribute('r', ring * (0.6 + 0.4 * clamp(k)));
+      dot.setAttribute('fill', 'none');
+      dot.setAttribute('stroke', '#fff');
+      dot.setAttribute('stroke-width', '3');
+      dot.style.opacity = clamp(k * 1.4);
+      dot.style.filter = 'drop-shadow(0 1px 3px rgba(0,0,0,.45))';
+    } else {
+      dot.setAttribute('r', 6 * clamp(k * 1.4));
+    }
+    const w = pill.offsetWidth, h = pill.offsetHeight;
+    pill.style.left = ax - w / 2 + 'px';
+    pill.style.top = ay - h / 2 + 'px';
+    const pk = spring(t - c.t0 - 0.12, 22, 0.8);
+    pill.style.opacity = clamp(pk * 1.6);
+    pill.style.transform = `translateY(${(1 - pk) * 14}px) scale(${0.86 + 0.14 * pk})`;
+  });
+
+  // Caption rises line by line with a heavy spring.
+  ['brand', 'c0', 'c1', 'c2', 'c3'].forEach((id, i) => {
+    const k = spring(t - (i === 0 ? 0 : 0.05 + i * 0.12), 10, 0.9);
+    const node = document.getElementById(id);
+    node.style.opacity = clamp(k * 1.3);
+    node.style.transform = `translateY(${(1 - k) * 26}px)`;
+  });
+};
+
+Promise.all([document.fonts.ready, cal.loaded]).then(() => { window.render(0); window.ready = true; });
+</script>
+</body>
+</html>
