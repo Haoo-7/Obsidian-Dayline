@@ -2116,7 +2116,16 @@ input.cal-wt-value:focus-visible {
 .dayline-month-label { left: 10px; font-size: clamp(18px, 4cqi, 24px); font-weight: var(--font-bold); overflow: hidden; max-width: 65%; text-overflow: ellipsis; }
 .dayline-month-count { right: 10px; bottom: 11px; font-size: var(--font-ui-small); font-weight: var(--font-normal); }
 .dayline-photo-gallery button:focus-visible, .dayline-card-favorite:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
-.journal-timeline-entry .dayline-card-favorite { position: absolute; top: 5px; right: 0; width: 28px; height: 28px; padding: 0; box-shadow: none; color: var(--text-muted); background: transparent; }
+.journal-timeline-entry .dayline-card-favorite { position: absolute; top: 5px; right: 0; width: 28px; height: 28px; padding: 0; box-shadow: none; color: var(--text-muted); background: transparent; opacity: 0; transition: opacity 120ms ease, color 120ms ease; }
+/* Reveal an unfavorited star with its card, but keep it focusable so keyboard
+   users can still reach it. Favorited stars stay visible, and touch devices
+   have no hover so they keep every star visible. */
+.journal-timeline-entry:hover .dayline-card-favorite,
+.journal-timeline-entry:focus-within .dayline-card-favorite { opacity: 1; }
+@media (hover: none) {
+  .journal-timeline-entry .dayline-card-favorite { opacity: 1; }
+}
+.journal-timeline-entry .dayline-card-favorite[aria-pressed='true'] { opacity: 1; }
 .journal-timeline-entry .dayline-card-favorite[aria-pressed='true'], .dayline-modal-actions button[aria-pressed='true'] { color: var(--text-accent); }
 .dayline-card-favorite[aria-pressed='true'] svg, .dayline-modal-actions [aria-pressed='true'] svg { fill: currentColor; }
 .journal-timeline-entry:not(.has-thumbnail) .journal-timeline-entry-body { padding-inline-end: 30px; }
@@ -2351,7 +2360,7 @@ body.dayline-phone .cal-sidebar .cal-mood-empty {
   .journal-timeline-heading h2 { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .journal-mood-picker *, .journal-timeline-entry, .cal-note-overlay, .cal-note-overlay .spin {
+  .journal-mood-picker *, .journal-timeline-entry, .journal-timeline-entry .dayline-card-favorite, .cal-note-overlay, .cal-note-overlay .spin {
     transition: none !important;
     animation: none !important;
   }
