@@ -6,6 +6,10 @@
   <img src="./assets/readme/hero.zh-CN.svg" width="100%" alt="Dayline：Obsidian 可视化日记插件">
 </p>
 
+<p align="center">
+  <a href="https://haoo-7.github.io/Obsidian-Dayline/"><strong>查看 Dayline 产品介绍网页 →</strong></a>
+</p>
+
 # Dayline Journal
 
 Dayline 把一文件夹的 Markdown 每日笔记变成 Obsidian 里的可视化日记。你可以在月历中查看一天，在时间线里搜索过去，记录心情和天气，同时不必移动或改写原有笔记。
