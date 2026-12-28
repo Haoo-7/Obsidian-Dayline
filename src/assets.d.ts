@@ -14,3 +14,9 @@ declare module '*.svg?raw' {
   const value: string;
   export default value;
 }
+
+/** Raw Markdown source; esbuild (`text` loader) and Vitest resolve this to the file's contents. */
+declare module '*.md?raw' {
+  const value: string;
+  export default value;
+}

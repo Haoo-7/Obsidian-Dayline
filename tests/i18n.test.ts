@@ -193,7 +193,8 @@ describe('nine-language key parity and count plurals', () => {
     // Following core Daily Notes adds seven source labels and error messages.
     // Independent daily-note settings also provide a live path preview.
     // Following shows the core configuration under its own heading.
-    expect(englishKeys).toHaveLength(379);
+    // Release notes add 17 labels for settings, the modal, sponsorship and the command.
+    expect(englishKeys).toHaveLength(396);
     expect(englishKeys).not.toContain('reminderHourPrompt');
     expect(englishKeys).not.toContain('thisMonth');
 

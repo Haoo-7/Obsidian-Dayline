@@ -112,6 +112,17 @@ const {
   resolveMobileJournalLeaf,
 } = require('./dayline-mobile');
 const { collectMobileDiagnostics, formatMobileDiagnostics } = require('./mobile-diagnostics');
+const {
+  RELEASE_NOTES_LOCAL_STORAGE_KEY,
+  RELEASE_NOTES_START_DELAY_MS,
+  RELEASE_NOTES_VERSION_KEY,
+  buildReleaseNotesMarkdown,
+  higherShownVersion,
+  parseReleaseNotesChangelog,
+  resolveAutoShowDecision,
+} = require('./release-notes');
+const { ReleaseNotesModal } = require('./release-notes-modal');
+const changelogMarkdown = require('../CHANGELOG.md?raw');
 
 const VIEW_TYPE = 'calendar-sidebar-view';
 const OVERLAY_ATTR = 'data-cal-weather-overlay';
@@ -122,6 +133,9 @@ const HEIC_THUMB_PREWARM_DELAY_MS = 8000;
 const HEIC_THUMB_PREWARM_SESSION_LIMIT = 300;
 const HEIC_THUMB_PREWARM_IDLE_TIMEOUT_MS = 2000;
 const HEIC_THUMB_PREWARM_FALLBACK_DELAY_MS = 250;
+const RELEASE_NOTES_MANUAL_VERSION_LIMIT = 5;
+const RELEASE_NOTES_MAX_DEFER_ATTEMPTS = 4;
+const RELEASE_NOTES_RETRY_DELAY_MS = 3000;
 
 /* ============================================================
    Plugin Entry
@@ -183,6 +197,8 @@ const DEFAULT_SETTINGS = {
   mirrorMoodToFrontmatter: false,
   reminderEnabled: false,
   reminderHour: 21,
+  // --- Release notes ---
+  showReleaseNotesOnUpdate: true,
 };
 
 /**
@@ -223,10 +239,17 @@ class DaylinePlugin extends Plugin {
     this._onboardingTour = null;
     this._onboardingAttempted = false;
     this._onboardingMoodModal = null;
+    this._unloading = false;
     // A first-run tour defers its one and only data.json write to the end.
     this._onboardingStartedFresh = false;
     this._onboardingSuppressVisibilityPersist = false;
     this._hasPersistedSettings = false;
+    // Release notes: one auto-check per load, one modal instance at a time.
+    this._releaseNotesTimer = null;
+    this._releaseNotesAttemptCount = 0;
+    this._releaseNotesAttempted = false;
+    this._releaseNotesModal = null;
+    this._releaseNotesParts = null;
     // Insert-time EXIF sync state: one run per note at a time, with a coalesced
     // rerun when an event arrives while that run is still in flight.
     this._exifPersistInFlight = new Map();
@@ -414,6 +437,13 @@ class DaylinePlugin extends Plugin {
           void this.startOnboardingTour({ replay: true });
         },
       }),
+      releaseNotesCommand: this.addCommand({
+        id: 'show-release-notes',
+        name: t(this.settings, 'releaseNotesCommand'),
+        callback: () => {
+          this.openReleaseNotes();
+        },
+      }),
     };
 
     // Settings tab
@@ -496,6 +526,7 @@ class DaylinePlugin extends Plugin {
 
   /** Remove all note overlays and clear state on unload. */
   async onunload() {
+    this._unloading = true;
     window.clearTimeout(this._weatherSaveTimer);
     window.clearTimeout(this._weatherCleanupTimer);
     window.clearTimeout(this._geocoderSaveTimer);
@@ -518,6 +549,15 @@ class DaylinePlugin extends Plugin {
     this._onboardingTour?.destroy();
     this._onboardingTour = null;
     this._onboardingMoodModal = null;
+    window.clearTimeout(this._releaseNotesTimer);
+    this._releaseNotesTimer = null;
+    const releaseNotesModal = this._releaseNotesModal;
+    this._releaseNotesModal = null;
+    try {
+      releaseNotesModal?.close?.();
+    } catch (error) {
+      console.warn('[Dayline] Could not close release notes on unload:', error?.message || error);
+    }
     this._unbindCapabilityRefresh();
     this._mobileQuickEntry?.dispose();
     this._mobileQuickEntry = null;
@@ -968,30 +1008,40 @@ class DaylinePlugin extends Plugin {
       seenVersion: this.settings.onboardingSeenVersion,
       hasPersistedSettings: this._hasPersistedSettings === true,
     });
-    if (decision === 'skip') return;
+    if (decision === 'skip') {
+      this._scheduleReleaseNotesStartupCheck();
+      return;
+    }
     if (decision === 'mark-seen') {
       await this.markOnboardingSeen();
       return;
     }
-    // Only the main window hosts the overlay; a popout would paint a second
-    // spotlight over a different document.
+    // Only the main window hosts the overlay.
     if (typeof document === 'undefined' || !document.body) return;
     if (this.app.workspace.containerEl?.ownerDocument !== document) return;
-    // The first step highlights the month grid, which only exists once the
-    // index is built. Waiting here keeps a big vault from skipping the tour.
-    await this._waitAtMost(this.ensureJournalIndexReady(), 10000);
+    // Reserve the tour before awaiting the index so manual notes cannot open
+    // while the calendar is still loading.
     this._onboardingStartedFresh = true;
-    this._onboardingSuppressVisibilityPersist = true;
-    const started = await this.startOnboardingTour({ replay: false });
-    if (!started) {
-      this._onboardingStartedFresh = false;
-      this._onboardingSuppressVisibilityPersist = false;
+    try {
+      await this._waitAtMost(this.ensureJournalIndexReady(), 10000);
+      if (this._unloading) return;
+      this._onboardingSuppressVisibilityPersist = true;
+      await this.startOnboardingTour({ replay: false });
+    } finally {
+      if (!this._onboardingTour) {
+        this._onboardingStartedFresh = false;
+        this._onboardingSuppressVisibilityPersist = false;
+      }
     }
   }
 
   /** Command and settings entry point; also the fresh-install path. */
   async startOnboardingTour(options = {}) {
     if (this._onboardingTour) return false;
+    if (this._releaseNotesTimer) {
+      window.clearTimeout(this._releaseNotesTimer);
+      this._releaseNotesTimer = null;
+    }
     // The settings pane covers the window the tour is about to point at.
     if (options.replay === true) {
       try {
@@ -1031,14 +1081,209 @@ class DaylinePlugin extends Plugin {
       this.settings.showTimelineView = preferences.showTimelineView === true;
     }
     this.settings.onboardingSeenVersion = ONBOARDING_TOUR_VERSION;
-    await this.saveSettings();
+    // Record the installed version in the same write, even if another modal
+    // would block the startup check until the next launch.
+    this._releaseNotesAttempted = true;
+    const releaseNotesVersion = this._releaseNotesHighWater(this._readLocalReleaseNotesVersion(), this.manifest?.version);
+    await this.saveSettings({ releaseNotesVersion });
   }
 
   /** Persist "already seen". Written after skipping as well as after finishing. */
   async markOnboardingSeen() {
-    if (isOnboardingSeen(this.settings.onboardingSeenVersion)) return;
-    this.settings.onboardingSeenVersion = ONBOARDING_TOUR_VERSION;
-    await this.saveSettings();
+    if (!isOnboardingSeen(this.settings.onboardingSeenVersion)) {
+      this.settings.onboardingSeenVersion = ONBOARDING_TOUR_VERSION;
+      await this.saveSettings();
+    }
+    this._scheduleReleaseNotesStartupCheck();
+  }
+
+  /* ============================================================
+     Release notes ("What's new")
+     ============================================================ */
+
+  _releaseNotesChangelogParts() {
+    if (!this._releaseNotesParts) {
+      try {
+        this._releaseNotesParts = parseReleaseNotesChangelog(changelogMarkdown);
+      } catch (error) {
+        console.warn('[Dayline] Release notes parse failed:', error?.message || error);
+        this._releaseNotesParts = [];
+      }
+    }
+    return this._releaseNotesParts;
+  }
+
+  _readLocalReleaseNotesVersion() {
+    try {
+      const value = this.app?.loadLocalStorage?.(RELEASE_NOTES_LOCAL_STORAGE_KEY);
+      return typeof value === 'string' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Numeric semver high-water mark, safe when a test harness stubs modules as `{}`. */
+  _releaseNotesHighWater(a, b) {
+    if (typeof higherShownVersion !== 'function') return null;
+    return higherShownVersion(a, b) || null;
+  }
+
+  _writeLocalReleaseNotesVersion(version) {
+    try {
+      this.app?.saveLocalStorage?.(RELEASE_NOTES_LOCAL_STORAGE_KEY, version);
+    } catch (error) {
+      console.warn('[Dayline] Release notes local marker save failed:', error?.message || error);
+    }
+  }
+
+  /** Persist only the release-notes marker, merging against on-disk data. */
+  async _persistReleaseNotesVersion(version) {
+    if (!version) return;
+    const current = this._releaseNotesHighWater(this._releaseNotesShownVersion, version) || version;
+    this._releaseNotesShownVersion = current;
+    this._writeLocalReleaseNotesVersion(current);
+    // Fresh installs must not create `data.json` just to record the marker:
+    // the onboarding tour relies on "no data.json" to offer itself on reload.
+    const tourSeen = typeof isOnboardingSeen === 'function' && isOnboardingSeen(this.settings.onboardingSeenVersion);
+    if (this._hasPersistedSettings !== true && !tourSeen) return;
+    await this._enqueueDataWrite((data) => {
+      const merged = this._releaseNotesHighWater(data[RELEASE_NOTES_VERSION_KEY], current) || current;
+      data[RELEASE_NOTES_VERSION_KEY] = merged;
+    }).catch((error) => {
+      console.warn('[Dayline] Release notes marker save failed:', error?.message || error);
+    });
+  }
+
+  _scheduleReleaseNotesStartupCheck(delayMs = RELEASE_NOTES_START_DELAY_MS) {
+    if (this._unloading || this._releaseNotesAttempted || this._releaseNotesTimer) return;
+    if (this._onboardingTour || this._onboardingStartedFresh) return;
+    this._releaseNotesTimer = window.setTimeout(() => {
+      this._releaseNotesTimer = null;
+      void this._maybeShowReleaseNotesOnStartup().catch((error) => {
+        console.warn('[Dayline] Release notes check failed:', error?.message || error);
+      });
+    }, delayMs);
+  }
+
+  /** True when another modal (Obsidian's release notes, a prompt, settings) is on screen. */
+  _hasBlockingModalForReleaseNotes() {
+    if (this._onboardingTour || this._onboardingStartedFresh) return true;
+    const doc = this.app?.workspace?.containerEl?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    if (doc?.querySelectorAll) {
+      const openModal = Array.from(doc.querySelectorAll('.modal-container')).some((el) => {
+        if (!el.isConnected || el.hidden) return false;
+        return el.style?.display !== 'none';
+      });
+      if (openModal) return true;
+    }
+    const settingsModal = this.app?.setting;
+    if (settingsModal && (settingsModal.isOpen === true || settingsModal._lastShownModalEl?.isConnected === true)) return true;
+    return false;
+  }
+
+  async _maybeShowReleaseNotesOnStartup() {
+    if (this._releaseNotesAttempted || this._unloading) return;
+    if (this._onboardingStartedFresh || this._onboardingTour) return;
+    if (typeof resolveAutoShowDecision !== 'function' || typeof buildReleaseNotesMarkdown !== 'function') return;
+
+    // Only decide after a marker write or an actual open, so a deferred check
+    // still gets its turn once the screen clears. Give up after a few retries.
+    if (this._hasBlockingModalForReleaseNotes()) {
+      this._releaseNotesAttemptCount = (this._releaseNotesAttemptCount || 0) + 1;
+      if (this._releaseNotesAttemptCount <= RELEASE_NOTES_MAX_DEFER_ATTEMPTS) {
+        this._scheduleReleaseNotesStartupCheck(RELEASE_NOTES_RETRY_DELAY_MS);
+      }
+      return;
+    }
+
+    const currentVersion = String(this.manifest?.version || '');
+    const localVersion = this._readLocalReleaseNotesVersion();
+    const syncedVersion = this._releaseNotesShownVersion ?? this.settings[RELEASE_NOTES_VERSION_KEY];
+    const decision = resolveAutoShowDecision({
+      currentVersion,
+      lastShownVersion: syncedVersion,
+      localLastShownVersion: localVersion,
+      enabled: this.settings.showReleaseNotesOnUpdate !== false,
+      hasPersistedSettings: this._hasPersistedSettings === true,
+    });
+
+    if (decision.action === 'mark') {
+      this._releaseNotesAttempted = true;
+      await this._persistReleaseNotesVersion(decision.version);
+      return;
+    }
+    if (decision.action !== 'show') return;
+
+    // Never open two modals back-to-back with the onboarding tour.
+    this._releaseNotesAttempted = true;
+    const built = buildReleaseNotesMarkdown(this._releaseNotesChangelogParts(), {
+      fromVersion: decision.fromVersion,
+      toVersion: decision.toVersion,
+      displayLanguage: getDisplayLanguage(this.settings),
+    });
+    if (!built || !built.found) {
+      await this._persistReleaseNotesVersion(decision.toVersion);
+      return;
+    }
+    this._openReleaseNotesModal(built, {
+      fromVersion: decision.fromVersion,
+      toVersion: decision.toVersion,
+      markVersion: currentVersion,
+    });
+  }
+
+  /** Manual entry point (command palette and settings). Never advances the marker. */
+  openReleaseNotes() {
+    if (this._onboardingStartedFresh || this._onboardingTour) return false;
+    try {
+      this.app.setting?.close?.();
+    } catch (error) {
+      console.warn('[Dayline] Could not close settings before release notes:', error?.message || error);
+    }
+    const currentVersion = String(this.manifest?.version || '');
+    const built = buildReleaseNotesMarkdown(this._releaseNotesChangelogParts(), {
+      fromVersion: null,
+      toVersion: currentVersion,
+      displayLanguage: getDisplayLanguage(this.settings),
+      recentVersions: RELEASE_NOTES_MANUAL_VERSION_LIMIT,
+    });
+    if (!built || !built.found) {
+      new Notice(t(this.settings, 'releaseNotesModalTitle', { version: currentVersion }));
+      return false;
+    }
+    this._openReleaseNotesModal(built, { fromVersion: null, toVersion: currentVersion, markVersion: null });
+    return true;
+  }
+
+  _openReleaseNotesModal(built, { fromVersion, toVersion, markVersion }) {
+    if (typeof ReleaseNotesModal !== 'function') return null;
+    if (this._releaseNotesModal) {
+      try { this._releaseNotesModal.close?.(); } catch { /* already closed */ }
+      this._releaseNotesModal = null;
+    }
+    const versionLabel = built.versions.length === 1
+      ? built.versions[0]
+      : `${built.versions[built.versions.length - 1]}–${built.versions[0]}`;
+    const modal = new ReleaseNotesModal(this.app, {
+      settings: this.settings,
+      markdown: built.markdown,
+      versionLabel: versionLabel || toVersion,
+      fromVersion,
+      truncated: built.truncated,
+      onCloseCallback: markVersion
+        ? () => {
+          if (this._releaseNotesModal === modal) this._releaseNotesModal = null;
+          // An unload-triggered close is not "read": reload should still show it.
+          if (this._unloading) return;
+          void this._persistReleaseNotesVersion(markVersion);
+        }
+        : () => {
+          if (this._releaseNotesModal === modal) this._releaseNotesModal = null;
+        },
+    });
+    this._releaseNotesModal = modal;
+    modal.open();
+    return modal;
   }
 
   _createOnboardingHost() {
@@ -2181,6 +2426,10 @@ class DaylinePlugin extends Plugin {
     const data = raw || {};
     // Extract weather cache separately so it doesn't get overwritten by saveSettings
     this.weatherCache = data.weatherCache || {};
+    this._releaseNotesShownVersion = this._releaseNotesHighWater(
+      this._releaseNotesShownVersion,
+      data[RELEASE_NOTES_VERSION_KEY],
+    );
     // Manual readings are user data, not cache: they live in their own map so a
     // forecast refresh, a cache prune, or a unit change can never erase them.
     this.weatherManualTemperature = data.weatherManualTemperature
@@ -2206,9 +2455,10 @@ class DaylinePlugin extends Plugin {
     delete this.settings.weatherCache; // settings object shouldn't carry the cache
     delete this.settings.weatherManualTemperature;
     delete this.settings.geocoderCache;
+    delete this.settings[RELEASE_NOTES_VERSION_KEY];
   }
 
-  async saveSettings() {
+  async saveSettings({ releaseNotesVersion = null } = {}) {
     const settings = { ...this.settings };
     settings.weatherLanguage = getDisplayLanguage(settings);
     settings.onThisDayEntry = normalizeOnThisDayEntryMode(settings);
@@ -2223,12 +2473,20 @@ class DaylinePlugin extends Plugin {
     this._refreshCommandNames();
     await this._enqueueDataWrite((data) => {
       Object.assign(data, settings);
+      if (releaseNotesVersion) {
+        releaseNotesVersion = this._releaseNotesHighWater(data[RELEASE_NOTES_VERSION_KEY], releaseNotesVersion);
+        data[RELEASE_NOTES_VERSION_KEY] = releaseNotesVersion;
+      }
       // Merge by key: another device may have written cache entries through
       // Obsidian Sync since this instance loaded its copy.
       data.weatherCache = _mergeCacheByKey(data.weatherCache, this.weatherCache);
       this._writeManualTemperature(data);
       data.geocoderCache = _mergeCacheByKey(data.geocoderCache, this.geocoderCache);
     });
+    if (releaseNotesVersion) {
+      this._releaseNotesShownVersion = releaseNotesVersion;
+      this._writeLocalReleaseNotesVersion(releaseNotesVersion);
+    }
   }
 
   /**

@@ -661,6 +661,26 @@ export class DaylineSettingsTab extends PluginSettingTab {
           void this.plugin.startOnboardingTour({ replay: true });
         }));
 
+    // Settings writes are queued. Roll back only the latest change, to the
+    // last value that reached disk even when several writes fail in a row.
+    let savedReleaseNotes = this.plugin.settings.showReleaseNotesOnUpdate !== false;
+    let releaseNotesRevision = 0;
+    new Setting(containerEl)
+      .setName(t(this.plugin.settings, 'releaseNotesAutoName'))
+      .setDesc(t(this.plugin.settings, 'releaseNotesAutoDesc'))
+      .addToggle((toggle) => toggle
+        .setValue(savedReleaseNotes)
+        .onChange(async (value) => {
+          const revision = ++releaseNotesRevision;
+          this.plugin.settings.showReleaseNotesOnUpdate = value;
+          if (await this._saveSettings()) {
+            savedReleaseNotes = value;
+          } else if (revision === releaseNotesRevision) {
+            this.plugin.settings.showReleaseNotesOnUpdate = savedReleaseNotes;
+            toggle.setValue(savedReleaseNotes);
+          }
+        }));
+
     this._addSection(containerEl, 'calendar-journal');
 
     // The editor mounts inside this row's own card, full width under the name,
@@ -1254,6 +1274,14 @@ export class DaylineSettingsTab extends PluginSettingTab {
     });
 
     this._addSection(containerEl, SUPPORT_SECTION_ID);
+    this._addActionRow(new Setting(containerEl)
+      .setName(t(this.plugin.settings, 'releaseNotesSettingName'))
+      .setDesc(t(this.plugin.settings, 'releaseNotesSettingDesc')), 'releaseNotes')
+      .addButton((button) => button
+        .setButtonText(t(this.plugin.settings, 'releaseNotesSettingName'))
+        .onClick(() => {
+          this.plugin.openReleaseNotes?.();
+        }));
     renderSupportSection(containerEl, {
       localize: (key, values) => t(this.plugin.settings, key, values),
       qrSrc: sponsorWechatQr,
