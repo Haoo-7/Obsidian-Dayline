@@ -2,16 +2,14 @@
 
 ## 2.18.0 (2026-12-29)
 
-### Added
-
-- **Collapsible timeline filters** give your entries more space. Collapse the bar and your filters stay active.
-- **New calendar and timeline icons** make the two views easier to spot in the sidebar, the Dayline menu and the phone view switcher. The ribbon now shows the Dayline logo.
-- **In-app release notes** open after an update. You can turn this off in settings and reopen the notes anytime from settings or the “Show release notes” command.
+- **Timeline filter bar improvements** — Date, mood, tags and other filters now share one row.
+- **Release notes** — See what's new after an update, or reopen the notes from settings or the command palette.
+- **Icon updates** — The calendar and timeline each have a distinct icon. The ribbon now shows the Dayline logo.
 
 ### Changed
 
-- **Quick filters** let you combine date range, source, mood, media, location, tags and favorites. Select a filter to edit it or click × to remove it.
-- **Favorite stars appear on hover or keyboard focus** on desktop. Starred entries always show their stars. On touchscreens, every entry shows the star.
+- **Timeline filter bar UI/UX improvements** — Select an active filter to edit it, or click × to remove it. Toggle “Favorites only” directly from the bar.
+- **Timeline favorite star improvements** — On desktop, unstarred entries show the star on hover or keyboard focus. Starred entries and all entries on touchscreens keep the star visible.
 
 ### Release assets
 
@@ -19,16 +17,14 @@
 
 ---
 
-### 新增
+- **时间轴筛选栏优化**。日期、心情、标签等筛选项集中在一行，点击对应按钮即可选择。
+- **更新日志**。升级后可直接在插件内查看本次更新，也可以从设置或命令面板再次打开。
+- **图标更新**。月历和时间轴各有了专属图标，侧边工具栏也换上了 Dayline 标志。
 
-- **时间线筛选栏支持折叠**。收起后，已选条件继续生效，留出更多空间阅读日记。
-- **月历和时间线有了专属图标**。侧栏、Dayline 菜单和手机端都用新图标区分这两个视图，侧边工具栏也换上了 Dayline 标志。
-- **插件内更新日志**会在升级后自动打开。可以在设置中关闭自动显示，也可以随时从设置或命令面板的「显示更新日志」重新查看。
+### 改动
 
-### 改进
-
-- **时间线快捷筛选**支持组合日期范围、来源、心情、媒体、地点、标签和收藏。点击已选条件即可调整，点击「×」可单独移除。
-- **收藏星标在悬停或聚焦时显示**。桌面端已收藏的日记保留星标，触屏设备上每篇日记都显示星标。
+- **时间轴筛选栏 UI/UX 优化**。点击已选条件可直接修改，点击「×」可移除。「仅收藏」可以一键切换。
+- **时间轴收藏星标优化**。桌面端未收藏的日记在鼠标悬停或键盘聚焦时显示星标。已收藏的日记始终显示星标。触屏设备上每篇日记都显示星标。
 
 ### 发布资源
 
