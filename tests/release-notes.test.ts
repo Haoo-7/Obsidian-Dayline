@@ -456,6 +456,7 @@ function loadHarness(overrides: Record<string, unknown> = {}) {
     }) },
     Component: StubComponent,
     Platform: { isMobile: false, isDesktop: true }, normalizePath: (p: string) => p,
+    requireApiVersion: () => true,
   };
   let modalExports: any = null;
   const requireStub = (id: string) => {

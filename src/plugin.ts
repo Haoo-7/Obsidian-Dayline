@@ -1290,6 +1290,7 @@ class DaylinePlugin extends Plugin {
 
   _readLocalReleaseNotesVersion() {
     try {
+      if (!requireApiVersion('1.8.7')) return null;
       const value = this.app?.loadLocalStorage?.(RELEASE_NOTES_LOCAL_STORAGE_KEY);
       return typeof value === 'string' ? value : null;
     } catch {
@@ -1305,6 +1306,7 @@ class DaylinePlugin extends Plugin {
 
   _writeLocalReleaseNotesVersion(version) {
     try {
+      if (!requireApiVersion('1.8.7')) return;
       this.app?.saveLocalStorage?.(RELEASE_NOTES_LOCAL_STORAGE_KEY, version);
     } catch (error) {
       console.warn('[Dayline] Release notes local marker save failed:', error?.message || error);

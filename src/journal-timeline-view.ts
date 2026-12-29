@@ -786,9 +786,7 @@ export class JournalTimelineView extends ItemView {
     picker.hidden = true;
     picker.dataset.dimension = '';
     picker.empty();
-    picker.style.height = '';
     picker.classList.remove('is-height-animating');
-    picker.style.opacity = '';
   }
 
   syncFilterPickerPanel(dimension: string | null, allowAnimate: boolean) {
@@ -834,9 +832,7 @@ export class JournalTimelineView extends ItemView {
     if (isNewDimension) this.renderFilterPicker(dimension);
     picker.hidden = false;
     this.syncFilterPickerState();
-    picker.style.height = '';
     picker.classList.remove('is-height-animating');
-    picker.style.opacity = '';
 
     if (!allowAnimate) return;
     const toHeight = picker.getBoundingClientRect().height;
@@ -857,9 +853,7 @@ export class JournalTimelineView extends ItemView {
     const cleanup = () => {
       if (this.filterPickerAnimation !== animation) return;
       this.filterPickerAnimation = null;
-      picker.style.height = '';
       picker.classList.remove('is-height-animating');
-      picker.style.opacity = '';
     };
     animation.onfinish = cleanup;
     animation.oncancel = cleanup;
@@ -872,10 +866,8 @@ export class JournalTimelineView extends ItemView {
     this.filterShellAnimation = null;
     this.filterShellClosing = false;
 
-    const resetShellStyles = () => {
-      shell.style.height = '';
+    const resetShellAnimation = () => {
       shell.classList.remove('is-height-animating');
-      shell.style.opacity = '';
     };
 
     if (!open) {
@@ -888,7 +880,7 @@ export class JournalTimelineView extends ItemView {
       if (!allowAnimate || fromHeight <= 1) {
         shell.hidden = true;
         shell.inert = false;
-        resetShellStyles();
+        resetShellAnimation();
         return;
       }
       this.filterShellClosing = true;
@@ -907,14 +899,14 @@ export class JournalTimelineView extends ItemView {
           shell.hidden = true;
           shell.inert = false;
           this.filterQuickStrip.hidden = true;
-          resetShellStyles();
+          resetShellAnimation();
         }
       };
       animation.oncancel = () => {
         if (this.filterShellAnimation !== animation) return;
         this.filterShellAnimation = null;
         this.filterShellClosing = false;
-        resetShellStyles();
+        resetShellAnimation();
       };
       return;
     }
@@ -922,7 +914,7 @@ export class JournalTimelineView extends ItemView {
     shell.hidden = false;
     shell.inert = false;
     this.filterShellClosing = false;
-    resetShellStyles();
+    resetShellAnimation();
     if (!allowAnimate) return;
     const toHeight = shell.getBoundingClientRect().height;
     if (toHeight - fromHeight < 2) return;
@@ -936,7 +928,7 @@ export class JournalTimelineView extends ItemView {
     const cleanup = () => {
       if (this.filterShellAnimation !== animation) return;
       this.filterShellAnimation = null;
-      resetShellStyles();
+      resetShellAnimation();
     };
     animation.onfinish = cleanup;
     animation.oncancel = cleanup;
