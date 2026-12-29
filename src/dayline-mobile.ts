@@ -1,3 +1,5 @@
+import { CALENDAR_ICON, TIMELINE_ICON } from './dayline-view-icons';
+
 export type DaylineMobileMode = 'calendar' | 'timeline';
 
 /** Legacy view type kept only to migrate restored mobile workspace state. */
@@ -261,8 +263,8 @@ export function renderMobileDaylineModeControls(parent: any, options: MobileDayl
 
   const activeMode = normalizeDaylineMobileMode(options?.activeMode);
   const modes: Array<[DaylineMobileMode, string, string]> = [
-    ['calendar', 'calendar-days', options?.labels?.calendar || 'Calendar'],
-    ['timeline', 'list', options?.labels?.timeline || 'Timeline'],
+    ['calendar', CALENDAR_ICON, options?.labels?.calendar || 'Calendar'],
+    ['timeline', TIMELINE_ICON, options?.labels?.timeline || 'Timeline'],
   ];
   for (const [mode, icon, label] of modes) {
     const button = controls.createEl('button', {

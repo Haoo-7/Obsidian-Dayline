@@ -290,6 +290,21 @@ var init_settings_brand = __esm({
   }
 });
 
+// src/plugin-identity.ts
+var plugin_identity_exports = {};
+__export(plugin_identity_exports, {
+  LEGACY_PLUGIN_IDS: () => LEGACY_PLUGIN_IDS,
+  PLUGIN_ID: () => PLUGIN_ID
+});
+var PLUGIN_ID, LEGACY_PLUGIN_IDS;
+var init_plugin_identity = __esm({
+  "src/plugin-identity.ts"() {
+    "use strict";
+    PLUGIN_ID = "dayline-journal";
+    LEGACY_PLUGIN_IDS = ["dayline", "calendar-sidebar"];
+  }
+});
+
 // assets/dayline-logo.svg?raw
 var dayline_logo_default;
 var init_dayline_logo = __esm({
@@ -5154,21 +5169,6 @@ function usesPhoneLayout(capabilities) {
 var init_platform_capabilities = __esm({
   "src/platform-capabilities.ts"() {
     "use strict";
-  }
-});
-
-// src/plugin-identity.ts
-var plugin_identity_exports = {};
-__export(plugin_identity_exports, {
-  LEGACY_PLUGIN_IDS: () => LEGACY_PLUGIN_IDS,
-  PLUGIN_ID: () => PLUGIN_ID
-});
-var PLUGIN_ID, LEGACY_PLUGIN_IDS;
-var init_plugin_identity = __esm({
-  "src/plugin-identity.ts"() {
-    "use strict";
-    PLUGIN_ID = "dayline-journal";
-    LEGACY_PLUGIN_IDS = ["dayline", "calendar-sidebar"];
   }
 });
 
@@ -29256,6 +29256,29 @@ function filterJournalEntries(entries, filter = {}) {
 // src/plugin.ts
 var import_obsidian15 = require("obsidian");
 init_settings_brand();
+
+// src/dayline-view-icons.ts
+init_plugin_identity();
+var CALENDAR_ICON = `${PLUGIN_ID}-calendar`;
+var TIMELINE_ICON = `${PLUGIN_ID}-timeline`;
+var outline = 'fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"';
+var DAYLINE_VIEW_ICONS = {
+  [CALENDAR_ICON]: `
+    <g ${outline}>
+      <path d="M49 88H25a13 13 0 0 1-13-13V30a13 13 0 0 1 13-13h50a13 13 0 0 1 13 13v19"/>
+      <path d="M33 8v17M67 8v17M12 42h76"/>
+      <circle cx="75" cy="75" r="14"/>
+    </g>`,
+  [TIMELINE_ICON]: `
+    <g ${outline}>
+      <path d="M21 17v21m0 24v21M46 17h32M46 50h42M46 83h25"/>
+      <circle cx="21" cy="17" r="4"/>
+      <circle cx="21" cy="50" r="12"/>
+      <circle cx="21" cy="83" r="4"/>
+    </g>`
+};
+
+// src/plugin.ts
 init_dayline_logo();
 
 // src/journal-index.ts
@@ -31563,7 +31586,7 @@ var appearance = {
   mood: ["recordJournalMood", "heart-pulse"],
   toggleFavorite: ["favorite", "star"],
   chooseCover: ["chooseJournalCover", "image"],
-  viewInTimeline: ["viewJournalInTimeline", "list"]
+  viewInTimeline: ["viewJournalInTimeline", TIMELINE_ICON]
 };
 function populateJournalMenu(menu, settings, actions, handlers) {
   menu.setUseNativeMenu(false);
@@ -32073,8 +32096,8 @@ function renderMobileDaylineModeControls(parent, options) {
   if (!controls?.createEl) return null;
   const activeMode = normalizeDaylineMobileMode(options?.activeMode);
   const modes = [
-    ["calendar", "calendar-days", options?.labels?.calendar || "Calendar"],
-    ["timeline", "list", options?.labels?.timeline || "Timeline"]
+    ["calendar", CALENDAR_ICON, options?.labels?.calendar || "Calendar"],
+    ["timeline", TIMELINE_ICON, options?.labels?.timeline || "Timeline"]
   ];
   for (const [mode, icon, label] of modes) {
     const button = controls.createEl("button", {
@@ -32320,7 +32343,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     return t(this.plugin.settings, "timelineTitle");
   }
   getIcon() {
-    return "list";
+    return TIMELINE_ICON;
   }
   _renderMobileModeControls(root) {
     if (!usesPhoneLayout(this.plugin.capabilities)) return;
@@ -40748,6 +40771,10 @@ var DaylinePlugin = class extends import_obsidian15.Plugin {
     this._hostPositionMarkers = /* @__PURE__ */ new Set();
     this._overlayRegistry = new OverlayRegistry();
     this._overlayOriginalPositions = /* @__PURE__ */ new Map();
+    for (const [id, svg] of Object.entries(DAYLINE_VIEW_ICONS)) {
+      (0, import_obsidian15.addIcon)(id, svg);
+      this.register(() => (0, import_obsidian15.removeIcon)(id));
+    }
     this.registerView(VIEW_TYPE2, (leaf) => new CalendarView(leaf, this));
     this.registerView(JOURNAL_TIMELINE_VIEW, (leaf) => new JournalTimelineView(leaf, this));
     this.registerView(JOURNAL_INSIGHTS_VIEW, (leaf) => new JournalInsightsPage(leaf, this));
@@ -41011,10 +41038,11 @@ var DaylinePlugin = class extends import_obsidian15.Plugin {
   }
   _showDaylineMenu(event) {
     const menu = new import_obsidian15.Menu();
-    menu.addItem((item) => item.setTitle(t(this.settings, "calendarTitle")).setIcon("calendar-days").setChecked(this.viewVisibilityController.isOpen("calendar")).onClick(() => {
+    menu.setUseNativeMenu(false);
+    menu.addItem((item) => item.setTitle(t(this.settings, "calendarTitle")).setIcon(CALENDAR_ICON).setChecked(this.viewVisibilityController.isOpen("calendar")).onClick(() => {
       this.viewVisibilityController.toggle("calendar").then(() => this._syncDaylineRibbon()).catch((error) => console.warn("[Dayline] Calendar visibility toggle failed:", error?.message || error));
     }));
-    menu.addItem((item) => item.setTitle(t(this.settings, "timelineTitle")).setIcon("list").setChecked(this.viewVisibilityController.isOpen("timeline")).onClick(() => {
+    menu.addItem((item) => item.setTitle(t(this.settings, "timelineTitle")).setIcon(TIMELINE_ICON).setChecked(this.viewVisibilityController.isOpen("timeline")).onClick(() => {
       this.viewVisibilityController.toggle("timeline").then(() => this._syncDaylineRibbon()).catch((error) => console.warn("[Dayline] Timeline visibility toggle failed:", error?.message || error));
     }));
     menu.showAtMouseEvent(event);
@@ -43002,7 +43030,7 @@ var CalendarView = class extends import_obsidian15.ItemView {
     return t(this.plugin.settings, "calendarTitle");
   }
   getIcon() {
-    return "calendar";
+    return CALENDAR_ICON;
   }
   _renderMobileModeControls(root) {
     if (!usesPhoneLayout(this.plugin.capabilities)) return;

@@ -1,5 +1,6 @@
 import { Notice, type Menu } from 'obsidian';
 import { t } from './i18n';
+import { TIMELINE_ICON } from './dayline-view-icons';
 import type { JournalMenuAction } from './context-menu-actions';
 
 const appearance = {
@@ -9,7 +10,7 @@ const appearance = {
   mood: ['recordJournalMood', 'heart-pulse'],
   toggleFavorite: ['favorite', 'star'],
   chooseCover: ['chooseJournalCover', 'image'],
-  viewInTimeline: ['viewJournalInTimeline', 'list'],
+  viewInTimeline: ['viewJournalInTimeline', TIMELINE_ICON],
 } as const;
 
 export function populateJournalMenu(menu: Menu, settings: Parameters<typeof t>[0], actions: JournalMenuAction[], handlers: Partial<Record<JournalMenuAction['id'], () => unknown>>): void {

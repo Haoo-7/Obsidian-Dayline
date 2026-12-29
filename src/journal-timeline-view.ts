@@ -4,6 +4,7 @@ import type DaylinePlugin from './plugin';
 import type { JournalIndex } from './journal-index';
 import type { JournalEntry, JournalFilter, MediaAttachment } from './types';
 import { JournalGalleryView } from './journal-gallery-view';
+import { TIMELINE_ICON } from './dayline-view-icons';
 import { buildTimelineCardMenuSpec } from './context-menu-actions';
 import { populateJournalMenu } from './journal-menu';
 import { MOOD_LEVELS, getMoodColor } from './mood';
@@ -183,7 +184,7 @@ export class JournalTimelineView extends ItemView {
 
   getViewType() { return JOURNAL_TIMELINE_VIEW; }
   getDisplayText() { return t(this.plugin.settings, 'timelineTitle'); }
-  getIcon() { return 'list'; }
+  getIcon() { return TIMELINE_ICON; }
 
   _renderMobileModeControls(root) {
     if (!usesPhoneLayout(this.plugin.capabilities)) return;

@@ -14,6 +14,7 @@ import type { WorkspaceLeaf, App, EventRef, CachedMetadata, TAbstractFile, Markd
 
 import { Plugin, ItemView, TFile, Notice, Modal, Menu, addIcon, removeIcon, setIcon, Platform, normalizePath, requireApiVersion, getFrontMatterInfo, parseYaml, View, FileView } from 'obsidian';
 import { createBrandSvg } from './settings-brand';
+import { CALENDAR_ICON, DAYLINE_VIEW_ICONS, TIMELINE_ICON } from './dayline-view-icons';
 import daylineLogoSvg from '../assets/dayline-logo.svg?raw';
 const RIBBON_LABEL = 'dayline Journal';
 const RIBBON_ICON = 'dayline-journal-logo';
@@ -398,7 +399,11 @@ class DaylinePlugin extends Plugin {
     this._overlayRegistry = new OverlayRegistry();
     this._overlayOriginalPositions = new Map();
 
-    // Register the sidebar view
+    for (const [id, svg] of Object.entries(DAYLINE_VIEW_ICONS)) {
+      addIcon(id, svg);
+      this.register(() => removeIcon(id));
+    }
+
     this.registerView(VIEW_TYPE, (leaf) => new CalendarView(leaf, this));
     this.registerView(JOURNAL_TIMELINE_VIEW, (leaf) => new JournalTimelineView(leaf, this));
     this.registerView(JOURNAL_INSIGHTS_VIEW, (leaf) => new JournalInsightsPage(leaf, this));
@@ -697,9 +702,11 @@ class DaylinePlugin extends Plugin {
 
   _showDaylineMenu(event: MouseEvent) {
     const menu = new Menu();
+    // Use the themed menu so macOS also displays the custom view icons.
+    menu.setUseNativeMenu(false);
     menu.addItem((item) => item
       .setTitle(t(this.settings, 'calendarTitle'))
-      .setIcon('calendar-days')
+      .setIcon(CALENDAR_ICON)
       .setChecked(this.viewVisibilityController.isOpen('calendar'))
       .onClick(() => {
         this.viewVisibilityController.toggle('calendar')
@@ -708,7 +715,7 @@ class DaylinePlugin extends Plugin {
       }));
     menu.addItem((item) => item
       .setTitle(t(this.settings, 'timelineTitle'))
-      .setIcon('list')
+      .setIcon(TIMELINE_ICON)
       .setChecked(this.viewVisibilityController.isOpen('timeline'))
       .onClick(() => {
         this.viewVisibilityController.toggle('timeline')
@@ -3077,7 +3084,7 @@ class CalendarView extends ItemView {
 
   getViewType()   { return VIEW_TYPE; }
   getDisplayText(){ return t(this.plugin.settings, 'calendarTitle'); }
-  getIcon()       { return 'calendar'; }
+  getIcon()       { return CALENDAR_ICON; }
 
   _renderMobileModeControls(root) {
     if (!usesPhoneLayout(this.plugin.capabilities)) return;
