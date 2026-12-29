@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.18.1 (2026-12-29)
+
+### Fixed
+
+- **Obsidian 1.5.0 compatibility** — Random Memory and the photo viewer now display their titles using an API available in Obsidian 1.5.0.
+
+### Changed
+
+- **Timeline filters and weather overlays** — Dayline now uses CSS classes to clip filters during animation and position the weather overlay. It removes the positioning class when the last view releases the overlay.
+
+### Release assets
+
+For manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+### 修复
+
+- **Obsidian 1.5.0 兼容性**。随机回忆和照片查看器改用 Obsidian 1.5.0 支持的接口显示标题。
+
+### 改动
+
+- **时间轴筛选与天气浮层**。筛选面板在动画期间通过 CSS 类裁剪内容，天气浮层也改用 CSS 类定位。最后一个使用浮层的视图关闭后，插件会移除定位样式。
+
+### 发布资源
+
+手动安装时将 `dayline.zip` 解压到笔记库的 `.obsidian/plugins/dayline-journal/`。也可分别下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.18.0 (2026-12-29)
 
 - **Timeline filter bar improvements** — Date, mood, tags and other filters now share one row.
