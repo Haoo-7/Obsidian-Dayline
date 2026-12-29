@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.18.0 (2026-12-29)
+
+Filter your timeline, then collapse the filter bar to give your entries more room. Your selections stay active until you clear them.
+
+### Added
+
+- Read what's new inside Dayline after an update. You can turn off automatic display in settings and reopen the notes anytime from settings or the **Show release notes** command.
+- Look for the Dayline logo in the ribbon. The calendar and timeline now have distinct icons in the sidebar, the Dayline menu and the phone view switcher.
+
+### Changed
+
+- Combine filters for date range, source, mood, media, location, tags and favorites. Select an active filter to adjust it or use **×** to remove it.
+- On desktop, hover over an entry or move keyboard focus to it to reveal the favorite star. Favorites stay marked, and touch devices show the star on every entry.
+
+### Release assets
+
+For manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+筛选日记后，可以收起时间线的筛选栏，给正文留出更多空间。已选条件会继续生效，直到你清除它们。
+
+### 新增
+
+- 插件升级后，可以直接在 Dayline 里阅读更新日志。你可以在设置中关闭自动显示，随时从设置或命令面板的「显示更新日志」重新打开。
+- 在侧边工具栏中认准 Dayline 标志。月历和时间线各有了专属图标，在侧栏、Dayline 菜单和手机端视图切换按钮中都能看到。
+
+### 改进
+
+- 可以组合日期范围、来源、心情、媒体、地点、标签和收藏来筛选日记。点击已选条件可以调整，点击「×」可以单独移除。
+- 在桌面端，将鼠标悬停在日记卡片上或用键盘移入焦点，就能看到收藏星标。已收藏的日记始终显示星标，触屏设备上每篇日记都显示星标。
+
+### 发布资源
+
+手动安装时将 `dayline.zip` 解压到笔记库的 `.obsidian/plugins/dayline-journal/`。也可分别下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.17.1 (2026-12-20)
 
 Open **Year in review** directly from the timeline. Your current filters carry over, so you can revisit the whole year or focus on a selection of entries.
