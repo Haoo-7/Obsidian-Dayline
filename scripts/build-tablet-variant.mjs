@@ -133,7 +133,7 @@ async function main() {
     format: 'cjs',
     target: 'es2020',
     conditions: ['browser'],
-    loader: { '.svg': 'text', '.jpg': 'dataurl', '.md': 'text' },
+    loader: { '.svg': 'text', '.jpg': 'dataurl', '.png': 'dataurl', '.md': 'text' },
     external: ['obsidian'],
     outfile: outDir ? join(outDir, 'main.js') : join(REPO_ROOT, 'tablet-variant/main.js'),
     sourcemap: false,

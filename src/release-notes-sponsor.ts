@@ -2,11 +2,13 @@ import { getDisplayLanguage, LanguageSettings, t } from './i18n';
 import { SUPPORT_REPOSITORY_URL } from './settings-support';
 import catAvatarSrc from '../assets/cat-avatar.jpg';
 import afdianQrSrc from '../assets/afdian-qr.jpg';
+import kofiQrSrc from '../assets/kofi-qr.png';
 import wechatQrSrc from '../assets/sponsor-wechat.jpg';
 
 export const SPONSOR_CARD_CLASS = 'dayline-rn-sponsor';
 export const BLOG_ORIGIN_URL = 'https://haoo-7.github.io';
 export const AFDIAN_URL = 'https://afdian.com/a/Haoo7';
+export const KOFI_URL = 'https://ko-fi.com/E1V228F6CK';
 
 export interface SponsorMethod {
   readonly id: string;
@@ -20,8 +22,8 @@ export interface SponsorMethod {
 
 /**
  * Sponsor channels shown inside the release-notes card.
- * Adding a new QR method (e.g. Ko-fi) is just one more entry here: the grid
- * adapts from two to three columns automatically.
+ * Adding another QR method is just one more entry here: the grid adapts its
+ * column count and wrapping automatically.
  */
 export const RELEASE_NOTES_SPONSOR_METHODS: readonly SponsorMethod[] = [
   {
@@ -39,14 +41,17 @@ export const RELEASE_NOTES_SPONSOR_METHODS: readonly SponsorMethod[] = [
     href: AFDIAN_URL,
     linkLabel: 'afdian.com/a/Haoo7',
   },
+  {
+    id: 'kofi',
+    labelFallback: 'Ko-fi',
+    qrSrc: kofiQrSrc,
+    href: KOFI_URL,
+    linkLabel: 'ko-fi.com/E1V228F6CK',
+  },
 ];
 
 export function sponsorSiteBaseUrl(language: string): string {
   return language === 'zh' || language === 'zh-tw' ? `${BLOG_ORIGIN_URL}/zh` : BLOG_ORIGIN_URL;
-}
-
-export function sponsorPageUrl(language: string): string {
-  return `${sponsorSiteBaseUrl(language)}/sponsor/`;
 }
 
 let sponsorIdCounter = 0;
@@ -173,15 +178,16 @@ export function renderReleaseNotesSponsor(
     const plate = doc.createElement('div');
     plate.className = `${SPONSOR_CARD_CLASS}-plate`;
 
+    const methodLabel = method.labelKey ? text(method.labelKey) : (method.labelFallback ?? '');
     const img = doc.createElement('img');
     img.src = method.qrSrc;
-    img.alt = method.qrAltKey ? text(method.qrAltKey) : (method.labelFallback ?? '');
+    img.alt = method.qrAltKey ? text(method.qrAltKey) : methodLabel;
     img.decoding = 'async';
     plate.appendChild(img);
 
     const name = doc.createElement('div');
     name.className = `${SPONSOR_CARD_CLASS}-plate-name`;
-    name.textContent = method.labelKey ? text(method.labelKey) : (method.labelFallback ?? '');
+    name.textContent = methodLabel;
     plate.appendChild(name);
 
     if (method.href) {
@@ -190,11 +196,6 @@ export function renderReleaseNotesSponsor(
       const label = method.linkLabel || method.href.replace(/^https?:\/\//, '');
       linkRow.appendChild(externalLink(doc, `${SPONSOR_CARD_CLASS}-plate-link`, method.href, label));
       plate.appendChild(linkRow);
-    } else {
-      const sub = doc.createElement('div');
-      sub.className = `${SPONSOR_CARD_CLASS}-plate-sub`;
-      sub.textContent = text('sponsorCardQrHint');
-      plate.appendChild(sub);
     }
     grid.appendChild(plate);
   }
@@ -202,14 +203,8 @@ export function renderReleaseNotesSponsor(
 
   const foot = doc.createElement('div');
   foot.className = `${SPONSOR_CARD_CLASS}-foot`;
-  const note = doc.createElement('span');
-  note.className = `${SPONSOR_CARD_CLASS}-note`;
-  note.textContent = text('supportScanNote');
-  foot.appendChild(note);
-
   const links = doc.createElement('div');
   links.className = `${SPONSOR_CARD_CLASS}-links`;
-  links.appendChild(externalLink(doc, `${SPONSOR_CARD_CLASS}-blog-link`, sponsorPageUrl(language), text('sponsorCardBlogSponsor')));
   links.appendChild(externalLink(doc, `${SPONSOR_CARD_CLASS}-blog-link`, `${sponsorSiteBaseUrl(language)}/`, text('sponsorCardBlogHome')));
   foot.appendChild(links);
 

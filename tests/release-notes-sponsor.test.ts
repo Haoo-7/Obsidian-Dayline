@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { getDisplayLanguage, STRINGS, SUPPORTED_DISPLAY_LANGUAGES } from '../src/i18n';
 import {
+  KOFI_URL,
   RELEASE_NOTES_SPONSOR_METHODS,
   renderReleaseNotesSponsor,
-  sponsorPageUrl,
   sponsorSiteBaseUrl,
 } from '../src/release-notes-sponsor';
 import { SUPPORT_REPOSITORY_URL } from '../src/settings-support';
@@ -16,7 +16,6 @@ describe('release notes sponsor card', () => {
       expect(s.sponsorCardTitle, `${lang} title`).toContain('☕');
       expect(s.sponsorCardStarCta, `${lang} star`).toContain('Star🌟');
       expect(s.sponsorCardSponsorAction, `${lang} action`).toBeTruthy();
-      expect(s.sponsorCardBlogSponsor, `${lang} sponsor link`).toBeTruthy();
       expect(s.sponsorCardBlogHome, `${lang} blog home link`).toBeTruthy();
       expect(s.releaseNotesSponsorWechat, `${lang} wechat`).toBeTruthy();
       expect(s.releaseNotesSponsorAfdian, `${lang} afdian`).toBeTruthy();
@@ -25,23 +24,21 @@ describe('release notes sponsor card', () => {
     expect(STRINGS.zh.sponsorCardStarCta).toBe('也可以点个 Star🌟 支持作者！');
   });
 
-  it('points the blog links to Chinese pages for zh/zh-tw and English pages otherwise', () => {
+  it('shows a single blog-home link pointing to Chinese pages for zh/zh-tw and English pages otherwise', () => {
     expect(sponsorSiteBaseUrl('zh')).toBe('https://haoo-7.github.io/zh');
     expect(sponsorSiteBaseUrl('zh-tw')).toBe('https://haoo-7.github.io/zh');
-    expect(sponsorPageUrl('zh')).toBe('https://haoo-7.github.io/zh/sponsor/');
-    expect(sponsorPageUrl('en')).toBe('https://haoo-7.github.io/sponsor/');
-    expect(sponsorPageUrl('ja')).toBe('https://haoo-7.github.io/sponsor/');
+    expect(sponsorSiteBaseUrl('en')).toBe('https://haoo-7.github.io');
+    expect(sponsorSiteBaseUrl('ja')).toBe('https://haoo-7.github.io');
 
     const el = renderReleaseNotesSponsor(document.createElement('div'), { settings: { displayLanguage: 'zh' } });
     const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('.dayline-rn-sponsor-blog-link')).map((a) => a.href);
-    expect(links).toEqual([
-      'https://haoo-7.github.io/zh/sponsor/',
-      'https://haoo-7.github.io/zh/',
-    ]);
+    expect(links).toEqual(['https://haoo-7.github.io/zh/']);
 
-    const sysLang = getDisplayLanguage({ displayLanguage: 'system' });
-    const expectedPrefix = (sysLang === 'zh' || sysLang === 'zh-tw') ? 'https://haoo-7.github.io/zh' : 'https://haoo-7.github.io';
-    expect(sponsorPageUrl(sysLang)).toBe(`${expectedPrefix}/sponsor/`);
+    const enEl = renderReleaseNotesSponsor(document.createElement('div'), { settings: { displayLanguage: 'en' } });
+    expect(Array.from(enEl.querySelectorAll<HTMLAnchorElement>('.dayline-rn-sponsor-blog-link')).map((a) => a.href))
+      .toEqual(['https://haoo-7.github.io/']);
+    expect(enEl.textContent).not.toContain('Sponsor page');
+    expect(el.textContent).not.toContain('金额随意');
   });
 
   it('renders collapsed by default, expands QR codes and external links on click, and collapses again', () => {
@@ -76,6 +73,11 @@ describe('release notes sponsor card', () => {
     const afdianLink = root.querySelector<HTMLAnchorElement>('a[href="https://afdian.com/a/Haoo7"]')!;
     expect(afdianLink).not.toBeNull();
     expect(afdianLink.target).toBe('_blank');
+    const kofiLink = root.querySelector<HTMLAnchorElement>(`a[href="${KOFI_URL}"]`)!;
+    expect(kofiLink).not.toBeNull();
+    expect(kofiLink.target).toBe('_blank');
+    expect(kofiLink.rel).toContain('noopener');
+    expect(kofiLink.textContent).toContain('ko-fi.com/E1V228F6CK');
 
     toggle.click();
     expect(body.hidden).toBe(true);
@@ -84,17 +86,16 @@ describe('release notes sponsor card', () => {
     root.remove();
   });
 
-  it('uses an English header label for English UI and supports a third method (Ko-fi) without layout code changes', () => {
+  it('renders WeChat, Afdian and Ko-fi together in a three-item grid with English labels on English UI', () => {
     const root = renderReleaseNotesSponsor(document.createElement('div'), {
       settings: { displayLanguage: 'en' },
-      methods: [
-        ...RELEASE_NOTES_SPONSOR_METHODS,
-        { id: 'kofi', labelFallback: 'Ko-fi', qrSrc: 'data:image/png;base64,AAAA', href: 'https://ko-fi.com/Haoo7' },
-      ],
     });
     expect(root.querySelector('.dayline-rn-sponsor-title')?.textContent).toBe('Buy the author a coffee☕️');
     expect(root.querySelector('.dayline-rn-sponsor-toggle')?.textContent).toContain('Sponsor options');
     expect(root.querySelector('.dayline-rn-sponsor-grid')?.getAttribute('data-count')).toBe('3');
     expect(root.querySelectorAll('.dayline-rn-sponsor-plate')).toHaveLength(3);
+    expect(RELEASE_NOTES_SPONSOR_METHODS.map((m) => m.id)).toEqual(['wechat', 'afdian', 'kofi']);
+    const names = Array.from(root.querySelectorAll('.dayline-rn-sponsor-plate-name')).map((el) => el.textContent);
+    expect(names).toEqual(['WeChat', 'Afdian', 'Ko-fi']);
   });
 });

@@ -960,6 +960,7 @@ input.cal-wt-value:focus-visible {
   line-height: 1.6;
 }
 .dayline-rn-sponsor {
+  container-type: inline-size;
   min-height: 60px;
   margin-top: 4px;
   border-radius: 12px;
@@ -1059,6 +1060,7 @@ input.cal-wt-value:focus-visible {
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   padding: 10px 8px;
   border-radius: 10px;
   background: var(--background-primary);
@@ -1077,10 +1079,9 @@ input.cal-wt-value:focus-visible {
   font-weight: 600;
   color: var(--text-normal);
 }
-.dayline-rn-sponsor-plate-sub {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.4;
+.dayline-rn-sponsor-plate-link-row {
+  max-width: 100%;
+  min-width: 0;
 }
 .dayline-rn-sponsor-plate-link,
 .dayline-rn-sponsor-blog-link {
@@ -1104,33 +1105,50 @@ input.cal-wt-value:focus-visible {
   font-size: 11.5px;
   line-height: 1.45;
 }
-.dayline-rn-sponsor-note {
-  color: var(--text-muted);
-}
 .dayline-rn-sponsor-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
 }
-@media (max-width: 480px) {
+@container (max-width: 420px) {
   .dayline-rn-sponsor-head {
     flex-wrap: wrap;
     gap: 8px 10px;
     padding: 10px 12px;
   }
-  .dayline-rn-sponsor-toggle {
+  .dayline-rn-sponsor-copy {
+    flex: 1 1 calc(100% - 50px);
+  }
+  .dayline-release-notes-modal .dayline-rn-sponsor-toggle {
     margin-left: auto;
   }
   .dayline-rn-sponsor-body {
     padding: 0 10px 10px;
   }
   .dayline-rn-sponsor-grid {
-    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 76px), 1fr));
+    gap: 6px;
+  }
+  .dayline-rn-sponsor-plate {
+    padding: 8px 4px;
+    gap: 3px;
   }
   .dayline-rn-sponsor-plate img {
-    width: 96px;
-    height: 96px;
+    width: 100%;
+    max-width: 88px;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .dayline-rn-sponsor-plate-link {
+    font-size: 10.5px;
+    overflow-wrap: anywhere;
+  }
+  .dayline-rn-sponsor-plate-link {
+    display: inline;
+  }
+  .dayline-rn-sponsor-plate-link svg {
+    display: none;
   }
 }
 .dayline-release-notes-modal .dayline-rn-body > :first-child {

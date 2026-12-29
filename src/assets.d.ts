@@ -4,6 +4,12 @@ declare module '*.jpg' {
   export default value;
 }
 
+/** Inlined PNG assets (e.g. QR codes) shipped inside main.js as data URLs. */
+declare module '*.png' {
+  const value: string;
+  export default value;
+}
+
 declare module '*.svg' {
   const value: string;
   export default value;

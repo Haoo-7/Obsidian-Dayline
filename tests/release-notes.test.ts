@@ -474,7 +474,7 @@ function loadHarness(overrides: Record<string, unknown> = {}) {
           if (dep === './release-notes-sponsor') return releaseNotesSponsorModule;
           if (dep.includes('dayline-logo.svg')) return { default: readFileSync(join(process.cwd(), 'assets/dayline-logo.svg'), 'utf8') };
           if (dep.includes('dayline-wordmark-compact.svg')) return { default: readFileSync(join(process.cwd(), 'assets/dayline-wordmark-compact.svg'), 'utf8') };
-          if (dep.endsWith('.jpg')) return { default: 'data:image/jpeg;base64,AAAA' };
+          if (dep.endsWith('.jpg') || dep.endsWith('.png')) return { default: 'data:image/png;base64,AAAA' };
           return {};
         }, m, m.exports);
         modalExports = m.exports;
