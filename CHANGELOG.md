@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.18.3 (2026-12-29)
+
+### Fixed
+
+- **Obsidian community review** — Wrapped the vault-local storage calls in `if (requireApiVersion('1.8.7'))` blocks so the community scanner recognizes the version guard.
+
+### Release assets
+
+For manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+### 修复
+
+- **Obsidian 社区评审**。把本地存储调用改放到 `if (requireApiVersion('1.8.7'))` 块内，让社区扫描器识别版本守卫。
+
+### 发布资源
+
+手动安装时将 `dayline.zip` 解压到笔记库的 `.obsidian/plugins/dayline-journal/`。也可分别下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.18.2 (2026-12-29)
 
 ### Fixed
