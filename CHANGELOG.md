@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.18.2 (2026-12-29)
+
+### Fixed
+
+- **Obsidian community review** — Removed the remaining direct inline-style assignments from the timeline filter animations and guarded the vault-local storage calls behind Obsidian 1.8.7, so the plugin passes the community directory's source checks.
+
+### Release assets
+
+For manual installation, extract `dayline.zip` into `.obsidian/plugins/dayline-journal/` in your vault. Individual downloads include `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY_NOTICES.md`.
+
+---
+
+### 修复
+
+- **Obsidian 社区评审**。移除时间线筛选动画里残留的内联样式赋值，并为仅 Obsidian 1.8.7 起提供的本地存储接口加上版本守卫，使插件通过社区目录的源码检查。
+
+### 发布资源
+
+手动安装时将 `dayline.zip` 解压到笔记库的 `.obsidian/plugins/dayline-journal/`。也可分别下载 `main.js`、`manifest.json`、`styles.css` 和 `THIRD_PARTY_NOTICES.md`。
+
 ## 2.18.1 (2026-12-29)
 
 ### Fixed
