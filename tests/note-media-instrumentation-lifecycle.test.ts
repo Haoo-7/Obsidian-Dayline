@@ -110,7 +110,6 @@ function fixture({ inEditor = false } = {}) {
       // element → disposers Map, and a Map built by the test realm would fail
       // the sandbox's own `instanceof Map` check.
       _overlayContainers: new Set(),
-      _hostPositionMarkers: new Set(),
       _calendarKeydownHandler: null,
       _unsubscribeIndex: null,
       _refreshTimer: null,

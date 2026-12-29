@@ -1335,6 +1335,10 @@ input.cal-wt-value:focus-visible {
 }
 
 /* --- Daily note weather overlay (Day One style frosted-glass chip) --- */
+.dayline-overlay-host {
+  /* Override inline position: static only while the shared overlay is mounted. */
+  position: relative !important;
+}
 .cal-note-overlay {
   position: absolute;
   top: 48px;
@@ -2124,6 +2128,7 @@ input.cal-wt-value:focus-visible {
 }
 .journal-timeline-filter-area .f-quick-shell[hidden] { display: none; }
 .journal-timeline-filter-area .f-quick-shell[inert] { pointer-events: none; }
+.journal-timeline-filter-area .is-height-animating { overflow: hidden; }
 .journal-timeline-filter-area .f-quick-strip {
   display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
   width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none;

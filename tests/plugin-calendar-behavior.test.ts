@@ -595,7 +595,6 @@ describe('calendar On This Day teardown (J-08)', () => {
     const view = makeView();
     view._otdProvider = { closeModal };
     view._overlayContainers = new Set();
-    view._hostPositionMarkers = new Set();
     view._exifObservers = new Map();
 
     view.onClose();
@@ -922,7 +921,6 @@ describe('calendar date identity and delegated interactions', () => {
     cell().querySelector('button').click();
     expect(view.plugin.openMoodPicker).toHaveBeenCalledOnce();
     pointer(cell(), 'pointerdown');
-    view._hostPositionMarkers = new Set();
     view._disposeNoteMediaInstrumentation = vi.fn();
     view._removeAllOverlaysFromViews = vi.fn();
     view.onClose();

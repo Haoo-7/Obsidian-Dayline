@@ -27,7 +27,7 @@ export class RandomMemoryModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass('dayline-memory');
-    this.setTitle(t(this.plugin.settings, 'randomMemory'));
+    this.titleEl.setText(t(this.plugin.settings, 'randomMemory'));
     const icon = this.titleEl.createSpan({ attr: { 'aria-hidden': 'true' } });
     setIcon(icon, 'dices');
     this.titleEl.prepend(icon);

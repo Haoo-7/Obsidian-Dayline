@@ -82,7 +82,7 @@ function fixture(getSnapshot: (date: string) => Promise<any>) {
     app: { workspace: { getLeavesOfType: () => [leaf] }, metadataCache: { getFileCache: () => ({}) } },
     contentEl: element(), containerEl: element(),
     _overlayInFlight: new WeakMap(), _overlayVersions: new WeakMap(), _overlayDates: new WeakMap(),
-    _overlayContainers: new Set(), _hostPositionMarkers: new Set(),
+    _overlayContainers: new Set(),
     _scheduleExifNoteAttach() {}, _ensureHostPosition() {},
     weather: {
       getCachedSnapshot: () => null,

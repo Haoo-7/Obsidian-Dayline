@@ -2,7 +2,7 @@
 
 > 2026-10-30 起不再需要录屏：镜头 3、6、7 都改为代码重画，手机端照 `source/ref-mobile-*.png` 截图重画。下面的内容只作记录。
 
-一共 3 段，录好放进 `opus-video/dayline-intro/source/rec/`，文件名用 `R1.mov`、`R2.mov`、`R3.mov`（mp4 也行）。
+一共 3 段，录好放进 `scripts/opus-video/dayline-intro/source/rec/`，文件名用 `R1.mov`、`R2.mov`、`R3.mov`（mp4 也行）。
 
 ## 录之前统一准备
 

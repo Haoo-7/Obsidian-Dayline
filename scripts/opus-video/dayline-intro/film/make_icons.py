@@ -9,7 +9,7 @@ import pathlib
 import urllib.parse
 
 HERE = pathlib.Path(__file__).resolve().parent
-ICONS = HERE.parents[2] / "icons"
+ICONS = HERE.parents[3] / "icons"
 
 badges = {p.stem.removeprefix("badge-"): p.read_text().strip() for p in sorted(ICONS.glob("badge-*.svg"))}
 card = {name: "data:image/svg+xml," + urllib.parse.quote((ICONS / f"{name}.svg").read_text().strip()) for name in ["rain"]}

@@ -144,6 +144,7 @@ const changelogMarkdown = require('../CHANGELOG.md?raw');
 
 const VIEW_TYPE = 'calendar-sidebar-view';
 const OVERLAY_ATTR = 'data-cal-weather-overlay';
+const OVERLAY_HOST_CLASS = 'dayline-overlay-host';
 // Shared HEIC thumbnail cache timing: a synced cache file debounces a view
 // refresh, and the desktop pre-warm sweep starts once the index is ready.
 const HEIC_THUMB_REFRESH_DELAY_MS = 3000;
@@ -252,7 +253,6 @@ class DaylinePlugin extends Plugin {
   declare previewCache: import('./preview-cache').PreviewCache;
   declare heicThumbStore: HeicThumbStore;
   declare _hostPositionMarkers: Set<HTMLElement>;
-  declare _overlayOriginalPositions: Map<HTMLElement, { value: string; priority: string }>;
   declare _overlayRegistry: OverlayRegistry<HTMLElement, CalendarView>;
   declare _reminderTimer: number;
   declare _mobileTimelineFilter: JournalFilter;
@@ -397,7 +397,6 @@ class DaylinePlugin extends Plugin {
     // Track containers where we set position:relative so we can revert on unload
     this._hostPositionMarkers = new Set();
     this._overlayRegistry = new OverlayRegistry();
-    this._overlayOriginalPositions = new Map();
 
     for (const [id, svg] of Object.entries(DAYLINE_VIEW_ICONS)) {
       addIcon(id, svg);
@@ -2429,17 +2428,11 @@ class DaylinePlugin extends Plugin {
     document.querySelectorAll(`[${OVERLAY_ATTR}]`).forEach((el) => el.remove());
     this._overlayRefreshHandlers = null;
     this._overlayRegistry?.clear();
-    for (const container of this._overlayOriginalPositions?.keys() || []) this._restoreHostPosition(container);
-    this._hostPositionMarkers?.clear();
+    for (const container of this._hostPositionMarkers || []) this._restoreHostPosition(container);
   }
 
   _restoreHostPosition(container: HTMLElement) {
-    const original = this._overlayOriginalPositions?.get(container);
-    if (!original) return;
-    if (original.value) container.style.setProperty('position', original.value, original.priority);
-    else container.style.removeProperty('position');
-    this._overlayOriginalPositions.delete(container);
-    this._hostPositionMarkers?.delete(container);
+    if (this._hostPositionMarkers.delete(container)) container.classList.remove(OVERLAY_HOST_CLASS);
   }
 
   /** Plugin-level overlay sync — delegates to each CalendarView instance, then cleans stale ones. */
@@ -3055,8 +3048,6 @@ class CalendarView extends ItemView {
     // Per-leaf version counter to discard stale async mounts
     this._overlayVersions = new WeakMap();
     this._overlayGeneration = 0;
-    // Track containers where we set position:relative so we can revert on unload
-    this._hostPositionMarkers = new Set();
     // Containers whose shared overlays are claimed by this view
     this._overlayContainers = new Set();
     // EXIF metadata cache (shared with plugin)
@@ -3199,7 +3190,6 @@ class CalendarView extends ItemView {
     this._exifObservers?.clear();
     this._disposeNoteMediaInstrumentation();
     this._removeAllOverlaysFromViews();
-    this._hostPositionMarkers.clear();
     if (!usesPhoneLayout(this.plugin.capabilities)) {
       this.plugin.viewVisibilityController?.viewClosed('calendar')
         .then(() => this.plugin._syncDaylineRibbon())
@@ -5413,19 +5403,9 @@ class CalendarView extends ItemView {
 
   /* ----- Ensure containerEl has position:relative for absolute overlay placement ----- */
   _ensureHostPosition(container: HTMLElement) {
-    if (this._hostPositionMarkers.has(container)) return;
-    const computedStyle = getComputedStyle(container);
-    if (computedStyle.position !== 'static') return;
-    if (!this.plugin._overlayOriginalPositions.has(container)) {
-      this.plugin._overlayOriginalPositions.set(container, {
-        value: container.style.getPropertyValue('position'),
-        priority: container.style.getPropertyPriority('position'),
-      });
-    }
-    container.setCssStyles({ position: 'relative' });
-    this._hostPositionMarkers.add(container);
-    // Also register with plugin for cleanup on unload
-    this.plugin._hostPositionMarkers?.add(container);
+    if (container.classList.contains(OVERLAY_HOST_CLASS) || getComputedStyle(container).position !== 'static') return;
+    container.classList.add(OVERLAY_HOST_CLASS);
+    this.plugin._hostPositionMarkers.add(container);
   }
 
   /* ----- Refresh weather for an overlay ----- */
@@ -5477,9 +5457,6 @@ class CalendarView extends ItemView {
   _releaseOverlay(container: HTMLElement) {
     if (!container || !this._overlayContainers.has(container)) return;
     this._overlayContainers.delete(container);
-    // The marker belongs to this view even when another view still owns the
-    // shared overlay. Clear it now so a later remount re-checks host positioning.
-    this._hostPositionMarkers.delete(container);
     const isLastOwner = this.plugin._overlayRegistry?.release(container, this) ?? true;
     if (!isLastOwner) return;
     container.querySelector(`[${OVERLAY_ATTR}]`)?.remove();

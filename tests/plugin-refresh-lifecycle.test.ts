@@ -704,7 +704,6 @@ describe('On This Day teardown (J-08)', () => {
       './on-this-day': { OnThisDayProvider: class {}, OnThisDayModal: class {}, closeOnThisDayModal },
     });
     plugin._overlayRegistry = { clear: vi.fn() };
-    plugin._overlayOriginalPositions = new Map();
     plugin._hostPositionMarkers = new Set();
     plugin._journalWriteQueue = { flush: vi.fn(async () => undefined) };
     plugin.viewVisibilityController = { unload: vi.fn(async () => undefined) };

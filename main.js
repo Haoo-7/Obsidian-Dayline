@@ -32885,7 +32885,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     picker.dataset.dimension = "";
     picker.empty();
     picker.style.height = "";
-    picker.style.overflow = "";
+    picker.classList.remove("is-height-animating");
     picker.style.opacity = "";
   }
   syncFilterPickerPanel(dimension, allowAnimate) {
@@ -32903,7 +32903,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       if (picker.contains(document.activeElement)) this.filterButton?.focus({ preventScroll: true });
       this.filterPickerClosing = true;
       picker.inert = true;
-      picker.style.overflow = "hidden";
+      picker.classList.add("is-height-animating");
       const animation2 = picker.animate(
         [{ height: `${fromHeight2}px`, opacity: wasClosing ? 0.6 : 1 }, { height: "0px", opacity: 0 }],
         { duration: 130, easing: "cubic-bezier(0.4, 0, 1, 1)" }
@@ -32929,7 +32929,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     picker.hidden = false;
     this.syncFilterPickerState();
     picker.style.height = "";
-    picker.style.overflow = "";
+    picker.classList.remove("is-height-animating");
     picker.style.opacity = "";
     if (!allowAnimate) return;
     const toHeight = picker.getBoundingClientRect().height;
@@ -32937,7 +32937,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     if (!wasVisible && toHeight < 4) return;
     const animateHeight = !wasVisible || Math.abs(delta) >= 2;
     if (wasVisible && !animateHeight && !isNewDimension) return;
-    picker.style.overflow = animateHeight ? "hidden" : "";
+    picker.classList.toggle("is-height-animating", animateHeight);
     const keyframes = wasVisible ? animateHeight ? [{ height: `${fromHeight}px`, opacity: isNewDimension ? 0.45 : 1 }, { height: `${toHeight}px`, opacity: 1 }] : [{ opacity: 0.45 }, { opacity: 1 }] : [{ height: "0px", opacity: 0 }, { height: `${toHeight}px`, opacity: 1 }];
     const duration = wasVisible && !animateHeight ? 130 : 150;
     const animation = picker.animate(keyframes, { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
@@ -32946,17 +32946,11 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       if (this.filterPickerAnimation !== animation) return;
       this.filterPickerAnimation = null;
       picker.style.height = "";
-      picker.style.overflow = "";
+      picker.classList.remove("is-height-animating");
       picker.style.opacity = "";
     };
     animation.onfinish = cleanup;
-    animation.oncancel = () => {
-      if (this.filterPickerAnimation !== animation) return;
-      this.filterPickerAnimation = null;
-      picker.style.height = "";
-      picker.style.overflow = "";
-      picker.style.opacity = "";
-    };
+    animation.oncancel = cleanup;
   }
   syncFilterShellPanel(open, allowAnimate) {
     const shell = this.filterQuickShell;
@@ -32966,7 +32960,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     this.filterShellClosing = false;
     const resetShellStyles = () => {
       shell.style.height = "";
-      shell.style.overflow = "";
+      shell.classList.remove("is-height-animating");
       shell.style.opacity = "";
     };
     if (!open) {
@@ -32984,7 +32978,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
       }
       this.filterShellClosing = true;
       shell.inert = true;
-      shell.style.overflow = "hidden";
+      shell.classList.add("is-height-animating");
       const animation2 = shell.animate(
         [{ height: `${fromHeight}px`, opacity: 1 }, { height: "0px", opacity: 0 }],
         { duration: 130, easing: "cubic-bezier(0.4, 0, 1, 1)" }
@@ -33016,7 +33010,7 @@ var JournalTimelineView = class extends import_obsidian2.ItemView {
     if (!allowAnimate) return;
     const toHeight = shell.getBoundingClientRect().height;
     if (toHeight - fromHeight < 2) return;
-    shell.style.overflow = "hidden";
+    shell.classList.add("is-height-animating");
     const keyframes = fromHeight > 2 ? [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }] : [{ height: "0px", opacity: 0 }, { height: `${toHeight}px`, opacity: 1 }];
     const animation = shell.animate(keyframes, { duration: 170, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
     this.filterShellAnimation = animation;
@@ -38891,7 +38885,7 @@ var MediaLightboxModal = class extends import_obsidian10.Modal {
     if (!photo) return;
     const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment, photo.origin);
     this.snapshots.set(photo, snapshot);
-    this.setTitle(formatMemoryDate(photo.date, settings));
+    this.titleEl.setText(formatMemoryDate(photo.date, settings));
     this.titleEl.createSpan({ cls: "dayline-lightbox-position", text: " \xB7 " + String(this.position + 1) + " / " + String(this.photos.length), attr: { "aria-live": "polite" } });
     const stage = this.contentEl.createDiv({ cls: "dayline-lightbox-stage" });
     const image = stage.createEl("img", { attr: { alt: photo.title } });
@@ -39031,7 +39025,7 @@ var RandomMemoryModal = class extends import_obsidian11.Modal {
   }
   onOpen() {
     this.modalEl.addClass("dayline-memory");
-    this.setTitle(t(this.plugin.settings, "randomMemory"));
+    this.titleEl.setText(t(this.plugin.settings, "randomMemory"));
     const icon = this.titleEl.createSpan({ attr: { "aria-hidden": "true" } });
     (0, import_obsidian11.setIcon)(icon, "dices");
     this.titleEl.prepend(icon);
@@ -40586,6 +40580,7 @@ var { ReleaseNotesModal: ReleaseNotesModal2 } = (init_release_notes_modal(), __t
 var changelogMarkdown = require_CHANGELOG();
 var VIEW_TYPE2 = "calendar-sidebar-view";
 var OVERLAY_ATTR = "data-cal-weather-overlay";
+var OVERLAY_HOST_CLASS = "dayline-overlay-host";
 var HEIC_THUMB_REFRESH_DELAY_MS = 3e3;
 var HEIC_THUMB_PREWARM_DELAY_MS = 8e3;
 var HEIC_THUMB_PREWARM_SESSION_LIMIT = 300;
@@ -40770,7 +40765,6 @@ var DaylinePlugin = class extends import_obsidian15.Plugin {
     }
     this._hostPositionMarkers = /* @__PURE__ */ new Set();
     this._overlayRegistry = new OverlayRegistry();
-    this._overlayOriginalPositions = /* @__PURE__ */ new Map();
     for (const [id, svg] of Object.entries(DAYLINE_VIEW_ICONS)) {
       (0, import_obsidian15.addIcon)(id, svg);
       this.register(() => (0, import_obsidian15.removeIcon)(id));
@@ -42509,16 +42503,10 @@ ${path}`)) return false;
     document.querySelectorAll(`[${OVERLAY_ATTR}]`).forEach((el) => el.remove());
     this._overlayRefreshHandlers = null;
     this._overlayRegistry?.clear();
-    for (const container of this._overlayOriginalPositions?.keys() || []) this._restoreHostPosition(container);
-    this._hostPositionMarkers?.clear();
+    for (const container of this._hostPositionMarkers || []) this._restoreHostPosition(container);
   }
   _restoreHostPosition(container) {
-    const original = this._overlayOriginalPositions?.get(container);
-    if (!original) return;
-    if (original.value) container.style.setProperty("position", original.value, original.priority);
-    else container.style.removeProperty("position");
-    this._overlayOriginalPositions.delete(container);
-    this._hostPositionMarkers?.delete(container);
+    if (this._hostPositionMarkers.delete(container)) container.classList.remove(OVERLAY_HOST_CLASS);
   }
   /** Plugin-level overlay sync — delegates to each CalendarView instance, then cleans stale ones. */
   _syncAllOverlays() {
@@ -43008,7 +42996,6 @@ var CalendarView = class extends import_obsidian15.ItemView {
     this._overlayDates = /* @__PURE__ */ new WeakMap();
     this._overlayVersions = /* @__PURE__ */ new WeakMap();
     this._overlayGeneration = 0;
-    this._hostPositionMarkers = /* @__PURE__ */ new Set();
     this._overlayContainers = /* @__PURE__ */ new Set();
     this.exifCache = plugin.exifCache;
     this.mediaService = plugin.mediaService;
@@ -43125,7 +43112,6 @@ var CalendarView = class extends import_obsidian15.ItemView {
     this._exifObservers?.clear();
     this._disposeNoteMediaInstrumentation();
     this._removeAllOverlaysFromViews();
-    this._hostPositionMarkers.clear();
     if (!usesPhoneLayout(this.plugin.capabilities)) {
       this.plugin.viewVisibilityController?.viewClosed("calendar").then(() => this.plugin._syncDaylineRibbon()).catch((error) => console.warn("[Dayline] Calendar close state sync failed:", error?.message || error));
     } else {
@@ -44949,18 +44935,9 @@ var CalendarView = class extends import_obsidian15.ItemView {
   }
   /* ----- Ensure containerEl has position:relative for absolute overlay placement ----- */
   _ensureHostPosition(container) {
-    if (this._hostPositionMarkers.has(container)) return;
-    const computedStyle = getComputedStyle(container);
-    if (computedStyle.position !== "static") return;
-    if (!this.plugin._overlayOriginalPositions.has(container)) {
-      this.plugin._overlayOriginalPositions.set(container, {
-        value: container.style.getPropertyValue("position"),
-        priority: container.style.getPropertyPriority("position")
-      });
-    }
-    container.setCssStyles({ position: "relative" });
-    this._hostPositionMarkers.add(container);
-    this.plugin._hostPositionMarkers?.add(container);
+    if (container.classList.contains(OVERLAY_HOST_CLASS) || getComputedStyle(container).position !== "static") return;
+    container.classList.add(OVERLAY_HOST_CLASS);
+    this.plugin._hostPositionMarkers.add(container);
   }
   /* ----- Refresh weather for an overlay ----- */
   async _performOverlayRefresh(dateStr, btnEl, overlayEl) {
@@ -45005,7 +44982,6 @@ var CalendarView = class extends import_obsidian15.ItemView {
   _releaseOverlay(container) {
     if (!container || !this._overlayContainers.has(container)) return;
     this._overlayContainers.delete(container);
-    this._hostPositionMarkers.delete(container);
     const isLastOwner = this.plugin._overlayRegistry?.release(container, this) ?? true;
     if (!isLastOwner) return;
     container.querySelector(`[${OVERLAY_ATTR}]`)?.remove();

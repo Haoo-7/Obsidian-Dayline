@@ -74,7 +74,7 @@ export class MediaLightboxModal extends Modal {
     // navigation returns to this photo after the link has been retargeted.
     const snapshot = this.snapshots.get(photo) ?? this.plugin.captureJournalPhoto(photo.entryPath, photo.attachment, photo.origin);
     this.snapshots.set(photo, snapshot);
-    this.setTitle(formatMemoryDate(photo.date, settings));
+    this.titleEl.setText(formatMemoryDate(photo.date, settings));
     this.titleEl.createSpan({ cls: 'dayline-lightbox-position', text: ' · ' + String(this.position + 1) + ' / ' + String(this.photos.length), attr: { 'aria-live': 'polite' } });
     const stage = this.contentEl.createDiv({ cls: 'dayline-lightbox-stage' });
     const image = stage.createEl('img', { attr: { alt: photo.title } });

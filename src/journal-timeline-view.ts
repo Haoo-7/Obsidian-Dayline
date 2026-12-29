@@ -787,7 +787,7 @@ export class JournalTimelineView extends ItemView {
     picker.dataset.dimension = '';
     picker.empty();
     picker.style.height = '';
-    picker.style.overflow = '';
+    picker.classList.remove('is-height-animating');
     picker.style.opacity = '';
   }
 
@@ -807,7 +807,7 @@ export class JournalTimelineView extends ItemView {
       if (picker.contains(document.activeElement)) this.filterButton?.focus({ preventScroll: true });
       this.filterPickerClosing = true;
       picker.inert = true;
-      picker.style.overflow = 'hidden';
+      picker.classList.add('is-height-animating');
       const animation = picker.animate(
         [{ height: `${fromHeight}px`, opacity: wasClosing ? 0.6 : 1 }, { height: '0px', opacity: 0 }],
         { duration: 130, easing: 'cubic-bezier(0.4, 0, 1, 1)' },
@@ -835,7 +835,7 @@ export class JournalTimelineView extends ItemView {
     picker.hidden = false;
     this.syncFilterPickerState();
     picker.style.height = '';
-    picker.style.overflow = '';
+    picker.classList.remove('is-height-animating');
     picker.style.opacity = '';
 
     if (!allowAnimate) return;
@@ -845,7 +845,7 @@ export class JournalTimelineView extends ItemView {
     const animateHeight = !wasVisible || Math.abs(delta) >= 2;
     if (wasVisible && !animateHeight && !isNewDimension) return;
 
-    picker.style.overflow = animateHeight ? 'hidden' : '';
+    picker.classList.toggle('is-height-animating', animateHeight);
     const keyframes = wasVisible
       ? animateHeight
         ? [{ height: `${fromHeight}px`, opacity: isNewDimension ? 0.45 : 1 }, { height: `${toHeight}px`, opacity: 1 }]
@@ -858,17 +858,11 @@ export class JournalTimelineView extends ItemView {
       if (this.filterPickerAnimation !== animation) return;
       this.filterPickerAnimation = null;
       picker.style.height = '';
-      picker.style.overflow = '';
+      picker.classList.remove('is-height-animating');
       picker.style.opacity = '';
     };
     animation.onfinish = cleanup;
-    animation.oncancel = () => {
-      if (this.filterPickerAnimation !== animation) return;
-      this.filterPickerAnimation = null;
-      picker.style.height = '';
-      picker.style.overflow = '';
-      picker.style.opacity = '';
-    };
+    animation.oncancel = cleanup;
   }
 
   syncFilterShellPanel(open: boolean, allowAnimate: boolean) {
@@ -880,7 +874,7 @@ export class JournalTimelineView extends ItemView {
 
     const resetShellStyles = () => {
       shell.style.height = '';
-      shell.style.overflow = '';
+      shell.classList.remove('is-height-animating');
       shell.style.opacity = '';
     };
 
@@ -899,7 +893,7 @@ export class JournalTimelineView extends ItemView {
       }
       this.filterShellClosing = true;
       shell.inert = true;
-      shell.style.overflow = 'hidden';
+      shell.classList.add('is-height-animating');
       const animation = shell.animate(
         [{ height: `${fromHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }],
         { duration: 130, easing: 'cubic-bezier(0.4, 0, 1, 1)' },
@@ -933,7 +927,7 @@ export class JournalTimelineView extends ItemView {
     const toHeight = shell.getBoundingClientRect().height;
     if (toHeight - fromHeight < 2) return;
 
-    shell.style.overflow = 'hidden';
+    shell.classList.add('is-height-animating');
     const keyframes = fromHeight > 2
       ? [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }]
       : [{ height: '0px', opacity: 0 }, { height: `${toHeight}px`, opacity: 1 }];
