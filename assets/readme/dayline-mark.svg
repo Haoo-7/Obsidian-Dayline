@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="354" height="225" viewBox="0 0 354 225" role="img" aria-labelledby="dayline-mark-title dayline-mark-desc">
   <title id="dayline-mark-title">Dayline logo</title>
-  <desc id="dayline-mark-desc">An interlocking dark journal ring and open rounded calendar frame, with a coral lens at their intersection.</desc>
+  <desc id="dayline-mark-desc">An interlocking journal ring and calendar frame with a coral lens at their intersection.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      path[fill="#0D1318"] { fill: #F0F3F6; }
+    }
+  </style>
   <g transform="translate(-94 -159)">
     <!-- The calendar frame stops short of both crossings. -->
     <path fill="#0D1318" d="M270 177 C284 166 300 160 319 160 H375 C415 160 447 190 447 231 V311 C447 352 416 383 376 383 H319 C300 383 284 377 270 367 C277 361 283 355 289 348 C298 355 308 358 320 358 H375 C402 358 423 338 423 311 V232 C423 205 402 185 375 185 H320 C308 185 298 188 289 195 C283 188 277 182 270 177 Z"/>

@@ -1,56 +1,70 @@
-<p align="right">
-  <strong>中文</strong> | <a href="./README.en.md">English</a>
+<h1 align="center">
+  <a href="https://haoo-7.github.io/Obsidian-Dayline/"><img src="./assets/readme/dayline-mark.svg" width="112" alt="Dayline 标志"></a>
+  <br>
+  Dayline Journal
+</h1>
+
+<p align="center">在 Obsidian 里，用照片月历和时间轴翻阅你的 Markdown 日记。</p>
+
+<p align="center">
+  <a href="https://github.com/Haoo-7/Obsidian-Dayline/releases/latest"><img src="https://img.shields.io/github/v/release/Haoo-7/Obsidian-Dayline?label=release&color=047857&labelColor=454545&style=flat" alt="最新版本"></a>
+  <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-c2410c?style=flat&labelColor=454545" alt="Obsidian 1.5.0+">
+  <img src="https://img.shields.io/badge/Desktop-Mobile-1d4ed8?style=flat&labelColor=454545" alt="桌面端和移动端">
 </p>
 
 <p align="center">
-  <img src="./assets/readme/hero.zh-CN.svg" width="100%" alt="Dayline：Obsidian 可视化日记插件">
+  <a href="https://obsidian.md/plugins?id=dayline-journal"><strong>安装插件</strong></a> ·
+  <a href="https://haoo-7.github.io/Obsidian-Dayline/">产品介绍</a> ·
+  <a href="./CHANGELOG.md">更新日志</a> ·
+  <a href="./README.en.md">English</a>
 </p>
+
+![左侧是 2026 年 7 月的照片月历，右侧时间轴按 #release 筛出两篇日记](./screenshots/dayline-showcase.png)
 
 <p align="center">
-  <a href="https://haoo-7.github.io/Obsidian-Dayline/"><strong>查看 Dayline 产品介绍网页 →</strong></a>
+  <a href="./showcase/README.md">试用演示日记</a> ·
+  <a href="./showcase/MEDIA_ATTRIBUTIONS.md">照片来源</a>
 </p>
 
-# Dayline Journal
+## 用 Dayline 做什么
 
-<p align="center"><a href="https://github.com/Haoo-7/Obsidian-Dayline/releases"><img src="https://img.shields.io/github/v/release/Haoo-7/Obsidian-Dayline?label=release&color=047857&labelColor=454545&style=flat" alt="release"></a> <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-c2410c?style=flat&labelColor=454545" alt="Obsidian"> <img src="https://img.shields.io/badge/platform-Desktop%20%C2%B7%20Mobile-1d4ed8?style=flat&labelColor=454545" alt="platform"> <a href="https://github.com/Haoo-7/Obsidian-Dayline/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-a16207?style=flat&labelColor=454545" alt="license"></a></p>
+- **按照片找日记**。在月历上点一张照片，直接打开当天的原文。也可以切到「照片墙」，按月翻看或平铺浏览所有照片。
+- **按线索搜索**。搜索日记全文，或按日期、来源、心情、媒体、位置和标签筛选。点击已选条件可以直接修改，点「×」即可移除。
+- **记录心情**。在日记里运行「记录当前日记心情」，从五级心情中选出当天的感受，写下标签和备注。打开「洞察」，查看一整年的心情像素墙和变化趋势。
+- **重温过去**。用「打开去年今日」翻看往年同一天的日记和照片，或用「随机回忆」读一篇旧日记。
+- **回顾这一年**。按月重温日记和照片，把写作统计与原文链接保存为可编辑的 Markdown 年报。
 
-Dayline 把一文件夹的 Markdown 每日笔记变成 Obsidian 里的可视化日记。你可以在月历中查看一天，在时间线里搜索过去，记录心情和天气，同时不必移动或改写原有笔记。
+## 从已有的日记开始
 
-插件支持 Obsidian 桌面端和手机端，适合已经在使用 [Daily Notes](https://help.obsidian.md/plugins/daily-notes) 的 vault。
+1. **安装并启用**。打开 Obsidian 的「设置 → 第三方插件 → 浏览」，搜索 **Dayline Journal**，选择作者为 **Haoo** 的插件。支持 Obsidian 1.5.0 及以上版本的桌面端和移动端。
+2. **选好日记目录**。进入「设置 → Dayline Journal → 日历和日记 → 日记来源目录」。如果你在用官方「每日笔记」，开启「跟随官方每日笔记」即可复用目录、日期格式和模板。也可以手动填写，默认路径为 `Calendar/Daily/YYYY-MM-DD.md`。
+3. **核对路径并点击「应用」**。例如，已有日记是 `日记/2026/07/2026-07-20.md`，就把目录设为 `日记`，日期格式设为 `YYYY/MM/YYYY-MM-DD`。修改设置后，Dayline 会重新索引，原文件保留在原处。
+4. **打开一篇日记**。在命令面板运行「打开 Dayline」，切到有记录的月份，点击日期。点击空白日期并确认，就能按配置的模板新建日记。
 
-## 不只看到文件，还能看到日记
+桌面端点击侧边工具栏的 Dayline 标志，可以分别打开月历和时间轴。手机端用视图顶部的按钮切换。也可以从命令面板运行「打开日记时间线」。
 
-日历可以显示图片封面、心情标记、天气和多篇日记徽标。点击日期即可打开笔记；缺少笔记时，确认一次就会按 Daily Notes 模板创建（支持 Templater）。
+**试用演示日记**。将仓库里的 [Dayline Demo](./showcase/Dayline%20Demo) 文件夹复制到测试库，把日记目录设为 `Dayline Demo/Daily`。切到 2026 年 7 月，在时间轴按 `#release` 筛选，就能找到7 月 7 日和 20 日的两篇记录。
 
-<p align="center">
-  <img src="./screenshots/dayline-showcase.png" width="100%" alt="Dayline 在 Obsidian 中显示日历、笔记属性和时间线">
-</p>
+<details>
+<summary><strong>手动安装、BRAT 和旧版迁移</strong></summary>
 
-时间线会把同一批 Markdown 笔记整理成可浏览的日记记录。全文搜索和筛选覆盖日期范围、来源、心情、收藏、位置、标签和媒体类型。
+- **手动安装**。下载 [dayline.zip](https://github.com/Haoo-7/Obsidian-Dayline/releases/latest/download/dayline.zip)，解压到笔记库的 `.obsidian/plugins/dayline-journal/`。确认 `manifest.json` 就在这一级目录，重载 Obsidian 并启用插件。
+- **BRAT**。在 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 中添加 Beta 插件 `Haoo-7/Obsidian-Dayline`，再启用 Dayline Journal。
+- **旧版迁移**。新插件目录缺少 `data.json` 时，Dayline 会尝试从旧版 `dayline` 或 Calendar Sidebar 1.x 迁移设置。日记和心情记录沿用原文件。
 
-## 主要能力
+</details>
 
-- **会读取日记的日历。** 每日笔记中的图片会成为日期格背景，心情颜色、可选天气、今天、浏览日期和多篇日记状态都一目了然。
-- **为回忆而做的时间线。** 搜索日记全文，并按日期、来源、心情、收藏、位置、标签和媒体类型筛选。
-- **有上下文的心情记录。** 五级颜色、备注和标签，可查看趋势与报告，也提供恢复、备份、完整性检查及 JSON/CSV 导出。
-- **回忆与媒体。** “去年今日”会整理往年摘要和照片墙，入口可以关闭、合并进天气卡或放到顶栏图标；图片、视频和音频条目支持封面、元数据、EXIF 浮层，以及桌面端 HEIC/HEIF 缩略图。
-- **可定制的心情标记。** 日期格上的心情可以用角落色点，也可以改成底部色条并让日期居中；窄侧栏下日期、天气和心情会分列在格子四角。
-- **桌面端与手机端。** 手机视图支持日历/时间线切换、触控控件、键盘自适应心情编辑，并可从 Markdown 笔记快速进入。
-- **vault 仍是数据源。** 日记正文继续使用 Markdown。Dayline 只索引你选择的目录，并把可视化元数据单独保存，笔记始终可读、可迁移。
+## 做一份年度回顾
 
-## 年度回顾
+在时间轴选好标签或打开「仅收藏」，再点**年度回顾**，就能只回顾这组日记。要看全年所有记录，可以直接从命令面板运行「年度回顾」。
 
-在时间线点击「年度回顾」可沿用当前筛选。也可以从「洞察」切换到「年度回顾」，或从命令面板运行 **Dayline Journal: 年度回顾**。
+- **比较不同年份**。点击年份查看各年的日记篇数和每月分布。选中一年，查看写作天数、最长连续写作天数、收藏数、照片数和心情分布。一天写多篇日记，写作天数只计一天。
+- **翻看每月回忆**。每个有记录的月份展示一篇日记，优先使用照片墙月封面对应的记录。点击卡片回到原文。
+- **生成 Markdown 年报**。在右上角「···」菜单生成可编辑的年报，包含统计、每月日记链接和本地照片。以 2026 年为例，首次生成的文件是 `Dayline Exports/Dayline 2026.md`，再次生成会另存为 `Dayline 2026-2.md`，保留你的批注。
 
-用左右箭头切换年份，或点击年份查看各年的日记篇数和每月分布。选中一年后，可以查看日记篇数、写作天数、年内最长连续写作天数、收藏、照片和心情分布。同一天写多篇日记只计一个写作日。
+## 把统计和回忆放进首页或周记
 
-每个有记录的月份会展示照片墙月封面对应的日记。没有照片时优先选收藏，其次选最近一篇。点击回忆可打开原文。
-
-点击右上角「···」中的「生成 Markdown 年报」会创建并打开一篇可编辑的笔记，例如 `Dayline Exports/Dayline 2026.md`。年报保存生成时的统计、每月原文链接和本地照片引用。之后可以自由补写，再次生成会另存为 `Dayline 2026-2.md`。
-
-## 嵌入首页或周记
-
-把下面任意一个代码块粘贴到 Markdown 笔记里，在实时预览或阅读视图中就能看到写作统计、往年今日和年度心情像素墙。只需安装 Dayline。点击回忆或有记录的日期可打开日记。
+将下面任意一个代码块复制到 Markdown 笔记，在实时预览或阅读视图中查看。三个代码块依次显示**写作统计**、**往年今日**和**年度心情像素墙**。
 
 ````markdown
 ```dayline-stats
@@ -65,139 +79,48 @@ showCover: true
 ```
 ````
 
-参数都可省略。往年今日默认显示最近三条回忆及封面，可用 `showCover: false` 隐藏照片。心情像素墙默认显示当年，可在代码块内加一行 `year: 2025` 固定年份。
+`limit` 控制回忆条数，默认显示 3 条。用 `showCover: false` 隐藏封面。像素墙默认显示当年，也可以在块内写 `year: 2025` 固定年份。
 
-## 工作方式
+## 笔记、数据与隐私
 
-1. 指定每日笔记文件夹。
-2. Dayline 识别日期并索引其中的 Markdown 笔记。你也可以把外部导入目录添加为普通日记来源。
-3. 通过日历或时间线浏览，记录心情和上下文，然后直接从日期打开 Obsidian 笔记。
-
-默认情况下，心情元数据保存在 `Calendar/journal-metadata.json`，天气快照保存在插件的 `data.json`。Frontmatter 心情镜像默认关闭。Dayline 不依赖远程媒体：附件链接仍留在 vault；你未主动开启前，不会把 EXIF GPS 坐标交给反向地理编码服务。
-
-## 安装
-
-**在 Obsidian 中安装**
-
-1. 打开 **设置 → 第三方插件**。
-2. 浏览并安装 **Dayline Journal**。
-3. 启用插件，然后运行命令 `Open Dayline`。
-
-**通过 BRAT**
-
-1. 安装并启用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)。
-2. 添加 Beta 插件 `Haoo-7/Obsidian-Dayline`。
-3. 启用 **Dayline Journal**，然后运行命令 `Open Dayline`。
-
-**手动安装**
-
-1. 从 [Releases](https://github.com/Haoo-7/Obsidian-Dayline/releases) 下载 `dayline.zip`。
-2. 解压到 vault 的 `.obsidian/plugins/dayline-journal/`。
-3. 重新加载 Obsidian，启用 **Dayline Journal**，然后运行 `Open Dayline`。
-
-如果新插件目录没有 `data.json`，Dayline 会迁移旧 `dayline` 或 Calendar Sidebar 1.x 的设置。迁移不会改写 vault 笔记和心情元数据。
+- **日记正文**保存在你选择的 Markdown 文件里。心情记录默认保存在 `Calendar/journal-metadata.json`。开启心情镜像后，保存心情时会同时更新笔记属性 `mood` 和 `mood_labels`。
+- **天气**默认关闭。启用后，查询坐标会发送给 [Open-Meteo](https://open-meteo.com/)，天气快照保存在插件的 `data.json`。移动端点击「使用当前位置」旁的「定位」按钮时才读取一次位置，坐标保留两位小数。
+- **照片位置**有两个独立开关，默认都关闭。「保存照片位置到笔记」会将新增照片的 EXIF 坐标写入日记属性。「解析 GPS 地点」会把坐标发送给 OpenStreetMap Nominatim 查询地名。
 
 <details>
-<summary><strong>设置项</strong>（按设置界面的分组排列）</summary>
+<summary><strong>日记没有显示？检查目录、日期格式和导入来源</strong></summary>
 
-**常规**
-
-| 设置 | 作用 |
-| --- | --- |
-| **显示语言** | 统一控制插件界面、提示、标签和辅助文本，可选系统、简体中文、繁体中文、English、日本語、한국어、Français、Deutsch、Español、Русский。默认中文。 |
-| **每周起始日** | 设置日历每周从星期几开始。默认跟随系统。 |
-
-**日历和日记**
-
-| 设置 | 作用 |
-| --- | --- |
-| **日记来源目录** | 直接设置每日笔记的存放目录、日期格式和模板，并查看新建路径预览；点击“应用”后生效。目录默认 `Calendar/Daily`，清空或填 `/` 表示笔记库根目录；日期格式默认 `YYYY-MM-DD`，填 `YYYY/MM/YYYY-MM-DD` 或 `YY/MM/YYYY-MM-DD` 可自动创建年月子目录。模板可选笔记库内的 Markdown 文件，清空表示不使用模板。仍支持可选外部导入目录。 |
-| **跟随 Daily Notes 设置** | 可选快捷方式：启用并点击“应用”，即可复用官方 Daily Notes 的目录、日期格式和模板；默认关闭。开启时三个字段显示官方值且不可编辑；关闭后恢复之前的自定义值。自定义模式不要求启用官方插件，跟随模式下官方插件不可用则提示并阻止新建。自定义日期格式只自动索引符合该格式的路径；默认格式保留原有索引规则。旧版未单独设置模板时继续使用原来的官方模板，首次应用后按明确保存的模板配置运行。不移动既有笔记或迁移元数据。 |
-| **缩略图筛选** | 选择哪些嵌入图片作为日期缩略图：`所有嵌入图片`（默认）或 `仅日期前缀 (YYYY-MM-DD_*)`。 |
-| **日记工具** | 打开时间线或检测外部导入目录。 |
-| **显示时间线心情趋势** | 在日记时间线顶部显示近七天的心情轨迹。默认开启。 |
-| **显示时间轴日记标题** | 在日记时间线中显示标题及标题编辑入口。默认开启。 |
-| **显示日历心情标记** | 在日期格显示心情颜色标记；关闭后不会删除心情记录。默认开启。 |
-| **日历心情样式** | `色点` 放在格子角落（默认）；`色条` 贴在底部并让日期保持居中。仅在上面的标记开启时显示。 |
-| **显示同日记录角标** | 同一天有多篇记录时显示额外篇数，点击角标打开主日记。默认开启。 |
-| **显示日历天气卡片** | 显示月历顶部天气卡片；关闭后不影响日期格天气图标。默认开启。 |
-| **显示天气位置** | 在天气卡片中显示配置的地点名称。默认关闭；仅在天气卡片开启时显示。 |
-| **显示日期天气图标** | 显示日期格右上角天气图标；关闭后不影响顶部天气卡片。默认开启。 |
-
-**心情**
-
-| 设置 | 作用 |
-| --- | --- |
-| **镜像心情到 frontmatter** | 开启后保存心情时才写入 Markdown 的 `mood` 和 `mood_labels`。默认关闭。 |
-| **每日提醒** | 今天没有日记记录时显示本地提醒。默认关闭。 |
-
-**天气**（需先开启 `启用天气`，否则下列各项不显示）
-
-| 设置 | 作用 |
-| --- | --- |
-| **启用天气** | 在日历侧边栏中显示日期天气信息。默认关闭。 |
-| **纬度** / **经度** | 所在地坐标，决定天气数据来源。失焦或停止输入约 0.8 秒后才会保存；不合法或超出范围的输入会就地提示且不会保存。 |
-| **使用当前位置** | 只在你点击按钮时读取一次设备定位并填入坐标（保留 2 位小数，约 1 km 精度）。仅在 Obsidian 手机端显示，桌面端 Electron 通常没有可用的定位服务。 |
-| **位置名称** | 显示名称（可选，鼠标悬停时显示）。 |
-| **温度单位** | `摄氏 (°C)`（默认）或 `华氏 (°F)`。 |
-| **天气字段** | 选择天气卡片中显示的字段。体感和湿度默认开启；风速、降水、日出、日落和位置可单独开启。 |
-| **天气时区** | 日记日期比较和 Open-Meteo 使用的 IANA 时区。`auto` 使用系统时区。 |
-| **自动获取天气** | 打开日记时自动获取天气数据。默认开启。 |
-| **缓存时长（小时）** | 天气数据缓存的有效时长，过期后重新获取。默认 2 小时。 |
-
-**媒体元数据与隐私**
-
-| 设置 | 作用 |
-| --- | --- |
-| **显示图片 EXIF 信息** | 鼠标悬停在日历图片上时，显示相机参数和拍摄数据。默认开启。 |
-| **解析 GPS 地点** | 将 EXIF GPS 坐标发送到 OpenStreetMap Nominatim 以显示地名。**默认关闭**，未主动开启前不会发送坐标。 |
-| **HEIC 缩略图缓存目录** | 桌面端把 HEIC 转换后的缩略图写入这个 vault 内目录（默认隐藏的 `.dayline/thumbs`），手机/平板无需解码即可显示同一批缩略图。留空关闭。以点开头的隐藏目录不会随 Obsidian Sync 同步，使用 Sync 的多端用户请改为可见目录；该目录可随时删除。 |
-| **立即补齐全库缓存** | 扫描日记引用到的所有 HEIC 并立即生成共享缩略图；自动预热每会话最多 300 张，这个按钮一次跑完，并在按钮下方显示进度。仅在桌面端显示。 |
-
-**去年今日**
-
-| 设置 | 作用 |
-| --- | --- |
-| **侧边栏入口** | `关闭`、`合并进天气卡`（默认）或 `顶栏图标`。合并条带显示往年封面和日期，顶栏图标位于月份控件旁。 |
-| **摘要模式** | 如何生成往年日记的文字预览：`自动提取正文`（默认）、`从 frontmatter 字段`、`自定义模板` 或 `不显示摘要`。 |
-| **Frontmatter 字段名** | 读取哪个 frontmatter 键。默认 `excerpt`，仅在 `从 frontmatter 字段` 模式下显示。 |
-| **模板** | 自定义摘要的模板字符串，支持 `{body}`、`{year}`、`{date}` 或任意 frontmatter 键。默认 `{body}`，仅在 `自定义模板` 模式下显示。 |
-
-**数据与维护**
-
-| 设置 | 作用 |
-| --- | --- |
-| **心情元数据路径** | vault 内 JSON 路径。默认 `Calendar/journal-metadata.json`，JSON 是心情主数据源。 |
-| **心情导出** | 导出心情记录为 CSV 或 JSON。 |
-| **元数据备份** | 导出或恢复心情元数据备份。 |
-| **数据维护** | 检查数据完整性或导入 frontmatter 记录。 |
-| **恢复心情记录** | 检查被删除或移走的心情记录，并恢复到原始文件路径。仅在检测到孤立记录时出现。 |
-| **回填历史天气** | 为所有已有日记但缺少天气数据的日期批量拉取天气（约需数分钟）。仅在开启 `启用天气` 后出现。 |
+- **目录和模板**。清空目录或填 `/` 表示笔记库根目录。使用默认日期格式时，根目录只索引顶层文件。自定义日期格式要匹配实际路径。可以选用库内的 Markdown 模板，也可以留空。使用「跟随官方每日笔记」时需启用对应的核心插件。
+- **外部导入**。先用 [Day One Importer](https://github.com/MarcDonald/obsidian-day-one-importer) 或 [Obsidian Importer](https://github.com/obsidianmd/obsidian-importer) 将记录转成 Markdown，再到「日记来源目录」添加导入目录。
+- **日期识别**。外部来源可指定日期字段，也可使用 `date`、`creationDate` 或日期开头的文件名。到「高级 → 日历和日记 → 日记工具」检查缺少可用日期的记录。
 
 </details>
 
 <details>
-<summary><strong>天气、导入和日期识别</strong></summary>
+<summary><strong>常用设置与数据维护</strong></summary>
 
-天气功能可选，使用 [Open-Meteo](https://open-meteo.com/) 且不需要 API Key。天气卡可显示当前条件；历史日期会在归档接口有覆盖时读取历史数据。
+打开「设置 → Dayline Journal」。新安装时界面语言跟随系统。
 
-**设备定位**：天气设置里的 `使用当前位置` 按钮只在你主动点击时读取一次设备定位并填入坐标（保留 2 位小数，约 1 km 精度），不会自动跟踪、不会在后台读取，也不用于其他用途。桌面端 Electron 通常没有可用的定位服务，因此该按钮只在 Obsidian 手机端（iOS/Android）显示，桌面端可手动输入坐标。填入的坐标会随天气请求发送到 [Open-Meteo](https://open-meteo.com/)。
+| 分组 | 可以调整的内容 |
+| --- | --- |
+| **常规** | 显示语言、每周起始日、新手引导、更新后是否自动显示更新日志。 |
+| **日历和日记** | 日记来源、近七天心情趋势、时间轴标题、心情色点或色条、已写日期填色、同日多篇角标。启用天气后还可分别控制天气卡片、位置和日期图标。 |
+| **心情** | 将心情镜像到笔记属性，设置当天还没写日记时的提醒，恢复失去关联的心情记录。 |
+| **天气** | 手动填写经纬度，选择温度单位、卡片字段和自动获取方式。历史天气取决于归档覆盖。 |
+| **媒体元数据与隐私** | 显示 EXIF、保存照片位置、解析 GPS 地点、缓存图片预览。 |
+| **去年今日** | 将入口放到天气卡片或顶栏，也可关闭。摘要可选正文、指定属性、自定义模板或隐藏。 |
+| **支持** | 查看更新日志、检查更新。也可以从命令面板运行「显示更新日志」。 |
 
-导入 Day One 或 Apple Journal 时，先使用 [Day One Importer](https://github.com/MarcDonald/obsidian-day-one-importer) 或 [Obsidian Importer](https://github.com/obsidianmd/obsidian-importer)，再把输出目录添加为 Journal source。Dayline 不解析 JSON/ZIP 导出，也不改写导入文件。
+展开**高级**可找到以下选项。
 
-日期会依次从配置的日期字段、`date`、`creationDate` 和合法的日期前缀文件名识别。插件不会用修改时间猜测日期；无法解析日期的文件会进入诊断，而不会进入时间线。
+- **日历和日记**。筛选缩略图来源，检测外部导入目录。
+- **天气**。调整时区、缓存时长或回填历史天气。默认缓存 2 小时。
+- **媒体元数据与隐私**。桌面端将 HEIC/HEIF 缩略图和照片预览写入「图片缓存目录」，默认为 `.dayline/thumbs`。手机和平板可以读取同步过来的缩略图。使用 Obsidian Sync 时，请选择可同步的可见目录。清空目录设置可关闭磁盘缓存。
+- **数据与维护**。修改心情元数据路径，导出 CSV 或 JSON，备份和恢复心情记录，检查数据完整性，或导入笔记属性中的心情。
 
 </details>
 
-## 兼容性与限制
-
-- 需要 **Obsidian v1.5.0+**，支持桌面端和手机端。
-- 每日笔记默认使用 `YYYY-MM-DD.md`，存放目录、日期格式、模板、来源和日期字段可以配置；也可开启“跟随 Daily Notes 设置”复用官方配置。修改配置后会刷新索引，不会移动或重命名已有文件。使用默认格式且目录为根目录时只索引顶层文件；自定义格式可指定年月子目录。
-- HEIC/HEIF 缩略图转换只在桌面端执行；转换结果写入「HEIC 缩略图缓存目录」（默认隐藏目录 `.dayline/thumbs`），手机和平板直接读取这份缓存显示，因此不需要在手机上解码 HEIC。缓存目录可随时删除，桌面端会按需重建。视频封面、音频封面以及不支持或过大的媒体，会根据设备能力降级为元数据或原始附件。
-- 历史天气是否可用取决于归档覆盖。刷新失败时，兼容的缓存可能继续显示为过期或离线状态。
-- 时间线只打开你配置目录中的笔记，不替代 Obsidian 的文件浏览器、Markdown 编辑器或同步系统。
-
-## 开发
+## 开发与反馈
 
 ```bash
 npm install
@@ -206,16 +129,17 @@ npm test
 npm run build
 ```
 
-仓库中的 `main.js` 由构建生成。打包发布前请运行 `npm run verify:release`，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+`src/main.ts` 是构建入口，根目录的 `main.js` 由构建生成。发版时运行 `npm run package:release` 和 `npm run verify:release:zip`。
 
-## 支持
+[反馈问题](https://github.com/Haoo-7/Obsidian-Dayline/issues) · [更新日志](./CHANGELOG.md) · [MIT 许可证](./LICENSE) · [第三方声明](./THIRD_PARTY_NOTICES.md)
 
-如果 Dayline 帮你把日记坚持了下来，欢迎请作者（和这只猫）喝杯咖啡 ☕
+## 支持 Dayline
 
-<p align="center">
-  <img src="./assets/readme/sponsor-wechat.jpg" width="280" alt="Haoo 的微信赞赏码">
-</p>
+如果 Dayline 帮你养成了写日记的习惯，欢迎给项目点个 Star，或通过 [爱发电](https://afdian.com/a/Haoo7)、[Ko-fi](https://ko-fi.com/E1V228F6CK) 或微信请作者和猫喝杯咖啡。
 
-## 许可证
+<details>
+<summary>微信赞赏</summary>
 
-[MIT](LICENSE)
+<img src="./assets/readme/sponsor-wechat.jpg" width="240" alt="Haoo 的微信赞赏码">
+
+</details>
